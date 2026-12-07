@@ -1,6 +1,6 @@
 # HIS — Hospital Information System
 
-These rules apply to the whole project (frontend now, backend later).
+These rules apply to the whole project (frontend and backend).
 Read them before adding or changing anything.
 
 ## The 4 rules
@@ -26,5 +26,16 @@ Read them before adding or changing anything.
 ```
 HIS/
 ├── CLAUDE.md      ← these rules
-└── frontend/      ← Next.js + Tailwind CSS  (rules: frontend/CLAUDE.md)
+├── frontend/      ← Next.js + Tailwind CSS  (rules: frontend/CLAUDE.md)
+└── backend/       ← Python + FastAPI        (rules: backend/CLAUDE.md)
 ```
+
+## Same names on both sides
+
+Both parts are split into **modules** with the same names, so a feature is easy to find:
+
+```
+frontend/src/modules/patients/   ↔   backend/app/modules/patients/
+```
+
+The frontend's `api.ts` for a module calls the backend's `router.py` of the same module.

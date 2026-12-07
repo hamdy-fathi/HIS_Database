@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment (created by uv)
+.venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Local settings — never commit secrets. Copy .env.example to .env instead.
+.env
