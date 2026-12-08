@@ -1,7 +1,6 @@
-"""Input rules for the columns of the `users` table.
+"""Input rules and output fields for the columns of the `users` table.
 
-Shared by every kind of person we create (doctors, staff, and later patients),
-so each rule is written once.
+Shared by every kind of person (patients, doctors, staff), so each rule is written once.
 """
 
 import re
@@ -10,7 +9,7 @@ from typing import Annotated, Any
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
-from app.models.user import Sex
+from app.models.user import Sex, User
 
 OLDEST_BIRTH_DATE = date(1900, 1, 1)  # same limit as the users CHECK constraint
 
@@ -50,3 +49,25 @@ class UserCreate(BaseModel):
     sex: Sex
     birth_date: BirthDate
     phone: Phone
+
+
+class PersonRead(BaseModel):
+    """The `users` columns every response shows. PatientRead and EmployeeRead extend it."""
+
+    id: int
+    full_name: str
+    nid: str
+    sex: Sex
+    birth_date: date
+    phone: str
+
+    @staticmethod
+    def _user_fields(user: User) -> dict[str, Any]:
+        return {
+            "id": user.id,
+            "full_name": user.full_name,
+            "nid": user.nid,
+            "sex": user.sex,
+            "birth_date": user.birth_date,
+            "phone": user.phone,
+        }
