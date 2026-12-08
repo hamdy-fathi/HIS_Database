@@ -38,6 +38,8 @@ def require_roles(*roles: UserRole) -> Callable[[AccessTokenPayload], AccessToke
     return check_role
 
 
+AdminUser = Annotated[AccessTokenPayload, Depends(require_roles(UserRole.ADMIN))]
+
 EmployeeUser = Annotated[
     AccessTokenPayload,
     Depends(require_roles(UserRole.ADMIN, UserRole.DOCTOR, UserRole.STAFF)),
