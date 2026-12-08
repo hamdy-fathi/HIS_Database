@@ -4,9 +4,10 @@ Knows nothing about HTTP (no cookies, no status codes). Raises AppError subclass
 """
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import exists, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
@@ -15,15 +16,58 @@ from app.core.security import (
     DUMMY_HASH,
     create_access_token,
     generate_refresh_token,
+    hash_password,
     hash_refresh_token,
     verify_password,
 )
 from app.models.auth import AuthAccount, RefreshToken
+from app.models.user import Sex, User, UserRole
 
 logger = logging.getLogger(__name__)
 
 INVALID_CREDENTIALS = "Invalid email or password"
 INVALID_REFRESH = "Invalid or expired refresh token"
+
+# Fixed personal data for the first admin: only email + password come from .env.
+# The admin can't log in as a patient, so these placeholder values are never shown to patients.
+FIRST_ADMIN_FULL_NAME = "System Admin"
+FIRST_ADMIN_NID = "00000000000000"  # 14 digits (users CHECK constraint), unique
+FIRST_ADMIN_SEX = Sex.MALE
+FIRST_ADMIN_BIRTH_DATE = date(1990, 1, 1)
+FIRST_ADMIN_PHONE = "00000000000"
+
+
+# ---------- first admin (runs at server start) ----------
+
+
+def create_first_admin_if_missing(db: Session, email: str, password: str) -> None:
+    """Create the admin from .env, only if the DB has no admin at all. Safe to call every start."""
+    admin_exists = db.scalar(select(exists().where(User.role == UserRole.ADMIN)))
+    if admin_exists:
+        return
+
+    admin = User(
+        role=UserRole.ADMIN,
+        full_name=FIRST_ADMIN_FULL_NAME,
+        nid=FIRST_ADMIN_NID,
+        sex=FIRST_ADMIN_SEX,
+        birth_date=FIRST_ADMIN_BIRTH_DATE,
+        phone=FIRST_ADMIN_PHONE,
+    )
+    # Stored lower-case because login lower-cases what the user types.
+    admin.auth_account = AuthAccount(
+        email=email.strip().lower(), password_hash=hash_password(password)
+    )
+    db.add(admin)  # cascade also adds the auth_accounts row
+    try:
+        db.commit()  # ONE transaction: users + auth_accounts, both or none
+    except IntegrityError:
+        # The email or the nid is already used by another user. Don't crash the server.
+        db.rollback()
+        logger.error("First admin not created: ADMIN_EMAIL or the admin nid is already used")
+        return
+    # warning level so it shows in the console (app info logs are hidden by default)
+    logger.warning("First admin created: user_id=%s email=%s", admin.id, admin.auth_account.email)
 
 
 # ---------- login ----------

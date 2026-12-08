@@ -4,6 +4,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.core.config import PASSWORD_MAX_LENGTH
 from app.models.auth import AuthAccount
 from app.models.user import UserRole
 
@@ -17,8 +18,8 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")  # unknown fields -> 422
 
     email: Email
-    # max_length: hashing a huge "password" with Argon2 would be a cheap way to overload the server.
-    password: Annotated[str, Field(min_length=1, max_length=128)]
+    # min 1 (not PASSWORD_MIN_LENGTH): a wrong password must get 401, not a 422 hint about rules.
+    password: Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
 
 
 class UserRead(BaseModel):

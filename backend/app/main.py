@@ -3,14 +3,31 @@
 This file only wires things together. Endpoints live in app/api/routes/.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import auth, health
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
+from app.database.session import SessionLocal
+from app.services import auth_service
 
-app = FastAPI(title=settings.app_name)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Runs once when the server starts (before `yield`) and once when it stops (after)."""
+    if settings.admin_email and settings.admin_password:
+        with SessionLocal() as db:
+            auth_service.create_first_admin_if_missing(
+                db, settings.admin_email, settings.admin_password.get_secret_value()
+            )
+    yield
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 # Let the frontend (a different address/port) call this API from the browser.
 app.add_middleware(

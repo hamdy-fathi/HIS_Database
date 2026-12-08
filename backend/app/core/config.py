@@ -1,3 +1,4 @@
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings , SettingsConfigDict
 from pathlib import Path
 
@@ -6,8 +7,15 @@ from pathlib import Path
 
 
 
+# Password length limits, shared by the login schema and the first-admin setting so they always match.
+# The max stops a huge "password" from making Argon2 hashing a cheap way to overload the server.
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 128
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore") # extra="ignore"	If .env has a key that your Settings class doesn't define, skip it quietly instead of raising an error.
+    # hide_input_in_errors: a bad setting must never print its value (secrets, passwords).
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True) # extra="ignore"	If .env has a key that your Settings class doesn't define, skip it quietly instead of raising an error.
     app_name: str = "HIS API"
     db_connection_string: str 
     frontend_url: str = "http://localhost:3000"  # the only website allowed to call this API
@@ -19,6 +27,12 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("uploads")
     max_upload_bytes: int = 5 * 1024 * 1024  # 5 MiB
     cors_origins: list[str] = ["http://localhost:5173"]
+    # First admin: created at server start only if the DB has no admin yet (main.py lifespan).
+    # Leave them out of .env to skip it. SecretStr keeps the password out of logs and errors.
+    admin_email: str | None = None
+    admin_password: SecretStr | None = Field(
+        default=None, min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH
+    )
 
 
 
