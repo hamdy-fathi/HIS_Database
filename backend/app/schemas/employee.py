@@ -1,15 +1,14 @@
 """Request / response shapes for creating employees: doctors and staff (admin only)."""
 
-from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Self
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 
 from app.core.config import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
-from app.models.user import Sex, User, UserRole
+from app.models.user import User, UserRole
 from app.schemas.auth import Email
-from app.schemas.user import UserCreate
+from app.schemas.user import PersonRead, UserCreate
 
 # Login only lower-cases the email. A NEW email must also look like one: text@text.text, no spaces.
 NewEmail = Annotated[Email, StringConstraints(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
@@ -53,16 +52,10 @@ class StaffCreate(EmployeeCreate):
 # ---------- output ----------
 
 
-class EmployeeRead(BaseModel):
+class EmployeeRead(PersonRead):
     """Never contains password_hash."""
 
-    id: int
     role: UserRole
-    full_name: str
-    nid: str
-    sex: Sex
-    birth_date: date
-    phone: str
     email: str
     salary: Decimal
 
@@ -70,13 +63,8 @@ class EmployeeRead(BaseModel):
     def _user_fields(user: User) -> dict[str, Any]:
         """The fields stored on users + auth_accounts (the same for every employee)."""
         return {
-            "id": user.id,
+            **PersonRead._user_fields(user),
             "role": user.role,
-            "full_name": user.full_name,
-            "nid": user.nid,
-            "sex": user.sex,
-            "birth_date": user.birth_date,
-            "phone": user.phone,
             "email": user.auth_account.email,
         }
 

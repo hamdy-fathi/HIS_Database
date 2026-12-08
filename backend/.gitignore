@@ -11,3 +11,6 @@ __pycache__/
 
 # Local settings — never commit secrets. Copy .env.example to .env instead.
 .env
+
+# Uploaded files (patient photos) — personal data, never commit.
+uploads/

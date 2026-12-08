@@ -1,22 +1,33 @@
 import { Suspense } from "react";
+import { AppIdentity } from "@/components/layout/AppIdentity";
 import { SidebarNav } from "@/components/layout/SidebarNav";
-import { APP_NAME, HOSPITAL_NAME } from "@/config/app";
+import { LiveryBand } from "@/components/ui/LiveryBand";
 
-export function Sidebar() {
+type SidebarProps = {
+  footer?: React.ReactNode; // e.g. who is signed in and the logout button
+};
+
+// The livery-blue rail. Below the xl breakpoint (1280px) it becomes a one-row bar on top of the
+// page: at 1024px (a common projector width) a side column would push the table's actions off screen.
+export function Sidebar({ footer }: SidebarProps) {
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-gray-200 bg-white p-4">
-      <div className="mb-8 flex items-center gap-3 px-2">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-primary-600 text-sm font-bold text-white">
-          {APP_NAME}
-        </span>
-        <span className="text-sm font-semibold leading-tight">{HOSPITAL_NAME}</span>
-      </div>
+    <aside className="flex shrink-0 flex-col bg-primary-700 text-white xl:w-64">
+      <LiveryBand size="thin" />
+      <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 xl:flex-col xl:flex-nowrap xl:items-stretch xl:gap-0 xl:py-6">
+        <div className="px-2 xl:mb-8">
+          <AppIdentity tone="onBlue" />
+        </div>
 
-      {/* SidebarNav reads the URL. On pages with dynamic URLs (e.g. /patients/[id])
-          Next.js requires a Suspense boundary around it. */}
-      <Suspense>
-        <SidebarNav />
-      </Suspense>
+        {/* SidebarNav reads the URL. On pages with dynamic URLs (e.g. /patients/[id])
+            Next.js requires a Suspense boundary around it. */}
+        <Suspense>
+          <SidebarNav />
+        </Suspense>
+
+        {footer && (
+          <div className="ml-auto px-2 xl:mt-auto xl:ml-0 xl:border-t xl:border-white/15 xl:pt-4">{footer}</div>
+        )}
+      </div>
     </aside>
   );
 }
