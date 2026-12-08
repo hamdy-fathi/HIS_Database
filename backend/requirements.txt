@@ -13,6 +13,7 @@ alembic>=1.20.1                 # database migrations (schema changes)
 
 # --- Security ---
 pwdlib[argon2]>=0.4.2           # password hashing with Argon2
+pyjwt>=2.15.1                   # signs + verifies JWT access tokens
 
 # --- Dev tools ---
 pytest>=9.2.0                   # tests
