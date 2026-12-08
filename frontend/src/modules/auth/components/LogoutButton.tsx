@@ -2,13 +2,12 @@ import { Icon } from "@/components/ui/Icon";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { logOutAction } from "@/modules/auth/actions";
 
-// Sits on the blue rail, so it uses the "on blue" quiet style.
+// Sits on the sidebar, so it uses the quiet "on side" style: an icon, named for screen readers.
 export function LogoutButton() {
   return (
     <form action={logOutAction}>
-      <SubmitButton variant="inverseQuiet" size="small" pendingLabel="Logging out…" className="-ml-3">
-        <Icon name="logOut" className="size-4" />
-        Log out
+      <SubmitButton variant="onSide" size="small" pendingLabel="…" aria-label="Log out" className="w-10 px-0">
+        <Icon name="logOut" className="size-[18px]" />
       </SubmitButton>
     </form>
   );

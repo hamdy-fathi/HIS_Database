@@ -1,7 +1,7 @@
 "use client"; // needs useActionState to show validation errors
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Button, getButtonClasses } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Icon } from "@/components/ui/Icon";
@@ -48,20 +48,29 @@ type PatientFormProps = {
 };
 
 type FormSectionProps = {
+  number: string; // "01"
   title: string;
   description: string;
   children: React.ReactNode;
 };
 
-// One group of fields: a heading on the left, the fields on a white card on the right.
-function FormSection({ title, description, children }: FormSectionProps) {
+// One numbered group of fields. Sections are divided by a hairline inside the form's card.
+function FormSection({ number, title, description, children }: FormSectionProps) {
   return (
-    <section className="grid gap-4 lg:grid-cols-[15rem_1fr] lg:gap-8">
-      <div>
-        <h2 className="font-semibold text-slate-950">{title}</h2>
-        <p className="text-sm text-slate-600">{description}</p>
+    <section className="flex flex-col gap-5.5 border-t border-line p-5 first-of-type:border-t-0 sm:p-7">
+      <div className="flex items-center gap-3.5">
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-extrabold text-primary-text font-stretch-expanded"
+        >
+          {number}
+        </span>
+        <div>
+          <h2 className="text-[17px] leading-snug font-bold text-ink">{title}</h2>
+          <p className="text-sm text-muted">{description}</p>
+        </div>
       </div>
-      <div className="space-y-5 rounded-xl bg-white p-6 shadow-card ring-1 ring-slate-900/5">{children}</div>
+      {children}
     </section>
   );
 }
@@ -80,6 +89,8 @@ export function PatientForm({
     errors: initialErrors,
     values: initialValues,
   });
+  // The name as it is typed, so the photo tile shows the patient's initials straight away.
+  const [typedName, setTypedName] = useState(initialValues.fullName);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const errorFields = Object.keys(state.errors) as PatientField[];
 
@@ -91,8 +102,13 @@ export function PatientForm({
   // After an action React resets the form to its defaultValues, so they come from `state`:
   // that way a failed save keeps what the user typed. noValidate: the server's messages are
   // shown inline instead of the browser's bubbles.
+  // No overflow-hidden on this card: it would stop the Save bar from sticking to the screen.
   return (
-    <form action={formAction} noValidate className="space-y-8">
+    <form
+      action={formAction}
+      noValidate
+      className="animate-rise rounded-[18px] border border-line bg-surface shadow-card [animation-delay:80ms]"
+    >
       <input type="hidden" name="returnPage" value={returnPage} />
 
       {errorFields.length > 0 && (
@@ -100,16 +116,16 @@ export function PatientForm({
           ref={errorSummaryRef}
           tabIndex={-1}
           role="alert"
-          className="rounded-xl bg-red-50 p-4 text-red-900 ring-1 ring-red-200 focus:outline-none"
+          className="m-5 mb-0 animate-rise rounded-[14px] border border-danger-border bg-danger-soft px-4.5 py-4 text-ink focus:outline-none sm:m-7 sm:mb-0"
         >
-          <p className="flex items-center gap-2 font-semibold">
-            <Icon name="alert" className="text-red-600" />
+          <p className="flex items-center gap-2 font-bold text-danger-text">
+            <Icon name="alert" className="size-[18px]" />
             Fix {errorFields.length === 1 ? "1 field" : `${errorFields.length} fields`} to save this patient:
           </p>
-          <ul className="mt-2 list-disc space-y-1 pl-9 text-sm">
+          <ul className="mt-2.5 list-disc space-y-1 pl-6 text-sm">
             {errorFields.map((field) => (
               <li key={field}>
-                <a href={`#${field}`} className="font-semibold underline">
+                <a href={`#${field}`} className="font-bold text-ink underline">
                   {fieldLabels[field]}
                 </a>
                 : {state.errors[field]}
@@ -119,21 +135,30 @@ export function PatientForm({
         </div>
       )}
 
-      <FormSection title="Personal details" description="Check the date of birth against the patient's ID card.">
-        <FormField name="fullName" label="Full name" error={state.errors.fullName}>
-          <Input name="fullName" defaultValue={state.values.fullName} required maxLength={150} autoComplete="off" />
-        </FormField>
-        <FormField name="nationalId" label="National ID" hint="14 digits" error={state.errors.nationalId}>
-          <Input
-            name="nationalId"
-            defaultValue={state.values.nationalId}
-            required
-            inputMode="numeric"
-            maxLength={14}
-            autoComplete="off"
-          />
-        </FormField>
+      <FormSection number="01" title="Personal details" description="Check the date of birth against the patient's ID card.">
         <div className="grid gap-5 sm:grid-cols-2">
+          <FormField name="fullName" label="Full name" error={state.errors.fullName}>
+            <Input
+              name="fullName"
+              icon="user"
+              defaultValue={state.values.fullName}
+              onChange={(event) => setTypedName(event.target.value)}
+              required
+              maxLength={150}
+              autoComplete="off"
+            />
+          </FormField>
+          <FormField name="nationalId" label="National ID" hint="14 digits" error={state.errors.nationalId}>
+            <Input
+              name="nationalId"
+              icon="idCard"
+              defaultValue={state.values.nationalId}
+              required
+              inputMode="numeric"
+              maxLength={14}
+              autoComplete="off"
+            />
+          </FormField>
           <FormField name="sex" label="Sex" error={state.errors.sex}>
             <Select name="sex" defaultValue={state.values.sex} required>
               <option value="" disabled>
@@ -153,53 +178,48 @@ export function PatientForm({
               ))}
             </Select>
           </FormField>
+          <DateOfBirthField defaultValue={state.values.dateOfBirth} error={state.errors.dateOfBirth} />
         </div>
-        <DateOfBirthField defaultValue={state.values.dateOfBirth} error={state.errors.dateOfBirth} />
       </FormSection>
 
-      <FormSection title="Contact" description="How the department reaches the patient.">
+      <FormSection number="02" title="Contact" description="How the department reaches the patient.">
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField name="phone" label="Phone" hint="For example 010 1234 5678" error={state.errors.phone}>
-            <Input name="phone" type="tel" defaultValue={state.values.phone} required autoComplete="off" />
+            <Input name="phone" type="tel" icon="phone" defaultValue={state.values.phone} required autoComplete="off" />
           </FormField>
           <FormField name="emergencyPhone" label="Emergency phone" optional error={state.errors.emergencyPhone}>
             <Input
               name="emergencyPhone"
               type="tel"
+              icon="phone"
               defaultValue={state.values.emergencyPhone ?? ""}
               autoComplete="off"
             />
           </FormField>
+          <FormField name="address" label="Address" optional error={state.errors.address} className="sm:col-span-2">
+            <Input name="address" icon="pin" defaultValue={state.values.address ?? ""} maxLength={255} autoComplete="off" />
+          </FormField>
         </div>
-        <FormField name="address" label="Address" optional error={state.errors.address}>
-          <Input name="address" defaultValue={state.values.address ?? ""} maxLength={255} autoComplete="off" />
-        </FormField>
       </FormSection>
 
-      <FormSection title="Photo" description="Lets staff confirm they have the right person.">
-        <PhotoField
-          patientName={state.values.fullName}
-          currentPhotoUrl={currentPhotoUrl}
-          error={state.errors.photo}
-        />
+      <FormSection number="03" title="Photo" description="Lets staff confirm they have the right person.">
+        <PhotoField patientName={typedName} currentPhotoUrl={currentPhotoUrl} error={state.errors.photo} />
       </FormSection>
 
       {/* Stays at the bottom of the screen while scrolling, so Save is always in reach. */}
-      <div className="sticky bottom-0 z-10 bg-linear-to-t from-ground from-60% to-transparent pt-6 pb-4">
-        <div className="flex items-center justify-end gap-3 rounded-xl bg-white px-4 py-3 shadow-raised ring-1 ring-slate-900/5">
-          {recordName && (
-            <p className="mr-auto hidden min-w-0 truncate text-slate-600 sm:block">
-              Editing <span className="font-semibold text-slate-950">{recordName}</span>
-            </p>
-          )}
-          <Link href={cancelHref} className={getButtonClasses({ variant: "quiet" })}>
-            Cancel
-          </Link>
-          <Button type="submit" disabled={isPending}>
-            <Icon name="check" className="size-4" />
-            {isPending ? "Saving…" : submitLabel}
-          </Button>
-        </div>
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2.5 rounded-b-[18px] border-t border-line bg-surface-2 px-5 py-3.5 sm:px-7">
+        {recordName && (
+          <p className="mr-auto hidden min-w-0 truncate text-sm text-ink-2 sm:block">
+            Editing <span className="font-bold">{recordName}</span>
+          </p>
+        )}
+        <Link href={cancelHref} className={getButtonClasses({ variant: "quiet" })}>
+          Cancel
+        </Link>
+        <Button type="submit" disabled={isPending}>
+          <Icon name="check" className="size-[18px]" />
+          {isPending ? "Saving…" : submitLabel}
+        </Button>
       </div>
     </form>
   );

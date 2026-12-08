@@ -17,8 +17,8 @@ export function DeletePatientButton({ patient, returnPage }: DeletePatientButton
 
   return (
     <>
-      <Button variant="dangerSolid" onClick={() => dialogRef.current?.showModal()}>
-        <Icon name="trash" className="size-4" />
+      <Button variant="dangerOutline" onClick={() => dialogRef.current?.showModal()}>
+        <Icon name="trash" className="size-[18px]" />
         Delete patient
       </Button>
       <DeletePatientDialog dialogRef={dialogRef} patient={patient} returnPage={returnPage} />

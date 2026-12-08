@@ -13,7 +13,7 @@ type PatientRowMenuProps = {
 };
 
 const menuItemClasses =
-  "flex h-10 w-full items-center gap-2.5 rounded-md px-3 text-left font-medium no-underline transition-colors";
+  "flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 text-left text-[15px] font-semibold no-underline transition-colors";
 
 // The "⋯" at the end of a patient row: Edit and Delete. The menu is a browser popover, so it sits
 // in the top layer (never clipped by the table) and closes on Escape or a click elsewhere.
@@ -35,7 +35,7 @@ export function PatientRowMenu({ patient, editHref, returnPage }: PatientRowMenu
       if ((event as ToggleEvent).newState === "open") {
         const buttonBox = buttonRef.current?.getBoundingClientRect();
         if (buttonBox) {
-          menu!.style.top = `${buttonBox.bottom + 4}px`;
+          menu!.style.top = `${buttonBox.bottom + 6}px`;
           menu!.style.right = `${window.innerWidth - buttonBox.right}px`;
         }
         window.addEventListener("scroll", closeMenu, { capture: true });
@@ -60,14 +60,13 @@ export function PatientRowMenu({ patient, editHref, returnPage }: PatientRowMenu
 
   return (
     <>
-      {/* relative z-10: sits above the row-wide link, so it opens the menu instead of the patient.
-          -my-1: a 40px target that does not make the 48px row taller. */}
+      {/* relative z-10: sits above the row-wide link, so it opens the menu instead of the patient. */}
       <button
         ref={buttonRef}
         type="button"
         popoverTarget={menuId}
         aria-label={`Actions for ${patient.fullName}`}
-        className="relative z-10 -my-1 inline-flex size-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+        className="relative z-10 inline-flex size-10 cursor-pointer items-center justify-center rounded-[10px] text-muted transition-colors hover:bg-ghost-hover hover:text-ink"
       >
         <Icon name="dots" />
       </button>
@@ -76,14 +75,14 @@ export function PatientRowMenu({ patient, editHref, returnPage }: PatientRowMenu
         ref={menuRef}
         id={menuId}
         popover="auto"
-        className="inset-auto m-0 w-44 rounded-lg border-0 bg-white p-1 text-base text-slate-900 shadow-raised ring-1 ring-slate-900/10"
+        className="inset-auto m-0 w-46 origin-top-right animate-pop rounded-xl border border-line bg-surface p-1.5 text-ink shadow-raised"
       >
-        <Link href={editHref} className={`${menuItemClasses} hover:bg-slate-100`}>
-          <Icon name="pencil" className="size-4 text-slate-500" />
+        <Link href={editHref} className={`${menuItemClasses} text-ink hover:bg-ghost-hover`}>
+          <Icon name="pencil" className="size-[17px]" />
           Edit
         </Link>
-        <button type="button" onClick={openDeleteDialog} className={`${menuItemClasses} text-red-700 hover:bg-red-50`}>
-          <Icon name="trash" className="size-4" />
+        <button type="button" onClick={openDeleteDialog} className={`${menuItemClasses} text-danger-text hover:bg-danger-soft`}>
+          <Icon name="trash" className="size-[17px]" />
           Delete
         </button>
       </div>

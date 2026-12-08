@@ -20,10 +20,8 @@ export function SidebarNav() {
             href={item.href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2.5 rounded-lg px-3 py-2 font-semibold no-underline transition-colors duration-150",
-              isActive
-                ? "bg-white text-primary-800 shadow-sm"
-                : "text-primary-100 hover:bg-white/10 hover:text-white",
+              "flex h-11.5 items-center gap-2.5 rounded-[10px] px-3 text-[15px] font-semibold no-underline transition-colors duration-150",
+              isActive ? "bg-side-active text-side-active-ink" : "text-side-muted hover:bg-side-hover hover:text-side-ink",
             )}
           >
             <Icon name={item.icon} />

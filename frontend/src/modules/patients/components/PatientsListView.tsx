@@ -37,10 +37,10 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
         title="Patients"
         description={description}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <PatientsHelp />
             <Link href="/patients/new" className={getButtonClasses()}>
-              <Icon name="userPlus" className="size-4" />
+              <Icon name="userPlus" className="size-[19px]" />
               Register patient
             </Link>
           </div>
@@ -56,7 +56,7 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
         />
       )}
 
-      <Card flush>
+      <Card flush className="animate-rise [animation-delay:80ms]">
         <PatientsTable
           patients={result.patients}
           page={result.page}

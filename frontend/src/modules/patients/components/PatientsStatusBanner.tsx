@@ -21,18 +21,18 @@ export function PatientsStatusBanner({ dismissHref, ...message }: PatientsStatus
   return (
     <div
       role="status"
-      className="mb-4 flex items-center gap-3 rounded-xl bg-primary-600 px-4 py-3 text-white shadow-card"
+      className="mb-4 flex animate-rise items-center gap-3 rounded-[14px] border border-ring bg-primary-soft py-3 pr-3 pl-4"
     >
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-primary-700">
-        <Icon name="check" className="size-4" />
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
+        <Icon name="check" className="size-[18px]" />
       </span>
-      <p className="flex-1 font-semibold">{getMessage(message)}</p>
+      <p className="flex-1 font-semibold text-ink">{getMessage(message)}</p>
       <Link
         href={dismissHref}
         aria-label="Dismiss message"
-        className="rounded-md p-1 text-primary-100 hover:bg-white/10 hover:text-white"
+        className="flex size-10 items-center justify-center rounded-[10px] text-ink-2 transition-colors hover:bg-ghost-hover hover:text-ink"
       >
-        <Icon name="x" />
+        <Icon name="x" className="size-[18px]" />
       </Link>
     </div>
   );

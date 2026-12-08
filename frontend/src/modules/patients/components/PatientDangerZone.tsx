@@ -9,18 +9,21 @@ type PatientDangerZoneProps = {
 // The end of the edit page: deleting is kept apart from saving, and still goes through the dialog.
 export function PatientDangerZone({ patient, returnPage }: PatientDangerZoneProps) {
   return (
-    <section className="mt-10 grid gap-4 border-t border-slate-200 pt-8 lg:grid-cols-[15rem_1fr] lg:gap-8">
-      <div>
-        <h2 className="font-semibold text-slate-950">Delete patient</h2>
-        <p className="text-sm text-slate-600">For duplicates and records made by mistake.</p>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-6 shadow-card ring-1 ring-red-200">
-        <p className="max-w-md text-slate-700">
+    <section
+      aria-labelledby="delete-patient-title"
+      className="mt-6 flex animate-rise flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-[18px] border border-danger-border bg-surface p-5 [animation-delay:140ms] sm:p-7"
+    >
+      <div className="flex max-w-xl flex-[1_1_24rem] flex-col gap-1.5">
+        <h2 id="delete-patient-title" className="text-[17px] font-bold text-danger-text">
+          Delete patient
+        </h2>
+        <p className="text-sm text-muted">For duplicates and records made by mistake.</p>
+        <p className="mt-1 text-sm text-ink-2">
           Deletes {patient.fullName}&apos;s record and photo. You see the record once more before it goes, and you
           can&apos;t undo it.
         </p>
-        <DeletePatientButton patient={patient} returnPage={returnPage} />
       </div>
+      <DeletePatientButton patient={patient} returnPage={returnPage} />
     </section>
   );
 }

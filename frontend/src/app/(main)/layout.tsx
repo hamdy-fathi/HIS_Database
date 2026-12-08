@@ -10,7 +10,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     <div className="flex min-h-full flex-col xl:h-full xl:flex-row">
       <Sidebar
         footer={
-          <div className="flex items-center gap-4 xl:block xl:space-y-3">
+          <div className="flex items-center gap-2.5">
             <Suspense>
               <CurrentStaffName />
             </Suspense>
@@ -21,7 +21,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       {/* relative: keeps absolutely positioned screen-reader labels inside this scroll area;
           without it they stretch the whole page and add a second scrollbar. */}
       <main className="relative min-w-0 flex-1 xl:overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 xl:px-8 xl:py-8">{children}</div>
+        {/* The dotted band behind the page header; the page's cards overlap its lower edge. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-58 animate-fade border-b border-line bg-band bg-dots [--dots:var(--color-band-dot)]"
+        />
+        <div className="relative mx-auto max-w-295 px-4 py-6 sm:px-6 xl:px-10 xl:py-10">{children}</div>
       </main>
     </div>
   );

@@ -8,14 +8,14 @@ type CardProps = {
   children: React.ReactNode;
 };
 
-// A white surface lifted off the blue-white ground by a soft shadow.
+// A surface lifted off the ground by a soft shadow, with a hairline edge for dark mode.
 export function Card({ title, description, flush = false, className, children }: CardProps) {
   return (
-    <section className={cn("overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-slate-900/5", className)}>
+    <section className={cn("overflow-hidden rounded-[18px] border border-line bg-surface shadow-card", className)}>
       {title && (
-        <header className="border-b border-slate-100 px-6 py-4">
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          {description && <p className="mt-0.5 text-sm text-slate-600">{description}</p>}
+        <header className="border-b border-line px-6 py-4">
+          <h2 className="text-lg font-bold text-ink">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
         </header>
       )}
       <div className={flush ? undefined : "p-6"}>{children}</div>

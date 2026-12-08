@@ -31,7 +31,7 @@ export async function EditPatientView({ params, searchParams }: EditPatientViewP
   return (
     <>
       <PageHeader backLink={{ href: listUrl, label: "Back to patients" }} title="Edit patient" />
-      <PatientPlate patient={patient} showAge className="mb-8" />
+      <PatientPlate patient={patient} className="mb-6" />
       <PatientForm
         action={updatePatientAction.bind(null, patient.id)}
         submitLabel="Save changes"

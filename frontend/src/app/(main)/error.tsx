@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { Button, getButtonClasses } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
+import { StatePanel } from "@/components/ui/StatePanel";
 
 type ErrorPageProps = {
   error: unknown;
@@ -17,18 +19,25 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
   }, [error]);
 
   return (
-    <div className="mx-auto max-w-md rounded-xl bg-white p-8 text-center shadow-card ring-1 ring-slate-900/5">
-      <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-red-50 text-red-600">
-        <Icon name="alert" className="size-6" />
-      </span>
-      <h1 className="mt-4 text-2xl font-bold text-slate-950">Something went wrong</h1>
-      <p className="mt-2 text-slate-600">The page could not be loaded. Nothing you saved earlier is lost.</p>
-      <div className="mt-6 flex justify-center gap-3">
-        <Button onClick={retry}>Try again</Button>
-        <Link href="/patients" className={getButtonClasses({ variant: "secondary" })}>
-          Go to patients
-        </Link>
-      </div>
-    </div>
+    <Card className="mx-auto mt-16 max-w-xl px-4 py-8">
+      <StatePanel
+        icon="alert"
+        tone="danger"
+        title="Something went wrong"
+        titleAs="h1"
+        description="The page could not be loaded. Nothing you saved earlier is lost."
+        actions={
+          <>
+            <Button onClick={retry}>
+              <Icon name="refresh" className="size-[18px]" />
+              Try again
+            </Button>
+            <Link href="/patients" className={getButtonClasses({ variant: "secondary" })}>
+              Go to patients
+            </Link>
+          </>
+        }
+      />
+    </Card>
   );
 }

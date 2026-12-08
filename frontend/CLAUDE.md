@@ -12,8 +12,8 @@ Lines marked `(example)` don't exist yet — they show where new work goes.
 ```
 src/
 ├── app/                  ROUTES ONLY. Folders = URLs. Pages stay thin.
-│   ├── layout.tsx        Root layout (html, body, font)
-│   ├── globals.css       Tailwind + theme colors (the only CSS file)
+│   ├── layout.tsx        Root layout (html, body, font, the script that applies light/dark before paint)
+│   ├── globals.css       Tailwind + light/dark colour tokens + motion (the only CSS file)
 │   ├── page.tsx          "/" → landing page (what HIS is + staff sign-in)
 │   ├── login/            Pages WITHOUT the sidebar go directly in app/
 │   └── (main)/           Pages WITH the sidebar ("(main)" is not part of the URL)
@@ -23,9 +23,11 @@ src/
 │
 ├── components/           SHARED UI — knows nothing about hospital data
 │   ├── ui/               Building blocks: Button, Input, Select, FormField, ErrorMessage, Card, DataTable, PageHeader,
-│   │                     Icon, LiveryBand, SubmitButton, PageSkeleton (Badge is unused)
+│   │                     Icon, SubmitButton, PageSkeleton, StatePanel, ThemeSwitch, HeartbeatLine, BrandHeadline,
+│   │                     Toast (Badge is unused)
 │   ├── layout/           App shell parts: Sidebar, SidebarNav, AppIdentity
-│   └── landing/          Parts of the landing page at "/" (LandingHero, LandingFooter)
+│   └── landing/          Sections of the landing page at "/" (LandingHero, LandingStats, LandingSteps,
+│                         LandingStack, LandingTeam, LandingSignIn, LandingFooter, LandingSectionTitle)
 │
 ├── modules/              ONE FOLDER PER HIS MODULE (auth, patients, appointments, …)
 │   ├── auth/             Staff login, sessions, requireStaff()
@@ -36,11 +38,11 @@ src/
 │       ├── validation.ts Form validation, only if the module has forms
 │       ├── format.ts     Display helpers used only by this module (dates, ages)
 │       ├── list-url.ts   Builds/reads the list URL (?page=&updated=) so links return staff to where they were
-│       ├── sample-patient.ts  A made-up record shown on the landing page
+│       ├── sample-patient.ts  Made-up records for the landing page's previews
 │       └── components/   UI that knows about patients (PatientsTable, …)
 │
-├── config/               App-wide settings (app name, sidebar links)
-├── lib/                  Small shared helpers used by 2+ modules (cn, api-client: apiFetch + login cookies)
+├── config/               App-wide settings (app name, sidebar links, theme storage key, team)
+├── lib/                  Small shared helpers used by 2+ modules (cn, initials, api-client: apiFetch + login cookies)
 └── proxy.ts              Runs before every request: swaps an expired access token for a new one
 ```
 
@@ -91,13 +93,20 @@ only when a second module needs it — and then delete the old copy.
 ## Styling
 
 - Tailwind classes only. `globals.css` is the only CSS file.
-- Colours: white (~60%), livery blue `primary-*` (~30%), red (~10%: the brand stripe/beacon, Delete and
-  errors). Use theme tokens (`bg-primary-600`, `text-red-700`) — never hard-coded hex.
-  Change the brand colours once in `globals.css`.
+- Two colour modes, light and dark, from the same tokens: `globals.css` sets the light values in `@theme`
+  and the dark ones under `[data-theme="dark"]`. Use the token classes (`bg-surface`, `text-ink`,
+  `text-muted`, `bg-primary`, `text-primary-text`, `bg-danger-soft`, …) — never hard-coded hex, and never
+  Tailwind's own palette (`slate-*`, `red-*`), which would not change in dark mode.
+- The look: teal `primary` for actions, deep teal `brand` panels with the dotted texture (`bg-dots`),
+  an amber `beacon` for "pending" tags, `danger` for Delete and errors. Font: Archivo; page titles,
+  patient IDs and big lettering use expanded capitals (`font-extrabold uppercase font-stretch-expanded`).
+  No colour changes partway through a heading or a wrapped line.
+- Motion: the `animate-rise`, `animate-fade`, `animate-pop`, `animate-flash` utilities (defined in
+  `globals.css`). Keep it short and quiet; nothing loops next to patient data. Reduced motion turns it off.
 - Icons come from `components/ui/Icon.tsx` (one stroke style). Never paste SVGs or use emoji as icons.
-- Build hierarchy with type, not boxes: a bold name, regular text, muted secondary text (`text-slate-500`).
-  Data is plain text: no pills or badges around an ID, a date or a count. No icon tiles beside headings.
-  Add a border or a card only to group things that belong together.
+- Build hierarchy with type first: a bold name, regular text, muted secondary text (`text-muted`).
+  Data stays plain text: no pills around an ID, a date or a count. Small tags are for states only
+  ("Issued on save", a role). Add a border or a card only to group things that belong together.
 - The same group of classes in two places → make a component in `components/ui/`.
 
 ## Naming

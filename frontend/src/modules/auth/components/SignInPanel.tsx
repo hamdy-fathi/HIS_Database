@@ -11,13 +11,13 @@ export async function SignInPanel() {
   if (!staff) return <LoginForm />;
 
   return (
-    <div className="space-y-4">
-      <p className="text-slate-600">
-        You are signed in as <span className="font-semibold text-slate-950">{staff.fullName}</span>.
+    <div className="flex flex-col gap-4">
+      <p className="text-ink-2">
+        You are signed in as <span className="font-bold text-ink">{staff.fullName}</span>.
       </p>
-      <Link href="/patients" className={`${getButtonClasses()} w-full`}>
+      <Link href="/patients" className={`${getButtonClasses({ size: "large" })} w-full`}>
         Open patient records
-        <Icon name="chevronRight" className="size-4" />
+        <Icon name="arrowRight" className="size-[18px] transition-transform duration-200 group-hover:translate-x-0.5" />
       </Link>
     </div>
   );

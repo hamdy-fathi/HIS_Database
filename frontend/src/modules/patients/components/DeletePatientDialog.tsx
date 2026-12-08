@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { deletePatientAction } from "@/modules/patients/actions";
 import { formatDate } from "@/modules/patients/format";
@@ -17,6 +18,7 @@ type DeletePatientDialogProps = {
 
 // Delete only after seeing exactly who will be deleted: photo, name, ID and date of birth.
 // Cancel has the focus, so pressing Enter by habit never deletes.
+// The page dims and the dialog rises into place (both still when motion is reduced).
 export function DeletePatientDialog({ dialogRef, patient, returnPage, onClose }: DeletePatientDialogProps) {
   const titleId = useId();
 
@@ -35,35 +37,41 @@ export function DeletePatientDialog({ dialogRef, patient, returnPage, onClose }:
       aria-labelledby={titleId}
       onClick={handleDialogClick}
       onClose={onClose}
-      className="m-auto w-[min(100%-2rem,30rem)] translate-y-2 rounded-xl bg-white p-0 text-left text-slate-900 opacity-0 shadow-raised transition-[opacity,translate,display,overlay] transition-discrete duration-200 ease-out backdrop:bg-primary-950/55 open:translate-y-0 open:opacity-100 motion-reduce:transition-none starting:open:translate-y-2 starting:open:opacity-0"
+      className="m-auto w-[min(100%-2rem,29rem)] translate-y-2.5 scale-97 rounded-[20px] border border-line bg-surface p-0 text-left text-ink opacity-0 shadow-raised transition-[opacity,translate,scale,display,overlay] transition-discrete duration-250 ease-out backdrop:bg-overlay backdrop:opacity-0 backdrop:transition-opacity backdrop:duration-200 open:translate-y-0 open:scale-100 open:opacity-100 open:backdrop:opacity-100 motion-reduce:transition-none starting:open:translate-y-2.5 starting:open:scale-97 starting:open:opacity-0 starting:open:backdrop:opacity-0"
     >
       <form action={deletePatientAction}>
         <input type="hidden" name="patientId" value={patient.id} />
         <input type="hidden" name="returnPage" value={returnPage} />
 
-        <div className="p-6">
-          <h2 id={titleId} className="text-xl font-bold text-slate-950">
-            Delete this patient?
-          </h2>
-          <p className="mt-1 text-slate-600">This deletes the record and its photo. You can&apos;t undo it.</p>
+        <div className="flex flex-col gap-4.5 p-7 pb-6">
+          <span className="flex size-12 items-center justify-center rounded-[14px] bg-danger-soft text-danger-text">
+            <Icon name="trash" className="size-[22px]" />
+          </span>
+          <div className="flex flex-col gap-1.5">
+            <h2 id={titleId} className="text-[22px] font-extrabold text-ink">
+              Delete this patient?
+            </h2>
+            <p className="text-ink-2">This deletes the record and its photo. You can&apos;t undo it.</p>
+          </div>
 
-          <div className="mt-5 flex items-center gap-4 rounded-lg bg-slate-50 p-4">
+          <div className="flex items-center gap-3.5 rounded-[14px] border border-line-2 bg-surface-2 p-3.5">
             <PatientPhoto photoUrl={patient.photoUrl} patientName={patient.fullName} size="medium" />
             <div>
-              <p className="text-lg font-semibold text-slate-950">{patient.fullName}</p>
-              <p className="text-slate-600">
+              <p className="text-[17px] font-bold text-ink">{patient.fullName}</p>
+              <p className="text-sm text-ink-2">
                 ID {patient.id} · Born {formatDate(patient.dateOfBirth)}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+        <div className="flex flex-wrap justify-end gap-2.5 rounded-b-[20px] border-t border-line bg-surface-2 px-7 py-4">
           {/* autoFocus: the safe choice gets the focus when the dialog opens */}
           <Button variant="secondary" onClick={closeDialog} autoFocus>
             Cancel
           </Button>
           <SubmitButton variant="dangerSolid" pendingLabel="Deleting…">
+            <Icon name="trash" className="size-[18px]" />
             Delete patient
           </SubmitButton>
         </div>

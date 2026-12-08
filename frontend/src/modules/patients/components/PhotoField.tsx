@@ -1,17 +1,19 @@
 "use client"; // previews the chosen photo and checks it before upload
 
 import { useEffect, useRef, useState } from "react";
-import { FormField } from "@/components/ui/FormField";
-import { Input } from "@/components/ui/Input";
+import { ErrorMessage } from "@/components/ui/ErrorMessage";
+import { Icon } from "@/components/ui/Icon";
 import { PatientPhoto } from "@/modules/patients/components/PatientPhoto";
 import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES } from "@/modules/patients/validation";
 
 type PhotoFieldProps = {
-  patientName: string;
+  patientName: string; // as typed so far: the tile shows its initials until a photo is chosen
   currentPhotoUrl?: string | null; // edit only: the photo already saved
   error?: string; // from the server
 };
 
+// The photo tile on the left, a drop area on the right. The drop area is a <label> for the
+// file input, which is visually hidden but still reached with the keyboard.
 export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -73,26 +75,64 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
   }
 
   const shownPhotoUrl = previewUrl ?? currentPhotoUrl ?? null;
+  const shownError = checkError ?? error;
 
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-      <div className="space-y-2 text-center">
-        <PatientPhoto photoUrl={shownPhotoUrl} patientName={patientName || "New patient"} size="large" />
-        <p className="text-xs font-semibold text-slate-500">
+      <div className="flex flex-col items-center gap-2">
+        {shownPhotoUrl || patientName.trim() ? (
+          <PatientPhoto
+            key={shownPhotoUrl ?? patientName}
+            photoUrl={shownPhotoUrl}
+            patientName={patientName.trim() || "New patient"}
+            size="large"
+            className="animate-fade shadow-card"
+          />
+        ) : (
+          <span
+            role="img"
+            aria-label="No photo yet"
+            className="flex size-28 items-center justify-center rounded-[18px] bg-primary-soft text-primary-text"
+          >
+            <Icon name="user" className="size-10" />
+          </span>
+        )}
+        <p className="text-[13px] font-semibold text-muted">
           {previewUrl ? "New photo" : shownPhotoUrl ? "Current photo" : "No photo"}
         </p>
       </div>
 
-      <div className="flex-1 space-y-3">
-        <FormField
+      <div className="flex flex-1 flex-col gap-2">
+        <label htmlFor="photo" className="flex items-baseline gap-2 text-sm font-semibold text-ink">
+          {currentPhotoUrl ? "Replace photo" : "Patient photo"}
+          <span className="font-normal text-muted">Optional</span>
+        </label>
+        <input
+          ref={inputRef}
+          id="photo"
           name="photo"
-          label={currentPhotoUrl ? "Replace photo" : "Patient photo"}
-          optional
-          hint="JPEG, PNG or WebP, up to 5 MB. A clear, front-facing photo works best."
-          error={checkError ?? error}
+          type="file"
+          accept={ALLOWED_PHOTO_TYPES.join(",")}
+          onChange={handleChange}
+          aria-describedby={["photo-hint", shownError ? "photo-error" : ""].filter(Boolean).join(" ")}
+          aria-invalid={shownError ? true : undefined}
+          className="peer sr-only"
+        />
+        <label
+          htmlFor="photo"
+          className="group/drop flex cursor-pointer items-center gap-4 rounded-[14px] border-[1.5px] border-dashed border-input-border bg-surface-2 p-5 transition-colors hover:border-primary hover:bg-primary-soft peer-focus-visible:border-primary peer-focus-visible:ring-4 peer-focus-visible:ring-ring peer-aria-invalid:border-danger"
         >
-          <Input ref={inputRef} name="photo" type="file" accept={ALLOWED_PHOTO_TYPES.join(",")} onChange={handleChange} />
-        </FormField>
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary-soft text-primary-text group-hover/drop:animate-nudge">
+            <Icon name="upload" className="size-[22px]" />
+          </span>
+          <span className="flex flex-col gap-0.5">
+            <span className="font-bold text-primary-text">Choose a photo</span>
+            <span id="photo-hint" className="text-[13px] text-muted">
+              JPEG, PNG or WebP, up to 5 MB. A clear, front-facing photo works best.
+            </span>
+          </span>
+        </label>
+        {shownError && <ErrorMessage id="photo-error">{shownError}</ErrorMessage>}
       </div>
     </div>
   );
