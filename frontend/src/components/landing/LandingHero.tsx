@@ -34,7 +34,7 @@ export function LandingHero({ preview }: LandingHeroProps) {
         </nav>
         <div className="ml-auto flex animate-fade flex-wrap items-center gap-3 md:ml-0">
           <ThemeSwitch className="w-48" />
-          <a href="#sign-in" className={getButtonClasses({ variant: "onBrand", size: "small" })}>
+          <a href="/login" className={getButtonClasses({ variant: "onBrand", size: "small" })}>
             <Icon name="lock" className="size-4" />
             Sign in
           </a>
