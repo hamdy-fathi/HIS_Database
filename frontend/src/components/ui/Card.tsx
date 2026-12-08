@@ -1,15 +1,24 @@
+import { cn } from "@/lib/cn";
+
 type CardProps = {
   title?: string;
+  description?: string;
+  flush?: boolean; // no inner padding, for content that runs edge to edge (tables)
+  className?: string;
   children: React.ReactNode;
 };
 
-export function Card({ title, children }: CardProps) {
+// A white surface lifted off the blue-white ground by a soft shadow.
+export function Card({ title, description, flush = false, className, children }: CardProps) {
   return (
-    <section className="rounded-xl border border-gray-200 bg-white">
+    <section className={cn("overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-slate-900/5", className)}>
       {title && (
-        <h2 className="border-b border-gray-200 px-5 py-3 font-semibold">{title}</h2>
+        <header className="border-b border-slate-100 px-6 py-4">
+          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-slate-600">{description}</p>}
+        </header>
       )}
-      <div className="p-5">{children}</div>
+      <div className={flush ? undefined : "p-6"}>{children}</div>
     </section>
   );
 }

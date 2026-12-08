@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T00:00:00Z",
+  "title": "Design System: HIS - Hospital Information System",
+  "extensions": {
+    "colorMeta": {
+      "livery-blue": {
+        "role": "primary",
+        "displayName": "Livery Blue",
+        "canonical": "#1f48dc",
+        "token": "--color-primary-600",
+        "tonalRamp": [
+          "#121c47",
+          "#1b2d75",
+          "#1b3294",
+          "#1a39b8",
+          "#1f48dc",
+          "#3563f2",
+          "#5a86fb",
+          "#8eb0ff",
+          "#bcd0ff",
+          "#dbe6ff",
+          "#eef4ff"
+        ]
+      },
+      "rail-blue": {
+        "role": "primary",
+        "displayName": "Rail Blue",
+        "canonical": "#1a39b8",
+        "token": "--color-primary-700"
+      },
+      "pressed-blue": {
+        "role": "primary",
+        "displayName": "Pressed Blue",
+        "canonical": "#1b3294",
+        "token": "--color-primary-800"
+      },
+      "header-ink-blue": {
+        "role": "primary",
+        "displayName": "Header Ink Blue",
+        "canonical": "#1b2d75",
+        "token": "--color-primary-900"
+      },
+      "night-blue": {
+        "role": "primary",
+        "displayName": "Night Blue",
+        "canonical": "#121c47",
+        "token": "--color-primary-950"
+      },
+      "signal-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "#3563f2",
+        "token": "--color-primary-500"
+      },
+      "blue-rim": {
+        "role": "primary",
+        "displayName": "Blue Rim",
+        "canonical": "#bcd0ff",
+        "token": "--color-primary-200"
+      },
+      "blue-tint": {
+        "role": "primary",
+        "displayName": "Blue Tint",
+        "canonical": "#dbe6ff",
+        "token": "--color-primary-100"
+      },
+      "blue-wash": {
+        "role": "primary",
+        "displayName": "Blue Wash",
+        "canonical": "#eef4ff",
+        "token": "--color-primary-50"
+      },
+      "stripe-red": {
+        "role": "secondary",
+        "displayName": "Stripe Red",
+        "canonical": "oklch(57.7% 0.245 27.325)",
+        "token": "--color-red-600",
+        "tonalRamp": [
+          "oklch(39.6% 0.141 25.723)",
+          "oklch(44.4% 0.177 26.899)",
+          "oklch(50.5% 0.213 27.518)",
+          "oklch(57.7% 0.245 27.325)",
+          "oklch(63.7% 0.237 25.331)",
+          "oklch(88.5% 0.062 18.334)",
+          "oklch(93.6% 0.032 17.717)",
+          "oklch(97.1% 0.013 17.38)"
+        ]
+      },
+      "alarm-red": {
+        "role": "secondary",
+        "displayName": "Alarm Red",
+        "canonical": "oklch(50.5% 0.213 27.518)",
+        "token": "--color-red-700"
+      },
+      "alarm-red-deep": {
+        "role": "secondary",
+        "displayName": "Alarm Red Deep",
+        "canonical": "oklch(44.4% 0.177 26.899)",
+        "token": "--color-red-800"
+      },
+      "red-rim": {
+        "role": "secondary",
+        "displayName": "Red Rim",
+        "canonical": "oklch(88.5% 0.062 18.334)",
+        "token": "--color-red-200"
+      },
+      "red-wash": {
+        "role": "secondary",
+        "displayName": "Red Wash",
+        "canonical": "oklch(97.1% 0.013 17.38)",
+        "token": "--color-red-50"
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Blue-White Ground",
+        "canonical": "#f4f7fd",
+        "token": "--color-ground"
+      },
+      "body-white": {
+        "role": "neutral",
+        "displayName": "Body White",
+        "canonical": "#ffffff",
+        "token": "--color-white"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(12.9% 0.042 264.695)",
+        "token": "--color-slate-950",
+        "tonalRamp": [
+          "oklch(12.9% 0.042 264.695)",
+          "oklch(20.8% 0.042 265.755)",
+          "oklch(27.9% 0.041 260.031)",
+          "oklch(37.2% 0.044 257.287)",
+          "oklch(44.6% 0.043 257.281)",
+          "oklch(55.4% 0.046 257.417)",
+          "oklch(70.4% 0.04 256.788)",
+          "oklch(86.9% 0.022 252.894)",
+          "oklch(96.8% 0.007 247.896)",
+          "oklch(98.4% 0.003 247.858)"
+        ]
+      },
+      "ink-body": {
+        "role": "neutral",
+        "displayName": "Ink Body",
+        "canonical": "oklch(20.8% 0.042 265.755)",
+        "token": "--color-slate-900"
+      },
+      "ink-label": {
+        "role": "neutral",
+        "displayName": "Ink Label",
+        "canonical": "oklch(27.9% 0.041 260.031)",
+        "token": "--color-slate-800"
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink Soft",
+        "canonical": "oklch(37.2% 0.044 257.287)",
+        "token": "--color-slate-700"
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "oklch(44.6% 0.043 257.281)",
+        "token": "--color-slate-600"
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "oklch(55.4% 0.046 257.417)",
+        "token": "--color-slate-500"
+      },
+      "control-border-hover": {
+        "role": "neutral",
+        "displayName": "Control Border Hover",
+        "canonical": "oklch(70.4% 0.04 256.788)",
+        "token": "--color-slate-400"
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "Control Border",
+        "canonical": "oklch(86.9% 0.022 252.894)",
+        "token": "--color-slate-300"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(96.8% 0.007 247.896)",
+        "token": "--color-slate-100"
+      },
+      "row-hover": {
+        "role": "neutral",
+        "displayName": "Row Hover",
+        "canonical": "oklch(98.4% 0.003 247.858)",
+        "token": "--color-slate-50"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The expanded uppercase \"PATIENT RECORDS\" lettering on the landing hero and login panel only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title in PageHeader, login heading, landing section heading."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Table cells, inputs, descriptions, buttons at medium size."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels, table headers, small buttons, error messages."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgb(18 28 71 / 0.06), 0 6px 16px -4px rgb(18 28 71 / 0.1)",
+        "purpose": "Every white card, record plate, form section, status banner."
+      },
+      {
+        "name": "raised",
+        "value": "0 2px 4px rgb(18 28 71 / 0.08), 0 18px 40px -12px rgb(18 28 71 / 0.28)",
+        "purpose": "Surfaces over other content: landing sign-in panel, delete dialog, sticky Save bar."
+      },
+      {
+        "name": "card-ring",
+        "value": "0 0 0 1px rgb(15 23 42 / 0.05)",
+        "purpose": "Hairline ring paired with card and raised shadows (Tailwind ring-1 ring-slate-900/5)."
+      },
+      {
+        "name": "control-sm",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Solid buttons, logo tile, active nav item."
+      }
+    ],
+    "focus": [
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid var(--color-primary-500); outline-offset: 2px",
+        "purpose": "Global :focus-visible ring on every focusable element."
+      },
+      {
+        "name": "input-focus",
+        "value": "border-color: var(--color-primary-500); box-shadow: 0 0 0 4px var(--color-primary-100)",
+        "purpose": "Input focus: signal-blue border plus blue-tint halo."
+      },
+      {
+        "name": "input-invalid",
+        "value": "border-color: var(--color-red-500); focus halo var(--color-red-100)",
+        "purpose": "Input with aria-invalid."
+      }
+    ],
+    "motion": [
+      {
+        "name": "color-transition",
+        "value": "color, background-color, border-color 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Hover and focus colour shifts on buttons, inputs and nav items."
+      },
+      {
+        "name": "row-highlight",
+        "value": "background-color 300ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Table row hover and the just-saved row highlight."
+      },
+      {
+        "name": "livery-arrive",
+        "value": "background-position -12rem 0 to 0 0, 1.1s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "purpose": "The landing page's one entrance: the checker band slides in. motion-safe only; the band is always visible."
+      },
+      {
+        "name": "dialog-enter",
+        "value": "opacity 0 to 1, translateY 8px to 0, 200ms ease-out, with display/overlay transition-behavior: allow-discrete",
+        "purpose": "Delete dialog open and close; none under reduced motion."
+      },
+      {
+        "name": "loading-pulse",
+        "value": "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+        "purpose": "PageSkeleton while data loads; motion-safe only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "Date of birth column; Edit/Delete show text; phone and email pair up; content padding 24px."
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Phone column appears."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Email column; form section headings move to a left column; login splits into blue panel and form."
+      },
+      {
+        "name": "xl",
+        "value": "1280px",
+        "purpose": "Blue top bar becomes the 256px side rail."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Livery-blue fill for the everyday main action: Register patient, Save, Sign in.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"10\" cy=\"8\" r=\"3.5\"/><path d=\"M4 20v-1.5A3.5 3.5 0 0 1 7.5 15h5a3.5 3.5 0 0 1 3.5 3.5V20M19 8v6M16 11h6\"/></svg>Register patient</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border: 0; border-radius: 8px; font: 600 1rem/1.5 Archivo, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; } .ds-btn:focus-visible { outline: 2px solid var(--color-primary-500, #3563f2); outline-offset: 2px; } .ds-btn-primary { background: var(--color-primary-600, #1f48dc); color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); } .ds-btn-primary:hover { background: var(--color-primary-700, #1a39b8); } .ds-btn-primary:active { background: var(--color-primary-800, #1b3294); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White with a blue rim: Search, pagination steps, dialog Cancel, the help tip's Got it.",
+      "html": "<button class=\"ds-btn-secondary\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16.86 3.49a2.1 2.1 0 0 1 2.97 2.97L8.5 17.79 4 19l1.21-4.5L16.86 3.49ZM15 5.4l3.6 3.6\"/></svg>Edit</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--color-primary-200, #bcd0ff); border-radius: 8px; background: #fff; color: var(--color-primary-800, #1b3294); font: 600 0.875rem/1.43 Archivo, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms, border-color 150ms; } .ds-btn-secondary:hover { border-color: var(--color-primary-300, #8eb0ff); background: var(--color-primary-50, #eef4ff); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--color-primary-500, #3563f2); outline-offset: 2px; }"
+    },
+    {
+      "name": "Delete Buttons",
+      "kind": "button",
+      "refersTo": "button-danger-solid",
+      "description": "Red is only for harm: Delete in the row's ⋯ menu, solid stripe red for the final Delete in the dialog and on the edit page.",
+      "html": "<div class=\"ds-danger-row\"><button class=\"ds-btn-danger\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3\"/></svg>Delete</button><button class=\"ds-btn-danger-solid\">Delete patient</button></div>",
+      "css": ".ds-danger-row { display: flex; gap: 12px; align-items: center; } .ds-btn-danger, .ds-btn-danger-solid { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; font-family: Archivo, system-ui, sans-serif; font-weight: 600; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-btn-danger { height: 36px; padding: 0 12px; font-size: 0.875rem; background: transparent; color: var(--color-red-700, #c10007); } .ds-btn-danger:hover { background: var(--color-red-50, #fef2f2); color: var(--color-red-800, #9f0712); } .ds-btn-danger-solid { height: 44px; padding: 0 20px; font-size: 1rem; background: var(--color-red-600, #e7000b); color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); } .ds-btn-danger-solid:hover { background: var(--color-red-700, #c10007); } .ds-btn-danger:focus-visible, .ds-btn-danger-solid:focus-visible { outline: 2px solid var(--color-primary-500, #3563f2); outline-offset: 2px; }"
+    },
+    {
+      "name": "Form Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label above a 44px input; blue focus halo; icon-led error under an invalid field.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-phone\">Phone</label><input id=\"ds-phone\" class=\"ds-input\" aria-invalid=\"true\" value=\"+20 100\"><p class=\"ds-field-error\" role=\"alert\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v5.5M12 16.5v.01\"/></svg><span>Enter a valid phone number.</span></p></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; max-width: 320px; font-family: Archivo, system-ui, sans-serif; } .ds-field-label { font-size: 0.875rem; font-weight: 600; color: #1e293b; } .ds-input { height: 44px; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; font: inherit; font-size: 1rem; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); transition: border-color 150ms, box-shadow 150ms; } .ds-input:hover { border-color: #94a3b8; } .ds-input:focus { outline: none; border-color: var(--color-primary-500, #3563f2); box-shadow: 0 0 0 4px var(--color-primary-100, #dbe6ff); } .ds-input[aria-invalid=true] { border-color: var(--color-red-500, #fb2c36); } .ds-input[aria-invalid=true]:focus { box-shadow: 0 0 0 4px var(--color-red-100, #ffe2e2); } .ds-field-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--color-red-700, #c10007); } .ds-field-error svg { flex-shrink: 0; margin-top: 1px; }"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "The rail-blue column with the thin livery band on top; current page is a white pill.",
+      "html": "<nav class=\"ds-rail\"><div class=\"ds-rail-band\" aria-hidden=\"true\"><div class=\"ds-rail-stripe\"></div><div class=\"ds-rail-checks\"></div></div><div class=\"ds-rail-items\"><a class=\"ds-nav-item\" aria-current=\"page\" href=\"#\">Patients</a><a class=\"ds-nav-item\" href=\"#\">Example link</a></div></nav>",
+      "css": ".ds-rail { width: 256px; background: var(--color-primary-700, #1a39b8); font-family: Archivo, system-ui, sans-serif; } .ds-rail-stripe { height: 4px; background: var(--color-red-600, #e7000b); } .ds-rail-checks { height: 12px; background-color: #fff; background-image: conic-gradient(var(--color-primary-600, #1f48dc) 0 25%, transparent 0 50%, var(--color-primary-600, #1f48dc) 0 75%, transparent 0); background-size: 12px 12px; } .ds-rail-items { display: flex; flex-direction: column; gap: 4px; padding: 24px 16px; } .ds-nav-item { padding: 8px 12px; border-radius: 8px; color: var(--color-primary-100, #dbe6ff); font-weight: 600; text-decoration: none; transition: background-color 150ms, color 150ms; } .ds-nav-item:hover { background: rgb(255 255 255 / 0.1); color: #fff; } .ds-nav-item[aria-current=page] { background: #fff; color: var(--color-primary-800, #1b3294); box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); } .ds-nav-item:focus-visible { outline: 2px solid var(--color-primary-500, #3563f2); outline-offset: 2px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "White 12px card lifted off the blue-white ground by a soft blue-tinted shadow.",
+      "html": "<div class=\"ds-ground\"><section class=\"ds-card\"><h2 class=\"ds-card-head\">Personal details</h2><p class=\"ds-card-body\">The patient's full name and date of birth.</p></section></div>",
+      "css": ".ds-ground { padding: 24px; background: var(--color-ground, #f4f7fd); } .ds-card { max-width: 384px; padding: 24px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgb(15 23 42 / 0.05), 0 1px 2px rgb(18 28 71 / 0.06), 0 6px 16px -4px rgb(18 28 71 / 0.1); font-family: Archivo, system-ui, sans-serif; } .ds-card-head { margin: 0; font-size: 1.125rem; font-weight: 600; color: #0f172a; } .ds-card-body { margin: 2px 0 0; font-size: 0.875rem; color: #475569; }"
+    },
+    {
+      "name": "Livery Band",
+      "kind": "custom",
+      "refersTo": "livery-band",
+      "description": "Signature: the red reflective stripe over two rows of blue and white checks.",
+      "html": "<div class=\"ds-livery\" aria-hidden=\"true\"><div class=\"ds-livery-stripe\"></div><div class=\"ds-livery-checks\"></div></div>",
+      "css": ".ds-livery { width: 100%; } .ds-livery-stripe { height: 6px; background: var(--color-red-600, #e7000b); } .ds-livery-checks { height: 24px; background-color: #fff; background-image: conic-gradient(var(--color-primary-600, #1f48dc) 0 25%, transparent 0 50%, var(--color-primary-600, #1f48dc) 0 75%, transparent 0); background-size: 24px 24px; animation: ds-livery-arrive 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; } @keyframes ds-livery-arrive { from { background-position: -12rem 0; } to { background-position: 0 0; } } @media (prefers-reduced-motion: reduce) { .ds-livery-checks { animation: none; } }"
+    },
+    {
+      "name": "Data Table",
+      "kind": "custom",
+      "refersTo": "table-header",
+      "description": "Flush table in a card: plain header over a hairline, one-line rows of about 50px, bold name, muted ID, the whole row opens the patient, a ⋯ menu at the end.",
+      "html": "<div class=\"ds-table-wrap\"><table class=\"ds-table\"><thead><tr><th>Patient</th><th>ID</th><th>Date of birth</th><th><span class=\"ds-sr\">Actions</span></th></tr></thead><tbody><tr><td><span class=\"ds-strong\">Jana Farouk</span></td><td class=\"ds-muted\">1025</td><td>26 Feb 2007 <span class=\"ds-muted\">· 19 years</span></td><td class=\"ds-menu\">⋯</td></tr><tr><td><span class=\"ds-strong\">Hassan Wahba</span></td><td class=\"ds-muted\">1024</td><td>15 Aug 1962 <span class=\"ds-muted\">· 64 years</span></td><td class=\"ds-menu\">⋯</td></tr></tbody></table></div>",
+      "css": ".ds-table-wrap { overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgb(15 23 42 / 0.05), 0 1px 2px rgb(18 28 71 / 0.06), 0 6px 16px -4px rgb(18 28 71 / 0.1); } .ds-table { width: 100%; border-collapse: collapse; text-align: left; font: 400 1rem/1.5 Archivo, system-ui, sans-serif; color: #334155; } .ds-table thead { border-bottom: 1px solid #e2e8f0; } .ds-table th { padding: 10px 16px; font-size: 0.875rem; font-weight: 600; color: #475569; white-space: nowrap; } .ds-table td { padding: 8px 16px; height: 34px; border-top: 1px solid #f1f5f9; font-variant-numeric: tabular-nums; } .ds-table tbody tr { cursor: pointer; transition: background-color 300ms; } .ds-table tbody tr:hover { background: #f8fafc; } .ds-strong { font-weight: 600; color: #020617; } .ds-muted { color: #64748b; } .ds-menu { width: 1px; text-align: right; color: #64748b; } .ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Ambulance Livery",
+    "overview": "HIS is dressed like the side of an ambulance. The body is white, the paintwork is a strong livery blue, and a thin red reflective stripe runs over two rows of blue and white checks. That checker band is the one signature of the app: it runs along the top of the blue rail, down the login panel, and under the record plate on the edit page. The landing page leaves it out. Anyone who sees one screen should recognise the next.\n\nThe colour split is fixed: white about 60% (page body, cards, forms), livery blue about 30% (the full-height rail, primary buttons, the landing and login panels), red about 10% (the stripe, the logo beacon, Delete and errors). Blue does the everyday work; red never invites a click unless the click destroys something.\n\nLists are dense and forms are roomy. The patient table uses one-line rows of about 50px, so a projector screen holds 12 to 15 patients; forms keep 16px body text, 44px buttons and inputs and 24px card padding. White cards sit on a faint blue-white ground and lift off it with a soft, blue-tinted shadow. Hierarchy comes from type, not boxes: a patient ID is plain data, never a badge.",
+    "keyCharacteristics": [
+      "White body, livery blue paintwork, red stripe: 60 / 30 / 10.",
+      "The checker livery band with a red stripe is the one signature device.",
+      "One typeface, Archivo, with its width axis: normal width for interface text, expanded bold for hero lettering only.",
+      "Soft blue-tinted shadows lift white cards off the ground; nothing has a hard edge.",
+      "The logo is a hospital \"H\" sign with a red beacon dot.",
+      "Hierarchy comes from type, not boxes: data such as an ID is plain text, never a pill or badge."
+    ],
+    "rules": [
+      {
+        "name": "The 60 / 30 / 10 Rule",
+        "body": "White owns the body, livery blue owns the paintwork, red stays near a tenth. If a screen starts to look red, something that is not a stripe, a beacon, a Delete or an error has been painted red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Has Three Jobs Rule",
+        "body": "Red is the livery stripe and beacon, the colour of Delete, and the colour of errors. Nothing else, with one exception already shipped: the \"Sample record\" label on the landing page. Success is shown in blue (the solid blue status banner), never green.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Rule",
+        "body": "Components use theme tokens (`primary-*`, `ground`, Tailwind `red-*` and `slate-*`). Never write hex in a component; the brand colours change in `globals.css` only.",
+        "section": "colors"
+      },
+      {
+        "name": "The Type-Not-Boxes Rule",
+        "body": "Build hierarchy with weight, size and colour of text. A patient ID is plain text (muted in the table, a labelled fact on the record plate). No pills, badges or icon tiles; a border or card only groups things that belong together.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two Widths Rule",
+        "body": "Expanded width is for hero lettering only (photo initials use semi-expanded). Every label, button and paragraph stays at normal width.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Table bodies use tabular figures so dates, phones and IDs line up down a column.",
+        "section": "typography"
+      },
+      {
+        "name": "The Soft Lift Rule",
+        "body": "Depth is a soft, blue-tinted blur. Never a hard offset shadow, never a black glow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep the 60 / 30 / 10 split: white body, livery blue paintwork, red only for the stripe, beacon, Delete and errors.",
+      "**Do** use the LiveryBand component for the signature; it is the only place the checker pattern appears.",
+      "**Do** open a patient by clicking anywhere on their row; keep Edit and Delete in the row's ⋯ menu.",
+      "**Do** build containers as white 12px cards with the Card shadow and a 5% ink ring on the ground; controls at 8px.",
+      "**Do** use `getButtonClasses()` when a link must look like a button, and the inverse variants on blue panels.",
+      "**Do** mark errors with the ErrorMessage icon and text, never colour alone.",
+      "**Do** confirm deletes in the dialog that shows the patient's photo, name, ID and date of birth, with Cancel focused.",
+      "**Do** let table columns drop out below sm, md and lg instead of scrolling sideways.",
+      "**Do** use tabular figures in table bodies.",
+      "**Do** take every icon from `Icon.tsx` at stroke 1.75."
+    ],
+    "donts": [
+      "**Don't** use a red cross or red crescent anywhere, including the logo. Those emblems are protected; the mark is the hospital \"H\" with a red beacon.",
+      "**Don't** paint normal actions red. Blue carries every action except Delete.",
+      "**Don't** use green for success; the status banner is blue.",
+      "**Don't** put a small label or eyebrow line above headings.",
+      "**Don't** add a coloured side stripe (a left or right border bar) to a rounded card. The livery band always runs the full width of a top or bottom edge.",
+      "**Don't** use hard offset shadows or glows; shadows are soft and blue-tinted.",
+      "**Don't** stretch interface text to expanded width; that is for hero lettering only.",
+      "**Don't** add a second typeface, emoji, or pasted SVGs.",
+      "**Don't** write hex in components; use the tokens in `globals.css`.",
+      "**Don't** wrap data in pills or badges, or put icon tiles beside headings."
+    ],
+    "knownGaps": [
+      "The red stripe on the rail (the thin band, 4px) is thin and easy to miss at a distance.",
+      "components/ui/Badge.tsx is unused and still uses grey/green/blue/red pills outside this palette; it is not part of the system."
+    ]
+  }
+}

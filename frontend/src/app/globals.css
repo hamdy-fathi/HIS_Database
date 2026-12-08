@@ -1,11 +1,61 @@
 @import "tailwindcss";
 
-/* Brand colors. Change them here only — components use `primary-*` classes. */
+/* Brand colors. Change them here only — components use these tokens, never hex.
+   The world is an ambulance livery: white body (about 60%), livery blue (30%), signal red (10%).
+   - primary-*: livery blue. primary-600 is the button fill (white text 6.9:1).
+   - red (Tailwind's own scale): the brand accent stripe and beacon, and Delete / errors.
+   - ground: the faint blue-white page behind the white cards. */
 @theme {
-  --color-primary-50: #f0fdfa;
-  --color-primary-100: #ccfbf1;
-  --color-primary-600: #0d9488;
-  --color-primary-700: #0f766e;
+  --color-primary-50: #eef4ff;
+  --color-primary-100: #dbe6ff;
+  --color-primary-200: #bcd0ff;
+  --color-primary-300: #8eb0ff;
+  --color-primary-400: #5a86fb;
+  --color-primary-500: #3563f2;
+  --color-primary-600: #1f48dc;
+  --color-primary-700: #1a39b8;
+  --color-primary-800: #1b3294;
+  --color-primary-900: #1b2d75;
+  --color-primary-950: #121c47;
 
-  --font-sans: var(--font-geist-sans);
+  --color-ground: #f4f7fd;
+
+  /* Soft, blue-tinted depth for white cards: an offset and a blur, never a hard edge. */
+  --shadow-card: 0 1px 2px rgb(18 28 71 / 0.06), 0 6px 16px -4px rgb(18 28 71 / 0.1);
+  --shadow-raised: 0 2px 4px rgb(18 28 71 / 0.08), 0 18px 40px -12px rgb(18 28 71 / 0.28);
+
+  --font-sans: var(--font-archivo);
+}
+
+/* The livery checker: two rows of blue and white squares, as on an ambulance's side.
+   Used only through the LiveryBand component. */
+@utility livery-checker {
+  background-color: var(--color-white);
+  background-image: conic-gradient(
+    var(--color-primary-600) 0 25%,
+    transparent 0 50%,
+    var(--color-primary-600) 0 75%,
+    transparent 0
+  );
+  background-size: calc(var(--checker-square, 0.75rem) * 2) calc(var(--checker-square, 0.75rem) * 2);
+}
+
+/* Browser surfaces the components don't draw still belong to the design. */
+@layer base {
+  :root {
+    @apply accent-primary-600 caret-primary-600 [scrollbar-color:var(--color-primary-200)_transparent];
+  }
+
+  ::selection {
+    @apply bg-primary-100 text-primary-950;
+  }
+
+  /* One visible focus ring for every keyboard-focusable element. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary-500;
+  }
+
+  a {
+    @apply underline-offset-4;
+  }
 }

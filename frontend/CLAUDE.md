@@ -14,24 +14,30 @@ src/
 ├── app/                  ROUTES ONLY. Folders = URLs. Pages stay thin.
 │   ├── layout.tsx        Root layout (html, body, font)
 │   ├── globals.css       Tailwind + theme colors (the only CSS file)
-│   ├── page.tsx          "/" → redirects to /dashboard
-│   ├── login/            (example) Pages WITHOUT the sidebar go directly in app/
+│   ├── page.tsx          "/" → landing page (what HIS is + staff sign-in)
+│   ├── login/            Pages WITHOUT the sidebar go directly in app/
 │   └── (main)/           Pages WITH the sidebar ("(main)" is not part of the URL)
-│       ├── layout.tsx    App shell: sidebar + content area
+│       ├── layout.tsx    App shell: sidebar + logout bar + content area
 │       ├── loading.tsx   One loading state for every page inside the shell
-│       ├── dashboard/    Start page
-│       └── patients/     (example) one folder per screen → /patients
+│       └── patients/     one folder per screen → /patients, /patients/new, /patients/[id]/edit
 │
 ├── components/           SHARED UI — knows nothing about hospital data
-│   ├── ui/               Building blocks: Button, Input, Card, Badge, DataTable, PageHeader
-│   └── layout/           App shell parts: Sidebar, SidebarNav
+│   ├── ui/               Building blocks: Button, Input, FormField, ErrorMessage, Card, DataTable, PageHeader,
+│   │                     Icon, LiveryBand, SubmitButton, PageSkeleton (Badge is unused)
+│   ├── layout/           App shell parts: Sidebar, SidebarNav, AppIdentity
+│   └── landing/          Parts of the landing page at "/" (LandingHero, LandingFooter)
 │
 ├── modules/              ONE FOLDER PER HIS MODULE (auth, patients, appointments, …)
-│   └── patients/         (example)
+│   ├── auth/             Staff login, sessions, requireStaff()
+│   └── patients/
 │       ├── types.ts      Data shapes (Patient, PatientStatus)
 │       ├── api.ts        All data access for this module (getPatients, …)
 │       ├── mock-data.ts  Fake data used by api.ts until the backend exists
 │       ├── actions.ts    Server Actions for forms, only if the module has forms
+│       ├── validation.ts Form validation, only if the module has forms
+│       ├── format.ts     Display helpers used only by this module (dates, ages)
+│       ├── list-url.ts   Builds/reads the list URL (?q=&page=&updated=) so links return staff to where they were
+│       ├── sample-patient.ts  A made-up record shown on the landing page
 │       └── components/   UI that knows about patients (PatientsTable, …)
 │
 ├── config/               App-wide settings (app name, sidebar links)
@@ -59,8 +65,11 @@ only when a second module needs it — and then delete the old copy.
 
 - A page does three things only: read the URL, call `api.ts`, render components.
 - No mock data, no fetch calls, no large JSX blocks inside a page.
-- Pages that read `params` or `searchParams` are covered by `(main)/loading.tsx`.
-  (Cache Components is on — URL data must sit inside a Suspense boundary.)
+- Cache Components and Partial Prefetching are on, so URL data and the clock need a Suspense boundary:
+  - A page that reads `params` / `searchParams` passes the promise to a `…View` component in its
+    module and renders it inside `<Suspense fallback={<PageSkeleton />}>` (see `patients/page.tsx`).
+  - Reading today's date in a Server Component: `await io()` (from `next/cache`) first, inside a
+    component wrapped in `<Suspense>` (see `PatientAge.tsx`).
 
 ## Components
 
@@ -80,8 +89,13 @@ only when a second module needs it — and then delete the old copy.
 ## Styling
 
 - Tailwind classes only. `globals.css` is the only CSS file.
-- Use the theme color `primary` (`bg-primary-600`, `text-primary-700`) — never hard-coded hex.
-  Change the brand color once in `globals.css`.
+- Colours: white (~60%), livery blue `primary-*` (~30%), red (~10%: the brand stripe/beacon, Delete and
+  errors). Use theme tokens (`bg-primary-600`, `text-red-700`) — never hard-coded hex.
+  Change the brand colours once in `globals.css`.
+- Icons come from `components/ui/Icon.tsx` (one stroke style). Never paste SVGs or use emoji as icons.
+- Build hierarchy with type, not boxes: a bold name, regular text, muted secondary text (`text-slate-500`).
+  Data is plain text: no pills or badges around an ID, a date or a count. No icon tiles beside headings.
+  Add a border or a card only to group things that belong together.
 - The same group of classes in two places → make a component in `components/ui/`.
 
 ## Naming
