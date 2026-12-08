@@ -16,27 +16,31 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const [wasCleared, setWasCleared] = useState(false);
-
-  // The reset handler below needs the latest preview without re-subscribing.
-  const previewUrlRef = useRef<string | null>(null);
+  // The chosen photo, kept so it can be put back after a failed save (see below).
+  const chosenPhotoRef = useRef<File | null>(null);
 
   // Free the preview's memory when it is replaced or the field goes away.
   useEffect(() => {
-    previewUrlRef.current = previewUrl;
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
 
-  // React empties the form after every save attempt. If the save failed, the chosen photo is
-  // gone too, so the preview is cleared and staff are told to choose it again.
+  // React empties the form after every save attempt, file input included. Without this, a save
+  // that failed on another field would lose the photo, and the corrected save would go without it.
+  // The "reset" event fires before the browser clears the fields, so the photo goes back right after.
   useEffect(() => {
-    const form = inputRef.current?.form;
-    if (!form) return;
+    const input = inputRef.current;
+    const form = input?.form;
+    if (!input || !form) return;
     function handleReset() {
-      if (previewUrlRef.current) setWasCleared(true);
-      setPreviewUrl(null);
+      setTimeout(() => {
+        const photo = chosenPhotoRef.current;
+        if (!photo || !input) return;
+        const files = new DataTransfer();
+        files.items.add(photo);
+        input.files = files.files;
+      });
     }
     form.addEventListener("reset", handleReset);
     return () => form.removeEventListener("reset", handleReset);
@@ -44,7 +48,7 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
 
   function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    setWasCleared(false);
+    chosenPhotoRef.current = null;
     setCheckError(null);
     if (!file) {
       setPreviewUrl(null);
@@ -64,6 +68,7 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
       return;
     }
 
+    chosenPhotoRef.current = file;
     setPreviewUrl(URL.createObjectURL(file));
   }
 
@@ -88,12 +93,6 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
         >
           <Input ref={inputRef} name="photo" type="file" accept={ALLOWED_PHOTO_TYPES.join(",")} onChange={handleChange} />
         </FormField>
-
-        {wasCleared && (
-          <p className="rounded-lg bg-primary-50 px-3 py-2 text-sm text-primary-900">
-            Choose the photo again. The browser clears a file field when a save fails.
-          </p>
-        )}
       </div>
     </div>
   );
