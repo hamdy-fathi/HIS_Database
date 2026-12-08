@@ -12,6 +12,10 @@ cp .env.example .env    # local settings
 uv run fastapi dev      # http://localhost:8000/docs
 ```
 
+## API reference
+
+All endpoints, responses and error codes for the frontend: [`docs/api-endpoints.md`](docs/api-endpoints.md)
+
 ## Before you write code
 
 Read the rules — they explain the folder structure and where every kind of file goes:
