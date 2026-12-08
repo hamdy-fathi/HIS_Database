@@ -10,7 +10,6 @@ type PatientRowMenuProps = {
   patient: Patient;
   editHref: string;
   returnPage: number; // the list page to come back to after deleting
-  returnQuery: string;
 };
 
 const menuItemClasses =
@@ -18,7 +17,7 @@ const menuItemClasses =
 
 // The "⋯" at the end of a patient row: Edit and Delete. The menu is a browser popover, so it sits
 // in the top layer (never clipped by the table) and closes on Escape or a click elsewhere.
-export function PatientRowMenu({ patient, editHref, returnPage, returnQuery }: PatientRowMenuProps) {
+export function PatientRowMenu({ patient, editHref, returnPage }: PatientRowMenuProps) {
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -93,7 +92,6 @@ export function PatientRowMenu({ patient, editHref, returnPage, returnQuery }: P
         dialogRef={dialogRef}
         patient={patient}
         returnPage={returnPage}
-        returnQuery={returnQuery}
         onClose={() => buttonRef.current?.focus()}
       />
     </>

@@ -9,11 +9,10 @@ import type { Patient } from "@/modules/patients/types";
 type DeletePatientButtonProps = {
   patient: Patient;
   returnPage: number;
-  returnQuery: string;
 };
 
 // The edit page's Delete button. It only opens the dialog; the dialog does the deleting.
-export function DeletePatientButton({ patient, returnPage, returnQuery }: DeletePatientButtonProps) {
+export function DeletePatientButton({ patient, returnPage }: DeletePatientButtonProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   return (
@@ -22,7 +21,7 @@ export function DeletePatientButton({ patient, returnPage, returnQuery }: Delete
         <Icon name="trash" className="size-4" />
         Delete patient
       </Button>
-      <DeletePatientDialog dialogRef={dialogRef} patient={patient} returnPage={returnPage} returnQuery={returnQuery} />
+      <DeletePatientDialog dialogRef={dialogRef} patient={patient} returnPage={returnPage} />
     </>
   );
 }

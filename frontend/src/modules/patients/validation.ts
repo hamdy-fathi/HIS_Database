@@ -1,20 +1,30 @@
-import type { PatientInput } from "@/modules/patients/types";
+import { BLOOD_TYPES, type BloodType, type PatientInput, type Sex } from "@/modules/patients/types";
 
-export type PatientField = "fullName" | "dateOfBirth" | "phone" | "email" | "photo";
+export type PatientField =
+  | "fullName"
+  | "nationalId"
+  | "sex"
+  | "dateOfBirth"
+  | "phone"
+  | "address"
+  | "emergencyPhone"
+  | "bloodType"
+  | "photo";
 export type PatientFieldErrors = Partial<Record<PatientField, string>>;
 
 type PatientFormResult = {
   values: PatientInput;
   photo: File | null;
-  removePhoto: boolean; // edit only: the "Remove current photo" box was ticked
   errors: PatientFieldErrors;
 };
 
-const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB
-const MAX_AGE_YEARS = 130;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_PATTERN = /^\+?[\d\s-]+$/;
+// The same rules as the API (backend/docs/api-endpoints.md, "Field rules"), checked here first
+// so staff get friendly messages. The API checks again and its messages are shown too.
+export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+const OLDEST_BIRTH_DATE = "1900-01-01";
+const NATIONAL_ID_PATTERN = /^\d{14}$/;
+const PHONE_PATTERN = /^\+?[\d\s()-]+$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function getTodayIsoDate(): string {
@@ -30,49 +40,63 @@ function isRealIsoDate(value: string): boolean {
 
 function validateFullName(fullName: string): string | undefined {
   if (fullName.length < 2) return "Enter the patient's full name (at least 2 characters).";
-  if (fullName.length > 100) return "The name must be 100 characters or fewer.";
+  if (fullName.length > 150) return "The name must be 150 characters or fewer.";
+}
+
+function validateNationalId(nationalId: string): string | undefined {
+  if (!NATIONAL_ID_PATTERN.test(nationalId)) return "The national ID must be exactly 14 digits.";
+}
+
+function validateSex(sex: string): string | undefined {
+  if (sex !== "male" && sex !== "female") return "Choose male or female.";
 }
 
 function validateDateOfBirth(dateOfBirth: string): string | undefined {
   if (!dateOfBirth) return "Enter the date of birth.";
   if (!isRealIsoDate(dateOfBirth)) return "Enter a real date.";
-
-  const today = getTodayIsoDate();
-  if (dateOfBirth > today) return "The date of birth can't be in the future.";
-
-  const oldestAllowed = `${Number(today.slice(0, 4)) - MAX_AGE_YEARS}${today.slice(4)}`;
-  if (dateOfBirth < oldestAllowed) return `The date of birth can't be more than ${MAX_AGE_YEARS} years ago.`;
+  if (dateOfBirth > getTodayIsoDate()) return "The date of birth can't be in the future.";
+  if (dateOfBirth < OLDEST_BIRTH_DATE) return "The date of birth must be on or after 1 Jan 1900.";
 }
 
-function validatePhone(phone: string): string | undefined {
-  if (!phone) return "Enter a phone number.";
+// Required phone, or the optional emergency phone when it is filled in.
+function validatePhone(phone: string | null, isRequired: boolean): string | undefined {
+  if (!phone) return isRequired ? "Enter a phone number." : undefined;
   const digitCount = phone.replace(/\D/g, "").length;
   if (!PHONE_PATTERN.test(phone) || digitCount < 7 || digitCount > 15) {
     return "Enter a phone number with 7 to 15 digits (+, spaces and dashes are allowed).";
   }
 }
 
-function validateEmail(email: string | null): string | undefined {
-  if (email && (email.length > 254 || !EMAIL_PATTERN.test(email))) {
-    return "Enter a valid email address, or leave it empty.";
-  }
+function validateAddress(address: string | null): string | undefined {
+  if (address && address.length > 255) return "The address must be 255 characters or fewer.";
+}
+
+function validateBloodType(bloodType: string | null): string | undefined {
+  if (bloodType && !BLOOD_TYPES.includes(bloodType as BloodType)) return "Choose a blood type from the list.";
 }
 
 function validatePhoto(photo: File | null): string | undefined {
   if (!photo) return;
   if (!ALLOWED_PHOTO_TYPES.includes(photo.type)) return "The photo must be a JPEG, PNG or WebP image.";
-  if (photo.size > MAX_PHOTO_BYTES) return "The photo must be 2 MB or smaller.";
+  if (photo.size > MAX_PHOTO_BYTES) return "The photo must be 5 MB or smaller.";
 }
 
-// Reads the register / edit form and checks every field. The server is the source of truth;
-// the HTML attributes on the form only give quicker feedback.
+// Reads a text field; an empty optional field becomes null, as the API expects.
+function readText(formData: FormData, name: string): string {
+  return String(formData.get(name) ?? "").trim();
+}
+
+// Reads the register / edit form and checks every field.
 export function readPatientForm(formData: FormData): PatientFormResult {
-  const email = String(formData.get("email") ?? "").trim();
   const values: PatientInput = {
-    fullName: String(formData.get("fullName") ?? "").trim(),
-    dateOfBirth: String(formData.get("dateOfBirth") ?? "").trim(),
-    phone: String(formData.get("phone") ?? "").trim(),
-    email: email || null,
+    fullName: readText(formData, "fullName"),
+    nationalId: readText(formData, "nationalId"),
+    sex: readText(formData, "sex") as Sex | "",
+    dateOfBirth: readText(formData, "dateOfBirth"),
+    phone: readText(formData, "phone"),
+    address: readText(formData, "address") || null,
+    emergencyPhone: readText(formData, "emergencyPhone") || null,
+    bloodType: (readText(formData, "bloodType") || null) as BloodType | null,
   };
 
   // An empty file input still sends a File with size 0 — treat it as "no photo".
@@ -81,9 +105,13 @@ export function readPatientForm(formData: FormData): PatientFormResult {
 
   const errors: PatientFieldErrors = {
     fullName: validateFullName(values.fullName),
+    nationalId: validateNationalId(values.nationalId),
+    sex: validateSex(values.sex),
     dateOfBirth: validateDateOfBirth(values.dateOfBirth),
-    phone: validatePhone(values.phone),
-    email: validateEmail(values.email),
+    phone: validatePhone(values.phone, true),
+    address: validateAddress(values.address),
+    emergencyPhone: validatePhone(values.emergencyPhone, false),
+    bloodType: validateBloodType(values.bloodType),
     photo: validatePhoto(photo),
   };
   // Drop the fields that passed, so an empty object means "no errors".
@@ -91,5 +119,5 @@ export function readPatientForm(formData: FormData): PatientFormResult {
     if (!errors[field]) delete errors[field];
   }
 
-  return { values, photo, removePhoto: formData.get("removePhoto") === "on", errors };
+  return { values, photo, errors };
 }

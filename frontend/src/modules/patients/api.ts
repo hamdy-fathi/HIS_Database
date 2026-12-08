@@ -1,72 +1,143 @@
-import { mockPatientStore } from "@/modules/patients/mock-data";
-import type { Patient, PatientInput, PatientsPage } from "@/modules/patients/types";
+import { API_URL, apiFetch, readApiError } from "@/lib/api-client";
+import type { BloodType, Patient, PatientInput, PatientsPage, Sex } from "@/modules/patients/types";
+import type { PatientField, PatientFieldErrors } from "@/modules/patients/validation";
 
 export const PATIENTS_PER_PAGE = 15; // about one screen of rows
 
-// Mock only: keeps the photo inside the record as a data URL so it survives a refresh.
-// The FastAPI backend will store the file and return a real URL instead.
-async function convertPhotoToDataUrl(photo: File): Promise<string> {
-  const base64 = Buffer.from(await photo.arrayBuffer()).toString("base64");
-  return `data:${photo.type};base64,${base64}`;
+// The API's patient object (backend/docs/api-endpoints.md, section 6).
+type PatientRead = {
+  id: number;
+  full_name: string;
+  nid: string;
+  sex: Sex;
+  birth_date: string;
+  phone: string;
+  address: string | null;
+  emergency_phone: string | null;
+  blood_type: BloodType | null;
+  photo_url: string | null;
+};
+
+// API field name → form field name, to show the API's validation messages next to the right field.
+const FORM_FIELDS: Record<string, PatientField> = {
+  full_name: "fullName",
+  nid: "nationalId",
+  sex: "sex",
+  birth_date: "dateOfBirth",
+  phone: "phone",
+  address: "address",
+  emergency_phone: "emergencyPhone",
+  blood_type: "bloodType",
+  photo: "photo",
+};
+
+// A save either returns the patient or the problems to show on the form.
+export type PatientSaveResult = { patient: Patient; errors: null } | { patient: null; errors: PatientFieldErrors };
+
+function toPatient(patient: PatientRead): Patient {
+  return {
+    id: patient.id,
+    fullName: patient.full_name,
+    nationalId: patient.nid,
+    sex: patient.sex,
+    dateOfBirth: patient.birth_date,
+    phone: patient.phone,
+    address: patient.address,
+    emergencyPhone: patient.emergency_phone,
+    bloodType: patient.blood_type,
+    // The API returns a path; the <img> loads it straight from the API with the login cookie.
+    photoUrl: patient.photo_url ? `${API_URL}${patient.photo_url}` : null,
+  };
 }
 
-// A patient matches when the search text is part of their name or their ID.
-function matchesSearch(patient: Patient, query: string): boolean {
-  const search = query.toLowerCase();
-  return patient.fullName.toLowerCase().includes(search) || String(patient.id).includes(search);
+function toPatientBody(input: PatientInput): string {
+  return JSON.stringify({
+    full_name: input.fullName,
+    nid: input.nationalId,
+    sex: input.sex,
+    birth_date: input.dateOfBirth,
+    phone: input.phone,
+    address: input.address,
+    emergency_phone: input.emergencyPhone,
+    blood_type: input.bloodType,
+  });
 }
 
-// Newest patients first. A page outside the valid range is moved to the nearest valid page.
-export async function getPatients({ page, query = "" }: { page: number; query?: string }): Promise<PatientsPage> {
-  const matchingPatients = mockPatientStore.patients
-    .filter((patient) => !query || matchesSearch(patient, query))
-    .sort((a, b) => b.id - a.id);
+// 422 → a message per field; 409 → the national ID is taken. Anything else is unexpected.
+async function readSaveErrors(response: Response): Promise<PatientFieldErrors> {
+  const { message, fieldErrors } = await readApiError(response);
+  if (response.status === 409) return { nationalId: message };
+  if (response.status !== 422) throw new Error(message);
 
-  const totalPages = Math.max(1, Math.ceil(matchingPatients.length / PATIENTS_PER_PAGE));
-  const validPage = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
-  const start = (validPage - 1) * PATIENTS_PER_PAGE;
+  const errors: PatientFieldErrors = {};
+  for (const [apiField, fieldMessage] of Object.entries(fieldErrors)) {
+    const formField = FORM_FIELDS[apiField];
+    if (formField) errors[formField] = fieldMessage;
+  }
+  return errors;
+}
+
+async function fetchPatientsPage(page: number): Promise<{ items: PatientRead[]; total: number }> {
+  const response = await apiFetch(`/patients?page=${page}&page_size=${PATIENTS_PER_PAGE}`);
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return response.json();
+}
+
+// Newest patients first. A page after the last one is moved to the last page.
+export async function getPatients({ page }: { page: number }): Promise<PatientsPage> {
+  let result = await fetchPatientsPage(page);
+  const totalPages = Math.max(1, Math.ceil(result.total / PATIENTS_PER_PAGE));
+  const validPage = Math.min(page, totalPages);
+  if (validPage !== page) result = await fetchPatientsPage(validPage);
 
   return {
-    patients: matchingPatients.slice(start, start + PATIENTS_PER_PAGE).map((patient) => ({ ...patient })),
+    patients: result.items.map(toPatient),
     page: validPage,
     totalPages,
-    totalPatients: matchingPatients.length,
-    firstIndex: start + 1,
+    totalPatients: result.total,
+    firstIndex: (validPage - 1) * PATIENTS_PER_PAGE + 1,
   };
 }
 
 export async function getPatientById(patientId: number): Promise<Patient | null> {
-  const patient = mockPatientStore.patients.find((p) => p.id === patientId);
-  return patient ? { ...patient } : null;
+  const response = await apiFetch(`/patients/${patientId}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return toPatient(await response.json());
 }
 
-export async function createPatient(input: PatientInput, photo: File | null): Promise<Patient> {
-  const patient: Patient = {
-    id: mockPatientStore.nextId++,
-    ...input,
-    photoUrl: photo ? await convertPhotoToDataUrl(photo) : null,
-  };
-  mockPatientStore.patients.push(patient);
-  return { ...patient };
+export async function createPatient(input: PatientInput): Promise<PatientSaveResult> {
+  const response = await apiFetch("/patients", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: toPatientBody(input),
+  });
+  if (!response.ok) return { patient: null, errors: await readSaveErrors(response) };
+  return { patient: toPatient(await response.json()), errors: null };
 }
 
-// A new photo replaces the current one. Without a new photo, removePhoto clears it;
-// otherwise the current photo is kept.
-export async function updatePatient(
-  patientId: number,
-  input: PatientInput,
-  photo: File | null,
-  removePhoto = false,
-): Promise<Patient> {
-  const patient = mockPatientStore.patients.find((p) => p.id === patientId);
-  if (!patient) throw new Error(`Patient ${patientId} not found`);
-
-  Object.assign(patient, input);
-  if (photo) patient.photoUrl = await convertPhotoToDataUrl(photo);
-  else if (removePhoto) patient.photoUrl = null;
-  return { ...patient };
+// Sends the whole form: an optional field left empty is cleared on the API.
+export async function updatePatient(patientId: number, input: PatientInput): Promise<PatientSaveResult> {
+  const response = await apiFetch(`/patients/${patientId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: toPatientBody(input),
+  });
+  if (!response.ok) return { patient: null, errors: await readSaveErrors(response) };
+  return { patient: toPatient(await response.json()), errors: null };
 }
 
+// Uploads or replaces the photo. Returns the problem to show, or null when it worked.
+export async function uploadPatientPhoto(patientId: number, photo: File): Promise<string | null> {
+  const formData = new FormData();
+  formData.append("photo", photo);
+  const response = await apiFetch(`/patients/${patientId}/photo`, { method: "PUT", body: formData });
+  if (response.ok) return null;
+  return (await readApiError(response)).message;
+}
+
+// A patient that is already gone (404) counts as deleted.
 export async function deletePatient(patientId: number): Promise<void> {
-  mockPatientStore.patients = mockPatientStore.patients.filter((p) => p.id !== patientId);
+  const response = await apiFetch(`/patients/${patientId}`, { method: "DELETE" });
+  if (!response.ok && response.status !== 404) throw new Error((await readApiError(response)).message);
 }

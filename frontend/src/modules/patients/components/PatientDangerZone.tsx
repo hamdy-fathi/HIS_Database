@@ -4,11 +4,10 @@ import type { Patient } from "@/modules/patients/types";
 type PatientDangerZoneProps = {
   patient: Patient;
   returnPage: number;
-  returnQuery: string;
 };
 
 // The end of the edit page: deleting is kept apart from saving, and still goes through the dialog.
-export function PatientDangerZone({ patient, returnPage, returnQuery }: PatientDangerZoneProps) {
+export function PatientDangerZone({ patient, returnPage }: PatientDangerZoneProps) {
   return (
     <section className="mt-10 grid gap-4 border-t border-slate-200 pt-8 lg:grid-cols-[15rem_1fr] lg:gap-8">
       <div>
@@ -20,7 +19,7 @@ export function PatientDangerZone({ patient, returnPage, returnQuery }: PatientD
           Deletes {patient.fullName}&apos;s record and photo. You see the record once more before it goes, and you
           can&apos;t undo it.
         </p>
-        <DeletePatientButton patient={patient} returnPage={returnPage} returnQuery={returnQuery} />
+        <DeletePatientButton patient={patient} returnPage={returnPage} />
       </div>
     </section>
   );

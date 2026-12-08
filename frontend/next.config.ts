@@ -5,9 +5,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     serverActions: {
-      // Patient photos can be up to 2 MB; the default 1 MB limit would reject them.
+      // Patient photos can be up to 5 MB (the API's limit); the default 1 MB would reject them.
       // The extra room covers the form's other fields and multipart overhead.
-      bodySizeLimit: "3mb",
+      bodySizeLimit: "6mb",
     },
   },
   turbopack: {

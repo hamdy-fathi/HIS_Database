@@ -22,7 +22,7 @@ src/
 │       └── patients/     one folder per screen → /patients, /patients/new, /patients/[id]/edit
 │
 ├── components/           SHARED UI — knows nothing about hospital data
-│   ├── ui/               Building blocks: Button, Input, FormField, ErrorMessage, Card, DataTable, PageHeader,
+│   ├── ui/               Building blocks: Button, Input, Select, FormField, ErrorMessage, Card, DataTable, PageHeader,
 │   │                     Icon, LiveryBand, SubmitButton, PageSkeleton (Badge is unused)
 │   ├── layout/           App shell parts: Sidebar, SidebarNav, AppIdentity
 │   └── landing/          Parts of the landing page at "/" (LandingHero, LandingFooter)
@@ -31,17 +31,17 @@ src/
 │   ├── auth/             Staff login, sessions, requireStaff()
 │   └── patients/
 │       ├── types.ts      Data shapes (Patient, PatientStatus)
-│       ├── api.ts        All data access for this module (getPatients, …)
-│       ├── mock-data.ts  Fake data used by api.ts until the backend exists
+│       ├── api.ts        All data access for this module: calls the backend's /patients endpoints
 │       ├── actions.ts    Server Actions for forms, only if the module has forms
 │       ├── validation.ts Form validation, only if the module has forms
 │       ├── format.ts     Display helpers used only by this module (dates, ages)
-│       ├── list-url.ts   Builds/reads the list URL (?q=&page=&updated=) so links return staff to where they were
+│       ├── list-url.ts   Builds/reads the list URL (?page=&updated=) so links return staff to where they were
 │       ├── sample-patient.ts  A made-up record shown on the landing page
 │       └── components/   UI that knows about patients (PatientsTable, …)
 │
 ├── config/               App-wide settings (app name, sidebar links)
-└── lib/                  Small shared helpers used by 2+ modules (cn, …)
+├── lib/                  Small shared helpers used by 2+ modules (cn, api-client: apiFetch + login cookies)
+└── proxy.ts              Runs before every request: swaps an expired access token for a new one
 ```
 
 ## Where does my code go?
@@ -83,8 +83,10 @@ only when a second module needs it — and then delete the old copy.
 ## Data
 
 - Every module reads/writes data through its own `api.ts` and nothing else.
-- `api.ts` functions are `async` and return typed data. Today they read `mock-data.ts`;
-  when the backend is ready, only `api.ts` changes — pages and components stay the same.
+- `api.ts` functions are `async` and return typed data. They call the FastAPI backend with
+  `apiFetch` (`lib/api-client.ts`) from the server, and turn its snake_case JSON into camelCase types.
+- The endpoints, bodies and errors are in `backend/docs/api-endpoints.md`. Its URL is
+  `NEXT_PUBLIC_API_URL` in `.env` (`http://localhost:8000`; open the app on `localhost`, not 127.0.0.1).
 
 ## Styling
 
@@ -103,7 +105,7 @@ only when a second module needs it — and then delete the old copy.
 | Thing                    | Style        | Example                    |
 | ------------------------ | ------------ | -------------------------- |
 | Component file           | PascalCase   | `PatientsTable.tsx`        |
-| Other files              | kebab-case   | `mock-data.ts`             |
+| Other files              | kebab-case   | `list-url.ts`              |
 | Route folders (URLs)     | kebab-case   | `app/(main)/lab-results/`  |
 | Functions                | verb first   | `getPatients`, `formatDate`|
 | Types                    | PascalCase   | `Patient`, `AppointmentStatus` |
@@ -113,7 +115,7 @@ only when a second module needs it — and then delete the old copy.
 ## Adding a new module (checklist)
 
 1. `modules/<name>/types.ts` — the data shape.
-2. `modules/<name>/mock-data.ts` + `api.ts` — the data access.
+2. `modules/<name>/api.ts` — the data access, calling the backend module of the same name.
 3. `modules/<name>/components/` — the module's tables/forms, built from `components/ui`.
 4. `app/(main)/<name>/page.tsx` — a thin page that uses the above.
 5. Add the link to `config/navigation.ts`.

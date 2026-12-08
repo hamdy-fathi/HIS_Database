@@ -10,7 +10,6 @@ type PatientsPaginationProps = {
   totalPatients: number;
   firstIndex: number; // 1-based position of the first patient on this page
   shownCount: number; // how many patients this page shows
-  query: string;
 };
 
 // Page numbers to show: always the first, last, current and its neighbours; gaps become "…".
@@ -33,7 +32,6 @@ export function PatientsPagination({
   totalPatients,
   firstIndex,
   shownCount,
-  query,
 }: PatientsPaginationProps) {
   if (totalPatients === 0) return null;
 
@@ -52,7 +50,7 @@ export function PatientsPagination({
       {totalPages > 1 && (
         <div className="flex items-center gap-1.5">
           {page > 1 ? (
-            <Link href={getPatientsListUrl({ page: page - 1, query })} className={stepClasses}>
+            <Link href={getPatientsListUrl({ page: page - 1 })} className={stepClasses}>
               <Icon name="chevronLeft" className="size-4" />
               Previous
             </Link>
@@ -71,7 +69,7 @@ export function PatientsPagination({
             ) : (
               <Link
                 key={item}
-                href={getPatientsListUrl({ page: item, query })}
+                href={getPatientsListUrl({ page: item })}
                 aria-current={item === page ? "page" : undefined}
                 aria-label={`Page ${item}`}
                 className={cn(
@@ -85,7 +83,7 @@ export function PatientsPagination({
           )}
 
           {page < totalPages ? (
-            <Link href={getPatientsListUrl({ page: page + 1, query })} className={stepClasses}>
+            <Link href={getPatientsListUrl({ page: page + 1 })} className={stepClasses}>
               Next
               <Icon name="chevronRight" className="size-4" />
             </Link>

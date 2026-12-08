@@ -4,13 +4,12 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getPatientById, getPatients } from "@/modules/patients/api";
-import { PatientSearch } from "@/modules/patients/components/PatientSearch";
 import { PatientsHelp } from "@/modules/patients/components/PatientsHelp";
 import { PatientsEmptyState } from "@/modules/patients/components/PatientsEmptyState";
 import { PatientsPagination } from "@/modules/patients/components/PatientsPagination";
 import { PatientsStatusBanner } from "@/modules/patients/components/PatientsStatusBanner";
 import { PatientsTable } from "@/modules/patients/components/PatientsTable";
-import { getPatientsListUrl, parsePage, parsePatientId, parseQuery } from "@/modules/patients/list-url";
+import { getPatientsListUrl, parsePage, parsePatientId } from "@/modules/patients/list-url";
 
 type PatientsListViewProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -18,12 +17,11 @@ type PatientsListViewProps = {
 
 const STATUSES = ["created", "updated", "deleted"] as const;
 
-// The whole patient list. It reads the URL (page, search, status), so the page renders it
+// The whole patient list. It reads the URL (page, status), so the page renders it
 // inside <Suspense>: that keeps the URL out of the shared App Shell (Next.js instant navigation).
 export async function PatientsListView({ searchParams }: PatientsListViewProps) {
   const params = await searchParams;
-  const query = parseQuery(params.q);
-  const result = await getPatients({ page: parsePage(params.page), query });
+  const result = await getPatients({ page: parsePage(params.page) });
 
   // ?updated=1025 (or created / deleted) after a save: say what happened and highlight the row.
   const status = STATUSES.find((name) => parsePatientId(params[name]) !== null);
@@ -31,9 +29,7 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
   const statusPatient =
     status && status !== "deleted" && statusPatientId ? await getPatientById(statusPatientId) : null;
 
-  const description = query
-    ? `${result.totalPatients} ${result.totalPatients === 1 ? "patient matches" : "patients match"} “${query}”.`
-    : `${result.totalPatients} registered patients, newest first.`;
+  const description = `${result.totalPatients} registered ${result.totalPatients === 1 ? "patient" : "patients"}, newest first.`;
 
   return (
     <>
@@ -56,20 +52,16 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
           status={status}
           patientId={statusPatientId}
           patientName={statusPatient?.fullName ?? null}
-          dismissHref={getPatientsListUrl({ page: result.page, query })}
+          dismissHref={getPatientsListUrl({ page: result.page })}
         />
       )}
 
       <Card flush>
-        <div className="border-b border-slate-100 px-4 py-3">
-          <PatientSearch query={query} />
-        </div>
         <PatientsTable
           patients={result.patients}
           page={result.page}
-          query={query}
           highlightedPatientId={statusPatient?.id}
-          emptyState={<PatientsEmptyState query={query} />}
+          emptyState={<PatientsEmptyState />}
         />
         <PatientsPagination
           page={result.page}
@@ -77,7 +69,6 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
           totalPatients={result.totalPatients}
           firstIndex={result.firstIndex}
           shownCount={result.patients.length}
-          query={query}
         />
       </Card>
     </>

@@ -5,7 +5,7 @@ import { getPatientById } from "@/modules/patients/api";
 import { PatientDangerZone } from "@/modules/patients/components/PatientDangerZone";
 import { PatientForm } from "@/modules/patients/components/PatientForm";
 import { PatientPlate } from "@/modules/patients/components/PatientPlate";
-import { getPatientsListUrl, parsePage, parseQuery } from "@/modules/patients/list-url";
+import { getPatientsListUrl, parsePage } from "@/modules/patients/list-url";
 
 type EditPatientViewProps = {
   params: Promise<{ id: string }>;
@@ -17,12 +17,16 @@ type EditPatientViewProps = {
 export async function EditPatientView({ params, searchParams }: EditPatientViewProps) {
   const [{ id }, listParams] = await Promise.all([params, searchParams]);
   const patientId = Number(id);
-  const patient = Number.isInteger(patientId) ? await getPatientById(patientId) : null;
+  const patient = Number.isInteger(patientId) && patientId > 0 ? await getPatientById(patientId) : null;
   if (!patient) notFound();
 
   const returnPage = parsePage(listParams.page);
-  const returnQuery = parseQuery(listParams.q);
-  const listUrl = getPatientsListUrl({ page: returnPage, query: returnQuery });
+  const listUrl = getPatientsListUrl({ page: returnPage });
+  // ?photo=failed: the patient was just registered, but the photo upload did not go through.
+  const initialErrors =
+    listParams.photo === "failed"
+      ? { photo: "The patient was registered, but the photo was not saved. Choose it again and save." }
+      : {};
 
   return (
     <>
@@ -34,16 +38,20 @@ export async function EditPatientView({ params, searchParams }: EditPatientViewP
         cancelHref={listUrl}
         initialValues={{
           fullName: patient.fullName,
+          nationalId: patient.nationalId,
+          sex: patient.sex,
           dateOfBirth: patient.dateOfBirth,
           phone: patient.phone,
-          email: patient.email,
+          address: patient.address,
+          emergencyPhone: patient.emergencyPhone,
+          bloodType: patient.bloodType,
         }}
+        initialErrors={initialErrors}
         currentPhotoUrl={patient.photoUrl}
         returnPage={returnPage}
-        returnQuery={returnQuery}
         recordName={patient.fullName}
       />
-      <PatientDangerZone patient={patient} returnPage={returnPage} returnQuery={returnQuery} />
+      <PatientDangerZone patient={patient} returnPage={returnPage} />
     </>
   );
 }

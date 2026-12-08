@@ -35,7 +35,6 @@ export function PatientsHelp() {
             <span className="font-semibold text-slate-900">Register patient</span> adds someone. HIS issues the ID
             when you save.
           </li>
-          <li>Search finds a patient by name or ID.</li>
           <li>
             Select a row to open and edit that patient. Delete is under{" "}
             <span className="font-semibold text-slate-900">⋯</span> at the end of the row.

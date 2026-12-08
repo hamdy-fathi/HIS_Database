@@ -1,55 +1,57 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { mockSessions, mockStaffAccounts } from "@/modules/auth/mock-data";
-import type { Staff } from "@/modules/auth/types";
+import { cache } from "react";
+import {
+  ACCESS_COOKIE,
+  apiFetch,
+  AUTH_COOKIE_OPTIONS,
+  readApiError,
+  readAuthCookies,
+  REFRESH_COOKIE,
+} from "@/lib/api-client";
+import type { Staff, StaffRole } from "@/modules/auth/types";
 
-const SESSION_COOKIE = "his_session";
+// The API's user object (POST /auth/login, GET /auth/me).
+type UserRead = { id: number; role: StaffRole; full_name: string; email: string };
 
-function findStaffById(staffId: number): Staff | null {
-  const account = mockStaffAccounts.find((staff) => staff.id === staffId);
-  if (!account) return null;
-  return { id: account.id, fullName: account.fullName, email: account.email };
+function toStaff(user: UserRead): Staff {
+  return { id: user.id, role: user.role, fullName: user.full_name, email: user.email };
 }
 
 // Checks the credentials and, if they match, starts a session. Returns null on wrong credentials.
 export async function logIn(email: string, password: string): Promise<Staff | null> {
-  const account = mockStaffAccounts.find(
-    (staff) => staff.email === email.trim().toLowerCase() && staff.password === password,
-  );
-  if (!account) return null;
-
-  const token = crypto.randomUUID();
-  mockSessions.set(token, account.id);
-
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, token, {
-    httpOnly: true, // not readable by page scripts
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
+  const response = await apiFetch("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
   });
+  if (response.status === 401 || response.status === 422) return null;
+  if (!response.ok) throw new Error((await readApiError(response)).message);
 
-  return findStaffById(account.id);
+  const cookieStore = await cookies();
+  for (const cookie of readAuthCookies(response)) {
+    cookieStore.set(cookie.name, cookie.value, { ...AUTH_COOKIE_OPTIONS, maxAge: cookie.maxAge });
+  }
+  return toStaff(await response.json());
 }
 
-// Ends the session on the server and removes the cookie from the browser.
+// Ends the session on the API and removes the cookies from the browser.
 export async function logOut(): Promise<void> {
+  await apiFetch("/auth/logout", { method: "POST" });
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
-  if (token) mockSessions.delete(token);
-  cookieStore.delete(SESSION_COOKIE);
+  cookieStore.delete(ACCESS_COOKIE);
+  cookieStore.delete(REFRESH_COOKIE);
 }
 
-export async function getCurrentStaff(): Promise<Staff | null> {
+// cache(): one GET /auth/me per page render, however many components ask.
+export const getCurrentStaff = cache(async (): Promise<Staff | null> => {
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+  if (!cookieStore.has(ACCESS_COOKIE)) return null;
 
-  const staffId = mockSessions.get(token);
-  if (staffId === undefined) return null;
-
-  return findStaffById(staffId);
-}
+  const response = await apiFetch("/auth/me");
+  if (!response.ok) return null;
+  return toStaff(await response.json());
+});
 
 // Call at the top of every protected page and Server Action.
 export async function requireStaff(): Promise<Staff> {

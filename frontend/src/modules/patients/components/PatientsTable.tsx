@@ -10,15 +10,14 @@ import type { Patient } from "@/modules/patients/types";
 
 type PatientsTableProps = {
   patients: Patient[];
-  page: number; // the list page and search shown now, so edit and delete come back to them
-  query: string;
+  page: number; // the list page shown now, so edit and delete come back to it
   highlightedPatientId?: number | null; // the record that was just registered or saved
   emptyState: React.ReactNode;
 };
 
 // One line per patient so a screen holds about 15 of them. Hierarchy comes from type alone:
 // the bold name leads, everything else is regular or muted text.
-export function PatientsTable({ patients, page, query, highlightedPatientId, emptyState }: PatientsTableProps) {
+export function PatientsTable({ patients, page, highlightedPatientId, emptyState }: PatientsTableProps) {
   const columns: Column<Patient>[] = [
     {
       header: "Patient",
@@ -28,7 +27,7 @@ export function PatientsTable({ patients, page, query, highlightedPatientId, emp
           {/* The link stretches over the whole row (after:inset-0), so a click anywhere opens the
               patient, while it stays a real link: keyboard, middle-click and screen readers work. */}
           <Link
-            href={getEditPatientUrl(patient.id, { page, query })}
+            href={getEditPatientUrl(patient.id, { page })}
             className="font-semibold text-slate-950 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500 sm:whitespace-nowrap"
           >
             {patient.fullName}
@@ -61,17 +60,9 @@ export function PatientsTable({ patients, page, query, highlightedPatientId, emp
       cell: (patient) => <span className="whitespace-nowrap text-slate-700">{patient.phone}</span>,
     },
     {
-      header: "Email",
+      header: "National ID",
       className: "hidden lg:table-cell",
-      cell: (patient) =>
-        patient.email ? (
-          <span className="text-slate-700">{patient.email}</span>
-        ) : (
-          <span className="text-slate-400">
-            <span aria-hidden="true">—</span>
-            <span className="sr-only">No email</span>
-          </span>
-        ),
+      cell: (patient) => <span className="text-slate-700 tabular-nums">{patient.nationalId}</span>,
     },
     {
       header: "Actions",
@@ -80,9 +71,8 @@ export function PatientsTable({ patients, page, query, highlightedPatientId, emp
       cell: (patient) => (
         <PatientRowMenu
           patient={patient}
-          editHref={getEditPatientUrl(patient.id, { page, query })}
+          editHref={getEditPatientUrl(patient.id, { page })}
           returnPage={page}
-          returnQuery={query}
         />
       ),
     },

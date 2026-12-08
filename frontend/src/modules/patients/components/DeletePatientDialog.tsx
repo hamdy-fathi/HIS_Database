@@ -12,13 +12,12 @@ type DeletePatientDialogProps = {
   dialogRef: React.RefObject<HTMLDialogElement | null>; // the opener calls dialogRef.current.showModal()
   patient: Patient;
   returnPage: number; // the list page to come back to after deleting
-  returnQuery: string;
   onClose?: () => void; // e.g. put the focus back on the menu that opened it
 };
 
 // Delete only after seeing exactly who will be deleted: photo, name, ID and date of birth.
 // Cancel has the focus, so pressing Enter by habit never deletes.
-export function DeletePatientDialog({ dialogRef, patient, returnPage, returnQuery, onClose }: DeletePatientDialogProps) {
+export function DeletePatientDialog({ dialogRef, patient, returnPage, onClose }: DeletePatientDialogProps) {
   const titleId = useId();
 
   function closeDialog() {
@@ -41,7 +40,6 @@ export function DeletePatientDialog({ dialogRef, patient, returnPage, returnQuer
       <form action={deletePatientAction}>
         <input type="hidden" name="patientId" value={patient.id} />
         <input type="hidden" name="returnPage" value={returnPage} />
-        <input type="hidden" name="returnQuery" value={returnQuery} />
 
         <div className="p-6">
           <h2 id={titleId} className="text-xl font-bold text-slate-950">

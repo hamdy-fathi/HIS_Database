@@ -4,9 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { PatientPhoto } from "@/modules/patients/components/PatientPhoto";
-
-const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB, the same limit the server checks
+import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES } from "@/modules/patients/validation";
 
 type PhotoFieldProps = {
   patientName: string;
@@ -18,7 +16,6 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const [removePhoto, setRemovePhoto] = useState(false);
   const [wasCleared, setWasCleared] = useState(false);
 
   // The reset handler below needs the latest preview without re-subscribing.
@@ -40,7 +37,6 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
     function handleReset() {
       if (previewUrlRef.current) setWasCleared(true);
       setPreviewUrl(null);
-      setRemovePhoto(false);
     }
     form.addEventListener("reset", handleReset);
     return () => form.removeEventListener("reset", handleReset);
@@ -59,7 +55,7 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
     const problem = !ALLOWED_PHOTO_TYPES.includes(file.type)
       ? "The photo must be a JPEG, PNG or WebP image."
       : file.size > MAX_PHOTO_BYTES
-        ? "The photo must be 2 MB or smaller."
+        ? "The photo must be 5 MB or smaller."
         : null;
     if (problem) {
       event.target.value = "";
@@ -68,12 +64,10 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
       return;
     }
 
-    setRemovePhoto(false);
     setPreviewUrl(URL.createObjectURL(file));
   }
 
-  const isEditing = currentPhotoUrl !== undefined;
-  const shownPhotoUrl = previewUrl ?? (removePhoto ? null : (currentPhotoUrl ?? null));
+  const shownPhotoUrl = previewUrl ?? currentPhotoUrl ?? null;
 
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
@@ -87,9 +81,9 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
       <div className="flex-1 space-y-3">
         <FormField
           name="photo"
-          label={isEditing && currentPhotoUrl ? "Replace photo" : "Patient photo"}
+          label={currentPhotoUrl ? "Replace photo" : "Patient photo"}
           optional
-          hint="JPEG, PNG or WebP, up to 2 MB. A clear, front-facing photo works best."
+          hint="JPEG, PNG or WebP, up to 5 MB. A clear, front-facing photo works best."
           error={checkError ?? error}
         >
           <Input ref={inputRef} name="photo" type="file" accept={ALLOWED_PHOTO_TYPES.join(",")} onChange={handleChange} />
@@ -99,19 +93,6 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
           <p className="rounded-lg bg-primary-50 px-3 py-2 text-sm text-primary-900">
             Choose the photo again. The browser clears a file field when a save fails.
           </p>
-        )}
-
-        {isEditing && currentPhotoUrl && !previewUrl && (
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
-            <input
-              type="checkbox"
-              name="removePhoto"
-              checked={removePhoto}
-              onChange={(event) => setRemovePhoto(event.target.checked)}
-              className="size-4 rounded border-slate-300"
-            />
-            Remove the current photo
-          </label>
         )}
       </div>
     </div>

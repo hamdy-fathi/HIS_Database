@@ -6,19 +6,33 @@ import { Button, getButtonClasses } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import type { PatientFormState } from "@/modules/patients/actions";
 import { DateOfBirthField } from "@/modules/patients/components/DateOfBirthField";
 import { PhotoField } from "@/modules/patients/components/PhotoField";
-import type { PatientInput } from "@/modules/patients/types";
-import type { PatientField } from "@/modules/patients/validation";
+import { BLOOD_TYPES, type PatientInput } from "@/modules/patients/types";
+import type { PatientField, PatientFieldErrors } from "@/modules/patients/validation";
 
-const emptyPatientInput: PatientInput = { fullName: "", dateOfBirth: "", phone: "", email: null };
+const emptyPatientInput: PatientInput = {
+  fullName: "",
+  nationalId: "",
+  sex: "",
+  dateOfBirth: "",
+  phone: "",
+  address: null,
+  emergencyPhone: null,
+  bloodType: null,
+};
 
 const fieldLabels: Record<PatientField, string> = {
   fullName: "Full name",
+  nationalId: "National ID",
+  sex: "Sex",
   dateOfBirth: "Date of birth",
   phone: "Phone",
-  email: "Email",
+  address: "Address",
+  emergencyPhone: "Emergency phone",
+  bloodType: "Blood type",
   photo: "Photo",
 };
 
@@ -27,9 +41,9 @@ type PatientFormProps = {
   submitLabel: string;
   cancelHref: string;
   initialValues?: PatientInput;
+  initialErrors?: PatientFieldErrors; // edit only: e.g. the photo failed when the patient was registered
   currentPhotoUrl?: string | null; // edit only: the photo already saved
   returnPage?: number; // edit only: the list page to go back to after saving
-  returnQuery?: string;
   recordName?: string; // edit only: shown in the Save bar once the identity plate has scrolled away
 };
 
@@ -57,13 +71,13 @@ export function PatientForm({
   submitLabel,
   cancelHref,
   initialValues = emptyPatientInput,
+  initialErrors = {},
   currentPhotoUrl,
   returnPage = 1,
-  returnQuery = "",
   recordName,
 }: PatientFormProps) {
   const [state, formAction, isPending] = useActionState(action, {
-    errors: {},
+    errors: initialErrors,
     values: initialValues,
   });
   const errorSummaryRef = useRef<HTMLDivElement>(null);
@@ -80,7 +94,6 @@ export function PatientForm({
   return (
     <form action={formAction} noValidate className="space-y-8">
       <input type="hidden" name="returnPage" value={returnPage} />
-      <input type="hidden" name="returnQuery" value={returnQuery} />
 
       {errorFields.length > 0 && (
         <div
@@ -108,20 +121,59 @@ export function PatientForm({
 
       <FormSection title="Personal details" description="Check the date of birth against the patient's ID card.">
         <FormField name="fullName" label="Full name" error={state.errors.fullName}>
-          <Input name="fullName" defaultValue={state.values.fullName} required maxLength={100} autoComplete="off" />
+          <Input name="fullName" defaultValue={state.values.fullName} required maxLength={150} autoComplete="off" />
         </FormField>
+        <FormField name="nationalId" label="National ID" hint="14 digits" error={state.errors.nationalId}>
+          <Input
+            name="nationalId"
+            defaultValue={state.values.nationalId}
+            required
+            inputMode="numeric"
+            maxLength={14}
+            autoComplete="off"
+          />
+        </FormField>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <FormField name="sex" label="Sex" error={state.errors.sex}>
+            <Select name="sex" defaultValue={state.values.sex} required>
+              <option value="" disabled>
+                Choose…
+              </option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </Select>
+          </FormField>
+          <FormField name="bloodType" label="Blood type" optional error={state.errors.bloodType}>
+            <Select name="bloodType" defaultValue={state.values.bloodType ?? ""}>
+              <option value="">Unknown</option>
+              {BLOOD_TYPES.map((bloodType) => (
+                <option key={bloodType} value={bloodType}>
+                  {bloodType}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
         <DateOfBirthField defaultValue={state.values.dateOfBirth} error={state.errors.dateOfBirth} />
       </FormSection>
 
       <FormSection title="Contact" description="How the department reaches the patient.">
         <div className="grid gap-5 sm:grid-cols-2">
-          <FormField name="phone" label="Phone" hint="For example +20 100 123 4567" error={state.errors.phone}>
+          <FormField name="phone" label="Phone" hint="For example 010 1234 5678" error={state.errors.phone}>
             <Input name="phone" type="tel" defaultValue={state.values.phone} required autoComplete="off" />
           </FormField>
-          <FormField name="email" label="Email" optional error={state.errors.email}>
-            <Input name="email" type="email" defaultValue={state.values.email ?? ""} autoComplete="off" />
+          <FormField name="emergencyPhone" label="Emergency phone" optional error={state.errors.emergencyPhone}>
+            <Input
+              name="emergencyPhone"
+              type="tel"
+              defaultValue={state.values.emergencyPhone ?? ""}
+              autoComplete="off"
+            />
           </FormField>
         </div>
+        <FormField name="address" label="Address" optional error={state.errors.address}>
+          <Input name="address" defaultValue={state.values.address ?? ""} maxLength={255} autoComplete="off" />
+        </FormField>
       </FormSection>
 
       <FormSection title="Photo" description="Lets staff confirm they have the right person.">

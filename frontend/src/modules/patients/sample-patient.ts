@@ -5,8 +5,12 @@ import type { Patient } from "@/modules/patients/types";
 export const SAMPLE_PATIENT: Patient = {
   id: 1001,
   fullName: "Mariam Nabil",
+  nationalId: "29905170101234",
+  sex: "female",
   dateOfBirth: "1999-05-17",
-  phone: "+20 100 123 4501",
-  email: "mariam@example.test",
+  phone: "01001234501",
+  address: null,
+  emergencyPhone: null,
+  bloodType: "A+",
   photoUrl: null,
 };
