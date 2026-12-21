@@ -136,7 +136,7 @@ export type IconName = keyof typeof iconPaths;
 
 type IconProps = {
   name: IconName;
-  className?: string; // size and colour, e.g. "size-5 text-primary-text"
+  className?: string; // size and colour, e.g. "size-5 text-ink"
 };
 
 // Decorative by default: the text next to the icon says what it means.

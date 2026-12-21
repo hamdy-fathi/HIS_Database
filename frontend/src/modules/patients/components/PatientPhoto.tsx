@@ -2,23 +2,13 @@ import { cn } from "@/lib/cn";
 import { getInitials } from "@/lib/initials";
 
 const sizeClasses = {
-  small: "size-8.5 rounded-[10px] text-xs", // the landing page's list preview
-  thumbnail: "size-10 rounded-xl text-[13px]", // table rows
-  compact: "size-12 rounded-xl text-base",
-  medium: "size-16 rounded-[14px] text-xl",
-  feature: "size-22 rounded-[22px] text-[28px]",
-  large: "size-28 rounded-[18px] text-[32px]",
+  thumbnail: "h-13 w-11 text-base", // table rows
+  medium: "h-24 w-20 text-2xl",
+  large: "h-36 w-29 text-4xl", // the record board, the delete dialog
 };
 
-// Six tints, so neighbouring patients without photos are easy to tell apart.
-const tintClasses = [
-  "bg-tint-1 text-tint-1-ink",
-  "bg-tint-2 text-tint-2-ink",
-  "bg-tint-3 text-tint-3-ink",
-  "bg-tint-4 text-tint-4-ink",
-  "bg-tint-5 text-tint-5-ink",
-  "bg-tint-6 text-tint-6-ink",
-];
+// Four wall colours, so neighbouring patients without photos are easy to tell apart.
+const tintClasses = ["bg-tint-1", "bg-tint-2", "bg-tint-3", "bg-tint-4"];
 
 // The same name always gets the same tint, on every screen.
 function getTint(fullName: string): string {
@@ -31,22 +21,20 @@ type PatientPhotoProps = {
   photoUrl: string | null;
   patientName: string;
   size?: keyof typeof sizeClasses;
-  className?: string; // extras such as a border or shadow; the size comes from `size`
+  className?: string;
 };
 
+// Photos sit in an arch, like the department's doorways.
 export function PatientPhoto({ photoUrl, patientName, size = "thumbnail", className }: PatientPhotoProps) {
+  const shape = cn("shrink-0 overflow-hidden rounded-t-full rounded-b-[4px]", sizeClasses[size], className);
+
   if (!photoUrl) {
-    // Initials on a tint, so a missing photo still looks deliberate.
+    // Initials on a wall colour, so a missing photo still looks deliberate.
     return (
       <span
         role="img"
         aria-label={`No photo of ${patientName}`}
-        className={cn(
-          "flex shrink-0 items-center justify-center font-extrabold font-stretch-expanded",
-          getTint(patientName),
-          sizeClasses[size],
-          className,
-        )}
+        className={cn("flex items-center justify-center pt-[10%] font-display leading-none font-bold text-navy", getTint(patientName), shape)}
       >
         {getInitials(patientName) || "?"}
       </span>
@@ -56,10 +44,6 @@ export function PatientPhoto({ photoUrl, patientName, size = "thumbnail", classN
   return (
     // Plain <img>: the photo is a backend URL, so next/image adds nothing.
     // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={photoUrl}
-      alt={`Photo of ${patientName}`}
-      className={cn("shrink-0 object-cover ring-1 ring-line", sizeClasses[size], className)}
-    />
+    <img src={photoUrl} alt={`Photo of ${patientName}`} className={cn("object-cover", shape)} />
   );
 }

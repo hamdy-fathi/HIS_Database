@@ -81,6 +81,41 @@ function validatePhoto(photo: File | null): string | undefined {
   if (photo.size > MAX_PHOTO_BYTES) return "The photo must be 5 MB or smaller.";
 }
 
+export type PatientDetailField = Exclude<PatientField, "photo">;
+const DETAIL_FIELDS: PatientDetailField[] = [
+  "fullName",
+  "nationalId",
+  "sex",
+  "dateOfBirth",
+  "phone",
+  "address",
+  "emergencyPhone",
+  "bloodType",
+];
+
+// One detail's problem, or undefined when it is fine. The form also uses it while staff type,
+// to fill in the record kidney (see record.ts).
+export function checkPatientField(field: PatientDetailField, values: PatientInput): string | undefined {
+  switch (field) {
+    case "fullName":
+      return validateFullName(values.fullName);
+    case "nationalId":
+      return validateNationalId(values.nationalId);
+    case "sex":
+      return validateSex(values.sex);
+    case "dateOfBirth":
+      return validateDateOfBirth(values.dateOfBirth);
+    case "phone":
+      return validatePhone(values.phone, true);
+    case "address":
+      return validateAddress(values.address);
+    case "emergencyPhone":
+      return validatePhone(values.emergencyPhone, false);
+    case "bloodType":
+      return validateBloodType(values.bloodType);
+  }
+}
+
 // Reads a text field; an empty optional field becomes null, as the API expects.
 function readText(formData: FormData, name: string): string {
   return String(formData.get(name) ?? "").trim();
@@ -103,17 +138,8 @@ export function readPatientForm(formData: FormData): PatientFormResult {
   const photoEntry = formData.get("photo");
   const photo = photoEntry instanceof File && photoEntry.size > 0 ? photoEntry : null;
 
-  const errors: PatientFieldErrors = {
-    fullName: validateFullName(values.fullName),
-    nationalId: validateNationalId(values.nationalId),
-    sex: validateSex(values.sex),
-    dateOfBirth: validateDateOfBirth(values.dateOfBirth),
-    phone: validatePhone(values.phone, true),
-    address: validateAddress(values.address),
-    emergencyPhone: validatePhone(values.emergencyPhone, false),
-    bloodType: validateBloodType(values.bloodType),
-    photo: validatePhoto(photo),
-  };
+  const errors: PatientFieldErrors = { photo: validatePhoto(photo) };
+  for (const field of DETAIL_FIELDS) errors[field] = checkPatientField(field, values);
   // Drop the fields that passed, so an empty object means "no errors".
   for (const field of Object.keys(errors) as PatientField[]) {
     if (!errors[field]) delete errors[field];

@@ -22,32 +22,23 @@ function getVisiblePages(page: number, totalPages: number): (number | "gap")[] {
   return pages;
 }
 
-const cellClasses = "flex h-10 items-center justify-center gap-1 rounded-[10px] text-sm font-semibold no-underline transition-colors";
-const stepClasses = cn(cellClasses, "px-3 text-ink-2 hover:bg-ghost-hover hover:text-ink");
-const disabledStepClasses = cn(cellClasses, "px-3 text-faint");
+const cellClasses = "flex h-11 items-center justify-center gap-1 rounded-[4px] font-semibold no-underline transition-colors";
+const stepClasses = cn(cellClasses, "px-3.5 text-ink hover:bg-zebra");
+const disabledStepClasses = cn(cellClasses, "px-3.5 text-muted");
 
-export function PatientsPagination({
-  page,
-  totalPages,
-  totalPatients,
-  firstIndex,
-  shownCount,
-}: PatientsPaginationProps) {
+export function PatientsPagination({ page, totalPages, totalPatients, firstIndex, shownCount }: PatientsPaginationProps) {
   if (totalPatients === 0) return null;
 
   const lastIndex = firstIndex + shownCount - 1;
 
   return (
-    <nav
-      aria-label="Pagination"
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5"
-    >
-      <p className="text-sm text-muted">
+    <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-muted">
         Showing {firstIndex}–{lastIndex} of {totalPatients}
       </p>
 
       {totalPages > 1 && (
-        <div className="flex flex-wrap items-center gap-1 rounded-[14px] border border-line-2 bg-surface-2 p-1">
+        <div className="flex flex-wrap items-center gap-1">
           {page > 1 ? (
             <Link href={getPatientsListUrl({ page: page - 1 })} className={stepClasses}>
               <Icon name="chevronLeft" className="size-4" />
@@ -62,7 +53,7 @@ export function PatientsPagination({
 
           {getVisiblePages(page, totalPages).map((item, index) =>
             item === "gap" ? (
-              <span key={`gap-${index}`} className="px-1 text-faint">
+              <span key={`gap-${index}`} className="px-1 text-muted">
                 …
               </span>
             ) : (
@@ -73,8 +64,8 @@ export function PatientsPagination({
                 aria-label={`Page ${item}`}
                 className={cn(
                   cellClasses,
-                  "w-10 font-stretch-expanded",
-                  item === page ? "bg-primary font-extrabold text-on-primary" : "font-bold text-ink-2 hover:bg-ghost-hover",
+                  "w-11 font-display",
+                  item === page ? "keyline bg-sign-current font-bold text-navy" : "text-ink hover:bg-zebra",
                 )}
               >
                 {item}

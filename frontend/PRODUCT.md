@@ -35,7 +35,7 @@ A records tool built around one real department's patients (renal), where the pa
 ## Brand Commitments
 
 - Name: **HIS**; department: **Renal Department**. The hospital name in `src/config/app.ts` is a placeholder ("City General Hospital"), not a committed brand.
-- No logo or brand assets exist.
+- Logo: the HIS kidney mark (a solid kidney with a doorway cut through it) beside the "HIS" wordmark. The visual system is "Rooms", described in `DESIGN.md`.
 
 ## Evidence on Hand
 

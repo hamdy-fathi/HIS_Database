@@ -1,24 +1,24 @@
-"use client"; // closes the browser's <dialog>
+"use client"; // closes the browser's <dialog>, and tells the waiting room who is leaving
 
 import { useId } from "react";
 import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import { NumberPlate } from "@/components/ui/NumberPlate";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { deletePatientAction } from "@/modules/patients/actions";
 import { formatDate } from "@/modules/patients/format";
 import { PatientPhoto } from "@/modules/patients/components/PatientPhoto";
 import type { Patient } from "@/modules/patients/types";
+import { announcePatientLeaving } from "@/modules/patients/waiting-room";
 
 type DeletePatientDialogProps = {
   dialogRef: React.RefObject<HTMLDialogElement | null>; // the opener calls dialogRef.current.showModal()
   patient: Patient;
   returnPage: number; // the list page to come back to after deleting
-  onClose?: () => void; // e.g. put the focus back on the menu that opened it
+  onClose?: () => void; // e.g. put the focus back on the button that opened it
 };
 
-// Delete only after seeing exactly who will be deleted: photo, name, ID and date of birth.
-// Cancel has the focus, so pressing Enter by habit never deletes.
-// The page dims and the dialog rises into place (both still when motion is reduced).
+// Delete only after seeing exactly who will be deleted: photo, name, ID, date of birth, national ID.
+// Keep patient has the focus, so pressing Enter by habit never deletes.
 export function DeletePatientDialog({ dialogRef, patient, returnPage, onClose }: DeletePatientDialogProps) {
   const titleId = useId();
 
@@ -26,7 +26,7 @@ export function DeletePatientDialog({ dialogRef, patient, returnPage, onClose }:
     dialogRef.current?.close();
   }
 
-  // A click on the dimmed backdrop (outside the panel) closes the dialog, like Cancel.
+  // A click on the dimmed backdrop (outside the panel) closes the dialog, like Keep patient.
   function handleDialogClick(event: React.MouseEvent<HTMLDialogElement>) {
     if (event.target === dialogRef.current) closeDialog();
   }
@@ -37,43 +37,40 @@ export function DeletePatientDialog({ dialogRef, patient, returnPage, onClose }:
       aria-labelledby={titleId}
       onClick={handleDialogClick}
       onClose={onClose}
-      className="m-auto w-[min(100%-2rem,29rem)] translate-y-2.5 scale-97 rounded-[20px] border border-line bg-surface p-0 text-left text-ink opacity-0 shadow-raised transition-[opacity,translate,scale,display,overlay] transition-discrete duration-250 ease-out backdrop:bg-overlay backdrop:opacity-0 backdrop:transition-opacity backdrop:duration-200 open:translate-y-0 open:scale-100 open:opacity-100 open:backdrop:opacity-100 motion-reduce:transition-none starting:open:translate-y-2.5 starting:open:scale-97 starting:open:opacity-0 starting:open:backdrop:opacity-0"
+      className="m-auto w-[min(100%-1.5rem,46rem)] -translate-y-8 rounded-[6px] border-10 border-brick bg-page p-0 text-left text-lg text-ink opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-220 ease-out-soft backdrop:bg-overlay open:translate-y-0 open:opacity-100 starting:open:-translate-y-8 starting:open:opacity-0"
     >
-      <form action={deletePatientAction}>
+      <form action={deletePatientAction} onSubmit={() => announcePatientLeaving(patient.id)}>
         <input type="hidden" name="patientId" value={patient.id} />
         <input type="hidden" name="returnPage" value={returnPage} />
 
-        <div className="flex flex-col gap-4.5 p-7 pb-6">
-          <span className="flex size-12 items-center justify-center rounded-[14px] bg-danger-soft text-danger-text">
-            <Icon name="trash" className="size-[22px]" />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h2 id={titleId} className="text-[22px] font-extrabold text-ink">
-              Delete this patient?
-            </h2>
-            <p className="text-ink-2">This deletes the record and its photo. You can&apos;t undo it.</p>
+        <div className="flex flex-col gap-6 p-6 sm:flex-row sm:p-8">
+          <div className="flex shrink-0 items-end gap-3 sm:flex-col sm:items-center">
+            <PatientPhoto photoUrl={patient.photoUrl} patientName={patient.fullName} size="large" />
+            <NumberPlate>{patient.id}</NumberPlate>
           </div>
-
-          <div className="flex items-center gap-3.5 rounded-[14px] border border-line-2 bg-surface-2 p-3.5">
-            <PatientPhoto photoUrl={patient.photoUrl} patientName={patient.fullName} size="medium" />
-            <div>
-              <p className="text-[17px] font-bold text-ink">{patient.fullName}</p>
-              <p className="text-sm text-ink-2">
-                ID {patient.id} · Born {formatDate(patient.dateOfBirth)}
-              </p>
+          <div className="flex min-w-0 flex-col gap-4">
+            <h2 id={titleId} className="font-display text-[34px] leading-tight font-bold text-balance">
+              Delete {patient.fullName}?
+            </h2>
+            <dl className="grid grid-cols-[9rem_1fr] gap-x-4 gap-y-1">
+              <dt className="text-muted">Date of birth</dt>
+              <dd className="font-semibold">{formatDate(patient.dateOfBirth)}</dd>
+              <dt className="text-muted">National ID</dt>
+              <dd className="font-semibold">{patient.nationalId}</dd>
+              <dt className="text-muted">Phone</dt>
+              <dd className="font-semibold">{patient.phone}</dd>
+            </dl>
+            <p>This deletes the record and its photo. You can&apos;t undo it.</p>
+            <div className="mt-1 flex flex-wrap gap-3">
+              {/* autoFocus: the safe choice gets the focus when the dialog opens */}
+              <Button variant="quiet" onClick={closeDialog} autoFocus>
+                Keep patient
+              </Button>
+              <SubmitButton variant="danger" pendingLabel="Deleting…">
+                Delete patient
+              </SubmitButton>
             </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap justify-end gap-2.5 rounded-b-[20px] border-t border-line bg-surface-2 px-7 py-4">
-          {/* autoFocus: the safe choice gets the focus when the dialog opens */}
-          <Button variant="secondary" onClick={closeDialog} autoFocus>
-            Cancel
-          </Button>
-          <SubmitButton variant="dangerSolid" pendingLabel="Deleting…">
-            <Icon name="trash" className="size-[18px]" />
-            Delete patient
-          </SubmitButton>
         </div>
       </form>
     </dialog>

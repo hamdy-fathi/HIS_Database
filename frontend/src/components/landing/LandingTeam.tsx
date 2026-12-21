@@ -1,47 +1,27 @@
-import Image from "next/image";
-import { LandingSectionTitle } from "@/components/landing/LandingSectionTitle";
-import { Icon } from "@/components/ui/Icon";
+import { Doors } from "@/components/illustrations/Doors";
 import { team } from "@/config/team";
-import { cn } from "@/lib/cn";
 
-// "The people behind HIS": one card per team member, with their photo and a teal (frontend)
-// or amber (backend) role tag.
+// "Knock on any door": the four students who built HIS, each in their own doorway.
 export function LandingTeam() {
   return (
-    <section id="team" aria-labelledby="team-title" className="flex scroll-mt-6 flex-col gap-10">
-      <LandingSectionTitle
-        id="team-title"
-        kicker="The team"
-        title="The people behind HIS"
-        description="Four students building HIS for the Database Systems course: two on the frontend, two on the backend."
-      />
-      <ul className="flex flex-wrap gap-5">
-        {team.map((member, index) => (
-          <li
-            key={member.name}
-            style={{ animationDelay: `${100 + index * 70}ms` }}
-            className="flex flex-[1_1_14rem] animate-rise flex-col items-start gap-4.5 rounded-[22px] border border-line bg-surface px-6 py-6.5 shadow-card transition-[translate,box-shadow] duration-200 hover:-translate-y-0.75 hover:shadow-raised"
-          >
-            {/* The name is right below, so the photo's alt text adds nothing for screen readers. */}
-            <Image
-              src={member.photo}
-              alt=""
-              width={152}
-              height={152}
-              className="size-19 rounded-[20px] object-cover ring-1 ring-line"
-            />
-            <div className="flex flex-col gap-2.5">
-              <h3 className="text-xl leading-tight font-extrabold text-ink">{member.name}</h3>
-              <p
-                className={cn(
-                  "flex items-center gap-1.5 self-start rounded-full py-1 pr-3 pl-2.25 text-[13px] font-bold",
-                  member.role === "Frontend" ? "bg-primary-soft text-primary-text" : "bg-amber-soft text-amber-text",
-                )}
-              >
-                <Icon name={member.role === "Frontend" ? "monitor" : "server"} className="size-[15px]" />
-                {member.role}
-              </p>
-            </div>
+    <section id="team" aria-labelledby="team-title" className="scroll-mt-4 bg-page px-[5%] py-24 text-center">
+      <h2 id="team-title" className="font-display text-[clamp(2.6rem,5.2vw,5rem)] leading-[1.02] font-bold text-ink">
+        Knock on any door
+      </h2>
+      <p className="mx-auto mt-4 max-w-2xl text-xl text-ink">
+        Four students built HIS for a Database Systems course: two on the frontend, two on the backend.
+      </p>
+      <ul className="mx-auto mt-12 grid max-w-300 grid-cols-2 gap-x-[3%] gap-y-10 lg:grid-cols-4">
+        {team.map((member) => (
+          <li key={member.name} className="flex flex-col items-center gap-1">
+            <svg viewBox="0 0 260 330" role="img" aria-label={`Photo of ${member.name}`} className="mb-3 w-full max-w-64">
+              <rect y={318} width={260} height={12} fill="var(--color-navy)" opacity={0.2} />
+              <Doors x={130} floor={320} width={190} height={300} open>
+                <image href={member.photo} x={-95} y={-232} width={190} height={232} preserveAspectRatio="xMidYMid slice" />
+              </Doors>
+            </svg>
+            <p className="font-display text-2xl leading-tight font-bold text-ink">{member.name}</p>
+            <p className="text-muted">{member.role}</p>
           </li>
         ))}
       </ul>

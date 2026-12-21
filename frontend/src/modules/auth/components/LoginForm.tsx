@@ -4,7 +4,6 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { FormField } from "@/components/ui/FormField";
-import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { logInAction, type LogInState } from "@/modules/auth/actions";
 
@@ -16,9 +15,9 @@ export function LoginForm() {
   const [isPasswordShown, setIsPasswordShown] = useState(false);
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-5">
+    <form action={formAction} noValidate aria-busy={isPending} className="flex flex-col gap-5">
       <FormField name="email" label="Staff email">
-        <Input name="email" type="email" icon="mail" autoComplete="username" defaultValue={state.email} required />
+        <Input name="email" type="email" autoComplete="username" defaultValue={state.email} required />
       </FormField>
 
       <div className="relative">
@@ -26,10 +25,9 @@ export function LoginForm() {
           <Input
             name="password"
             type={isPasswordShown ? "text" : "password"}
-            icon="lock"
             autoComplete="current-password"
             required
-            className="pr-13"
+            className="pr-20"
           />
         </FormField>
         <button
@@ -37,9 +35,9 @@ export function LoginForm() {
           onClick={() => setIsPasswordShown((shown) => !shown)}
           aria-label={isPasswordShown ? "Hide password" : "Show password"}
           aria-pressed={isPasswordShown}
-          className="absolute right-0.5 bottom-0.5 flex size-11 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-ghost-hover hover:text-ink"
+          className="absolute right-1 bottom-1 flex h-11 cursor-pointer items-center rounded-[3px] px-3.5 text-base font-semibold text-ink transition-colors hover:bg-zebra"
         >
-          <Icon name={isPasswordShown ? "eyeOff" : "eye"} className="size-[18px]" />
+          {isPasswordShown ? "Hide" : "Show"}
         </button>
       </div>
 
@@ -47,7 +45,6 @@ export function LoginForm() {
 
       <Button type="submit" size="large" disabled={isPending} className="mt-1 w-full">
         {isPending ? "Signing in…" : "Sign in"}
-        <Icon name="arrowRight" className="size-[18px] transition-transform duration-200 group-hover:translate-x-0.5" />
       </Button>
     </form>
   );

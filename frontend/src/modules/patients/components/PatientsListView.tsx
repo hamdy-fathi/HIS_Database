@@ -1,10 +1,7 @@
 import Link from "next/link";
 import { getButtonClasses } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getPatientById, getPatients } from "@/modules/patients/api";
-import { PatientsHelp } from "@/modules/patients/components/PatientsHelp";
 import { PatientsEmptyState } from "@/modules/patients/components/PatientsEmptyState";
 import { PatientsPagination } from "@/modules/patients/components/PatientsPagination";
 import { PatientsStatusBanner } from "@/modules/patients/components/PatientsStatusBanner";
@@ -29,7 +26,7 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
   const statusPatient =
     status && status !== "deleted" && statusPatientId ? await getPatientById(statusPatientId) : null;
 
-  const description = `${result.totalPatients} registered ${result.totalPatients === 1 ? "patient" : "patients"}, newest first.`;
+  const description = `${result.totalPatients} registered, newest first.`;
 
   return (
     <>
@@ -37,30 +34,18 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
         title="Patients"
         description={description}
         actions={
-          <div className="flex items-center gap-2.5">
-            <PatientsHelp />
-            <Link href="/patients/new" className={getButtonClasses()}>
-              <Icon name="userPlus" className="size-[19px]" />
-              Register patient
-            </Link>
-          </div>
+          <Link href="/patients/new" className={getButtonClasses()}>
+            Register patient
+          </Link>
         }
       />
 
-      {status && statusPatientId && (
-        <PatientsStatusBanner
-          status={status}
-          patientId={statusPatientId}
-          patientName={statusPatient?.fullName ?? null}
-          dismissHref={getPatientsListUrl({ page: result.page })}
-        />
-      )}
-
-      <Card flush className="animate-rise [animation-delay:80ms]">
+      <div className="animate-rise [animation-delay:60ms]">
         <PatientsTable
           patients={result.patients}
           page={result.page}
           highlightedPatientId={statusPatient?.id}
+          arrivedPatientId={status === "created" ? statusPatient?.id : null}
           emptyState={<PatientsEmptyState />}
         />
         <PatientsPagination
@@ -70,7 +55,16 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
           firstIndex={result.firstIndex}
           shownCount={result.patients.length}
         />
-      </Card>
+      </div>
+
+      {status && statusPatientId && (
+        <PatientsStatusBanner
+          status={status}
+          patientId={statusPatientId}
+          patientName={statusPatient?.fullName ?? null}
+          dismissHref={getPatientsListUrl({ page: result.page })}
+        />
+      )}
     </>
   );
 }

@@ -1,14 +1,13 @@
-import { Icon } from "@/components/ui/Icon";
-import { SubmitButton } from "@/components/ui/SubmitButton";
+import { getSignClasses } from "@/components/ui/HangingSign";
 import { logOutAction } from "@/modules/auth/actions";
 
-// Sits on the sidebar, so it uses the quiet "on side" style: an icon, named for screen readers.
+// The brick sign at the end of the header: leaving the department.
 export function LogoutButton() {
   return (
     <form action={logOutAction}>
-      <SubmitButton variant="onSide" size="small" pendingLabel="…" aria-label="Log out" className="w-10 px-0">
-        <Icon name="logOut" className="size-[18px]" />
-      </SubmitButton>
+      <button type="submit" className={`${getSignClasses({ tone: "exit" })} mt-5`}>
+        Log out
+      </button>
     </form>
   );
 }

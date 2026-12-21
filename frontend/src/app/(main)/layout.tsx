@@ -1,33 +1,29 @@
 import { Suspense } from "react";
-import { Sidebar } from "@/components/layout/Sidebar";
+import { AppHeader } from "@/components/layout/AppHeader";
 import { CurrentStaffName } from "@/modules/auth/components/CurrentStaffName";
 import { LogoutButton } from "@/modules/auth/components/LogoutButton";
 
-// The app shell: every page inside (main)/ gets the sidebar, with who is signed in at its foot.
+type MainLayoutProps = {
+  children: React.ReactNode;
+  scene: React.ReactNode; // the @scene slot: the strip of room a page draws into the header, if any
+};
+
+// The app shell: every page inside (main)/ gets the header of hanging signs.
 // Each page still checks the session itself; this layout only shows who is signed in.
-export default function MainLayout({ children }: { children: React.ReactNode }) {
+export default function MainLayout({ children, scene }: MainLayoutProps) {
   return (
-    <div className="flex min-h-full flex-col xl:h-full xl:flex-row">
-      <Sidebar
-        footer={
-          <div className="flex items-center gap-2.5">
-            <Suspense>
-              <CurrentStaffName />
-            </Suspense>
-            <LogoutButton />
-          </div>
+    <div className="flex min-h-full flex-col">
+      <AppHeader
+        staff={
+          <Suspense>
+            <CurrentStaffName />
+          </Suspense>
         }
+        logout={<LogoutButton />}
+        scene={scene}
       />
-      {/* relative: keeps absolutely positioned screen-reader labels inside this scroll area;
-          without it they stretch the whole page and add a second scrollbar. */}
-      <main className="relative min-w-0 flex-1 xl:overflow-y-auto">
-        {/* The dotted band behind the page header; the page's cards overlap its lower edge. */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-58 animate-fade border-b border-line bg-band bg-dots [--dots:var(--color-band-dot)]"
-        />
-        <div className="relative mx-auto max-w-295 px-4 py-6 sm:px-6 xl:px-10 xl:py-10">{children}</div>
-      </main>
+      {/* relative: keeps absolutely positioned screen-reader labels inside the page. */}
+      <main className="relative mx-auto w-full max-w-[1500px] flex-1 px-[3.4%] pt-7 pb-16">{children}</main>
     </div>
   );
 }

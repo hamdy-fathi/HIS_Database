@@ -15,19 +15,25 @@ src/
 │   ├── layout.tsx        Root layout (html, body, font, the script that applies light/dark before paint)
 │   ├── globals.css       Tailwind + light/dark colour tokens + motion (the only CSS file)
 │   ├── page.tsx          "/" → landing page (what HIS is + staff sign-in)
-│   ├── login/            Pages WITHOUT the sidebar go directly in app/
-│   └── (main)/           Pages WITH the sidebar ("(main)" is not part of the URL)
-│       ├── layout.tsx    App shell: sidebar + logout bar + content area
-│       ├── loading.tsx   One loading state for every page inside the shell
+│   ├── icon.svg          The favicon: the kidney mark on brick
+│   ├── login/            Pages WITHOUT the app header go directly in app/
+│   └── (main)/           Pages WITH the app header ("(main)" is not part of the URL)
+│       ├── layout.tsx    App shell: the header of hanging signs + content area
+│       ├── loading.tsx   One loading state for every page inside the shell (also error.tsx, not-found.tsx)
+│       ├── @scene/       Parallel route: a strip of room drawn into the header between the signs
+│       │                 (patients/page.tsx = the waiting room; patients/[...rest] and default.tsx = none)
 │       └── patients/     one folder per screen → /patients, /patients/new, /patients/[id]/edit
 │
 ├── components/           SHARED UI — knows nothing about hospital data
-│   ├── ui/               Building blocks: Button, Input, Select, FormField, ErrorMessage, Card, DataTable, PageHeader,
-│   │                     Icon, SubmitButton, PageSkeleton, StatePanel, ThemeSwitch, HeartbeatLine, BrandHeadline,
-│   │                     Toast (Badge is unused)
-│   ├── layout/           App shell parts: Sidebar, SidebarNav, AppIdentity
-│   └── landing/          Sections of the landing page at "/" (LandingHero, LandingStats, LandingSteps,
-│                         LandingStack, LandingTeam, LandingSignIn, LandingFooter, LandingSectionTitle)
+│   ├── ui/               Building blocks: Button, Input, Select, FormField, ChoiceGroup, ErrorMessage, DataTable,
+│   │                     PageHeader, Icon, SubmitButton, PageSkeleton, StatePanel, ThemeSwitch, Toast, HangingSign,
+│   │                     NumberPlate, KidneyMark (the logo mark), Logo (mark + wordmark)
+│   ├── illustrations/    The drawing kit, SVG parts drawn inside an <svg>: Person, Chair, Doors, Plant,
+│   │                     ArchWindow, Desk, DepartmentSign, RoomWalls
+│   ├── layout/           App shell parts: AppHeader, AppNavigation, NavigationSigns
+│   └── landing/          The landing page at "/": LandingHeader, LandingTour + TourRoom and its four scenes
+│                         (EntranceScene, ReceptionScene, WaitingRoomScene, TreatmentScene), LandingRecord,
+│                         LandingBuilding, LandingTeam, LandingNight, LandingFooter
 │
 ├── modules/              ONE FOLDER PER HIS MODULE (auth, patients, appointments, …)
 │   ├── auth/             Staff login, sessions, requireStaff()
@@ -38,10 +44,13 @@ src/
 │       ├── validation.ts Form validation, only if the module has forms
 │       ├── format.ts     Display helpers used only by this module (dates, ages)
 │       ├── list-url.ts   Builds/reads the list URL (?page=&updated=) so links return staff to where they were
-│       ├── sample-patient.ts  Made-up records for the landing page's previews
-│       └── components/   UI that knows about patients (PatientsTable, …)
+│       ├── record.ts     The eight details of a record and how complete one is (list, record board, landing chart)
+│       ├── figure.ts     How a patient is drawn (from ID and sex), so they always look the same
+│       ├── waiting-room.ts  The browser event that tells the waiting room a patient is leaving (delete)
+│       ├── sample-patient.ts  Made-up records for the landing page
+│       └── components/   UI that knows about patients (PatientsTable, RecordKidney, WaitingRoomStrip, …)
 │
-├── config/               App-wide settings (app name, sidebar links, theme storage key, team)
+├── config/               App-wide settings (app name, navigation signs, theme storage key, team)
 ├── lib/                  Small shared helpers used by 2+ modules (cn, initials, api-client: apiFetch + login cookies)
 └── proxy.ts              Runs before every request: swaps an expired access token for a new one
 ```
@@ -50,9 +59,10 @@ src/
 
 | I am writing…                                   | Put it in                         |
 | ----------------------------------------------- | --------------------------------- |
-| A new screen with the sidebar                   | `app/(main)/<name>/page.tsx`      |
-| A screen without the sidebar (e.g. login)       | `app/<name>/page.tsx`             |
-| A generic UI piece (button, card, table)        | `components/ui/`                  |
+| A new screen with the app header                | `app/(main)/<name>/page.tsx`      |
+| A screen without the app header (e.g. login)    | `app/<name>/page.tsx`             |
+| A generic UI piece (button, sign, table)        | `components/ui/`                  |
+| A generic drawing (a person, a door, a chair)   | `components/illustrations/`       |
 | UI that knows about a module's data             | `modules/<module>/components/`    |
 | Fetching data                                   | `modules/<module>/api.ts`         |
 | What happens when a form is submitted           | `modules/<module>/actions.ts`     |
@@ -92,21 +102,29 @@ only when a second module needs it — and then delete the old copy.
 
 ## Styling
 
+The design is "Rooms": the department drawn as a place. `DESIGN.md` describes it in full.
+
 - Tailwind classes only. `globals.css` is the only CSS file.
-- Two colour modes, light and dark, from the same tokens: `globals.css` sets the light values in `@theme`
-  and the dark ones under `[data-theme="dark"]`. Use the token classes (`bg-surface`, `text-ink`,
-  `text-muted`, `bg-primary`, `text-primary-text`, `bg-danger-soft`, …) — never hard-coded hex, and never
-  Tailwind's own palette (`slate-*`, `red-*`), which would not change in dark mode.
-- The look: teal `primary` for actions, deep teal `brand` panels with the dotted texture (`bg-dots`),
-  an amber `beacon` for "pending" tags, `danger` for Delete and errors. Font: Archivo; page titles,
-  patient IDs and big lettering use expanded capitals (`font-extrabold uppercase font-stretch-expanded`).
+- Two colour modes, light and dark, from the same tokens: `globals.css` sets the light values in
+  `@theme static` and the dark ones under `[data-theme="dark"]`. Use the token classes (`bg-page`,
+  `text-ink`, `text-muted`, `bg-key`, `bg-zebra`, `bg-highlight`, `text-danger`, `bg-wall`, …), never
+  hard-coded hex, and never Tailwind's own palette (`slate-*`, `red-*`), which would not change in dark mode.
+- Drawings use the illustration tokens as `var(--color-…)` in SVG fills and strokes (`--color-navy`,
+  `--color-door`, `--color-skin-1`…). They stay the same in both modes; walls and floors use the
+  room tokens (`--color-wall`, `--color-dado`…), which change at night.
+- Fonts: Mada for reading (the default), Reem Kufi (`font-display`) for titles, signs and IDs.
   No colour changes partway through a heading or a wrapped line.
-- Motion: the `animate-rise`, `animate-fade`, `animate-pop`, `animate-flash` utilities (defined in
-  `globals.css`). Keep it short and quiet; nothing loops next to patient data. Reduced motion turns it off.
-- Icons come from `components/ui/Icon.tsx` (one stroke style). Never paste SVGs or use emoji as icons.
+- The logo is `KidneyMark` (a solid kidney with a doorway, one colour). A record is `RecordKidney`
+  (eight parts and a count). Never mix the two.
+- Navigation is `HangingSign`s. Patient IDs sit on a brick `NumberPlate`. The `keyline` utility draws
+  the line inside the edge of buttons, signs and plates; `hang` draws a sign's rods.
+- Motion: `animate-rise`, `animate-fade`, `animate-pop`, `animate-part` (a kidney part filling),
+  `animate-plate` (an ID plate dropping in), `animate-sway`, `animate-door-open`, `animate-arrive`,
+  and the `--ease-swing`, `--ease-snap`, `--ease-out-soft` easings. Animations never delay a click,
+  a link or a server action. Reduced motion turns them off; every state still lands.
+- Icons come from `components/ui/Icon.tsx` (one stroke style). Never paste icon SVGs or use emoji as icons;
+  drawings belong in `components/illustrations/`.
 - Build hierarchy with type first: a bold name, regular text, muted secondary text (`text-muted`).
-  Data stays plain text: no pills around an ID, a date or a count. Small tags are for states only
-  ("Issued on save", a role). Add a border or a card only to group things that belong together.
 - The same group of classes in two places → make a component in `components/ui/`.
 
 ## Naming

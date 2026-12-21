@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
-import { Archivo } from "next/font/google";
+import { Mada, Reem_Kufi } from "next/font/google";
 import { APP_NAME, DEPARTMENT_NAME } from "@/config/app";
 import { THEME_STORAGE_KEY } from "@/config/theme";
 import "./globals.css";
 
-// Archivo has a width axis: normal width for interface text, expanded bold for page titles,
-// patient IDs and the big lettering (Tailwind: font-stretch-expanded).
-const archivo = Archivo({
-  variable: "--font-archivo",
-  subsets: ["latin"],
-  axes: ["wdth"],
-});
+// Reem Kufi for titles, signs and IDs: drawn from building lettering, with Arabic for the door signs.
+// Mada for everything you read: the same Egyptian designer, so the two sit together.
+const reemKufi = Reem_Kufi({ variable: "--font-reem-kufi", subsets: ["latin", "arabic"] });
+const mada = Mada({ variable: "--font-mada", subsets: ["latin", "arabic"] });
 
 export const metadata: Metadata = {
   title: {
@@ -26,11 +23,16 @@ const themeScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning className={`${archivo.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      data-theme="light"
+      suppressHydrationWarning
+      className={`${reemKufi.variable} ${mada.variable} h-full antialiased`}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="h-full bg-ground text-[15px] text-ink">{children}</body>
+      <body className="min-h-full bg-page text-lg leading-[1.45] text-ink">{children}</body>
     </html>
   );
 }
