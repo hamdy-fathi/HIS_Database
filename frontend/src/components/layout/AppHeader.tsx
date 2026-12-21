@@ -18,7 +18,7 @@ export function AppHeader({ staff, logout, scene }: AppHeaderProps) {
   return (
     <header className="relative flex flex-wrap items-start gap-x-6 gap-y-3 bg-[linear-gradient(var(--color-wall)_0_92px,var(--color-rail)_0_96px,var(--color-dado)_0_146px,var(--color-floor)_0)] px-[3.4%] pb-5 lg:h-37.5 lg:flex-nowrap lg:pb-0">
       <nav aria-label="Main" className="flex shrink-0 items-start gap-6">
-        <HangingSign href="/patients" tone="plaque" aria-label="HIS, patient list" className="mt-5 py-1 pr-4 pl-3">
+        <HangingSign href="/" tone="plaque" aria-label="HIS, patient list" className="mt-5 py-1 pr-4 pl-3">
           <Logo />
         </HangingSign>
         <Suspense fallback={<NavigationSigns currentPath={null} />}>
