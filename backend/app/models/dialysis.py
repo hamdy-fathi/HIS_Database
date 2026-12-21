@@ -1,0 +1,167 @@
+from __future__ import annotations
+
+import enum
+from datetime import date, datetime, time
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Identity,
+    Numeric,
+    String,
+    Text,
+    Time,
+    UniqueConstraint,
+    func,
+    true,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database.base import Base
+from app.models.enum_column import text_enum
+
+if TYPE_CHECKING:
+    from app.models.doctor import Doctor
+    from app.models.patient import Patient
+
+
+class MachineStatus(enum.StrEnum):
+    AVAILABLE = "available"
+    MAINTENANCE = "maintenance"
+    RETIRED = "retired"
+
+
+class DayOfWeek(enum.StrEnum):
+    """In the order of date.weekday(): Monday is 0."""
+
+    MONDAY = "monday"
+    TUESDAY = "tuesday"
+    WEDNESDAY = "wednesday"
+    THURSDAY = "thursday"
+    FRIDAY = "friday"
+    SATURDAY = "saturday"
+    SUNDAY = "sunday"
+
+
+class SessionStatus(enum.StrEnum):
+    SCHEDULED = "scheduled"
+    COMPLETED = "completed"
+    MISSED = "missed"
+    CANCELLED = "cancelled"
+
+
+class DialysisMachine(Base):
+    __tablename__ = "dialysis_machines"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    serial_number: Mapped[str] = mapped_column(String(100), unique=True)
+    model: Mapped[str] = mapped_column(String(100))
+    station_number: Mapped[int | None]  # empty when the machine is not at a station
+    status: Mapped[MachineStatus] = mapped_column(
+        text_enum(MachineStatus, "status", 20), server_default=MachineStatus.AVAILABLE
+    )
+
+
+class DialysisSchedule(Base):
+    """A patient's repeating dialysis plan, e.g. Saturday, Monday and Wednesday at 09:00."""
+
+    __tablename__ = "dialysis_schedules"
+    __table_args__ = (
+        CheckConstraint("duration_minutes > 0", name="duration_positive"),
+        CheckConstraint("end_date >= start_date", name="ends_after_start"),
+        # id is already unique. This pair only exists so a session can point at both columns.
+        UniqueConstraint("id", "patient_id", name="uq_dialysis_schedules_id_patient_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    patient_id: Mapped[int] = mapped_column(
+        ForeignKey("patients.user_id", ondelete="RESTRICT"), index=True
+    )
+    doctor_id: Mapped[int] = mapped_column(
+        ForeignKey("doctors.user_id", ondelete="RESTRICT"), index=True
+    )
+    start_time: Mapped[time] = mapped_column(Time)
+    duration_minutes: Mapped[int]
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)  # empty = no planned end
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    patient: Mapped[Patient] = relationship()
+    doctor: Mapped[Doctor] = relationship()
+    days: Mapped[list[DialysisScheduleDay]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class DialysisScheduleDay(Base):
+    """One row per weekday of a schedule (days_of_week is multivalued in the ERD)."""
+
+    __tablename__ = "dialysis_schedule_days"
+
+    schedule_id: Mapped[int] = mapped_column(
+        ForeignKey("dialysis_schedules.id", ondelete="CASCADE"), primary_key=True
+    )
+    day_of_week: Mapped[DayOfWeek] = mapped_column(
+        text_enum(DayOfWeek, "day_of_week", 10), primary_key=True
+    )
+
+
+class DialysisSession(Base):
+    """One dialysis treatment. Has no schedule when it was not planned, e.g. an emergency."""
+
+    __tablename__ = "dialysis_sessions"
+    __table_args__ = (
+        # Both columns together: a session's patient must be the patient of its schedule.
+        # PostgreSQL skips this check when schedule_id is empty.
+        ForeignKeyConstraint(
+            ["schedule_id", "patient_id"],
+            ["dialysis_schedules.id", "dialysis_schedules.patient_id"],
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("ended_at > started_at", name="ends_after_start"),
+        CheckConstraint("pre_weight_kg > 0 AND post_weight_kg > 0", name="weights_positive"),
+        CheckConstraint("fluid_removed_ml >= 0", name="fluid_removed_not_negative"),
+        CheckConstraint("pre_bp_systolic > pre_bp_diastolic", name="pre_bp_valid"),
+        CheckConstraint("post_bp_systolic > post_bp_diastolic", name="post_bp_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    schedule_id: Mapped[int | None] = mapped_column(index=True)
+    patient_id: Mapped[int] = mapped_column(
+        ForeignKey("patients.user_id", ondelete="RESTRICT"), index=True
+    )
+    doctor_id: Mapped[int] = mapped_column(  # the supervising doctor
+        ForeignKey("doctors.user_id", ondelete="RESTRICT"), index=True
+    )
+    machine_id: Mapped[int | None] = mapped_column(
+        ForeignKey("dialysis_machines.id", ondelete="RESTRICT"), index=True
+    )
+    session_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[SessionStatus] = mapped_column(
+        text_enum(SessionStatus, "status", 20), server_default=SessionStatus.SCHEDULED
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # "pre" = before the session, "post" = after it. Blood pressure (bp) is in mmHg.
+    pre_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    post_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    pre_bp_systolic: Mapped[int | None]
+    pre_bp_diastolic: Mapped[int | None]
+    post_bp_systolic: Mapped[int | None]
+    post_bp_diastolic: Mapped[int | None]
+    fluid_removed_ml: Mapped[int | None]
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    # foreign_keys: setting session.schedule fills schedule_id only. Set the patient as well;
+    # the database refuses the session if the two patients differ.
+    schedule: Mapped[DialysisSchedule | None] = relationship(foreign_keys=[schedule_id])
+    patient: Mapped[Patient] = relationship()
+    doctor: Mapped[Doctor] = relationship()
+    machine: Mapped[DialysisMachine | None] = relationship()

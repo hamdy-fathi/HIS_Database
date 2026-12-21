@@ -4,10 +4,11 @@ import enum
 from datetime import date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CHAR, CheckConstraint, Date, Enum, Identity, String
+from sqlalchemy import CHAR, CheckConstraint, Date, Identity, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
+from app.models.enum_column import text_enum
 from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
@@ -38,28 +39,10 @@ class User(TimestampMixin, Base):
     )
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
-    role: Mapped[UserRole] = mapped_column(
-        Enum(
-            UserRole,
-            name="user_role",
-            native_enum=False,
-            create_constraint=True,
-            length=20,
-            values_callable=lambda e: [m.value for m in e],
-        )
-    )
+    role: Mapped[UserRole] = mapped_column(text_enum(UserRole, "user_role", 20))
     full_name: Mapped[str] = mapped_column(String(150))
     nid: Mapped[str] = mapped_column(CHAR(14), unique=True)
-    sex: Mapped[Sex] = mapped_column(
-        Enum(
-            Sex,
-            name="sex",
-            native_enum=False,
-            create_constraint=True,
-            length=10,
-            values_callable=lambda e: [m.value for m in e],
-        )
-    )
+    sex: Mapped[Sex] = mapped_column(text_enum(Sex, "sex", 10))
     birth_date: Mapped[date] = mapped_column(Date)
     phone: Mapped[str] = mapped_column(String(20))
     photo_key: Mapped[str | None] = mapped_column(String(64))
