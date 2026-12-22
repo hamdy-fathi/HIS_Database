@@ -100,6 +100,7 @@ export default function HomePage() {
         <LandingRecord chart={<RecordChart patients={SAMPLE_RECORDS} />} />
         <LandingBuilding />
         <LandingTeam />
+        <LandingContact form={<ContactForm />} />
         <LandingNight
           signIn={
             // Until the session is checked, show the sign-in link; people already signed in then get a way back in.

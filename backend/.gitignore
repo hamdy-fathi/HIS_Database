@@ -14,3 +14,6 @@ __pycache__/
 
 # Uploaded files (patient photos) — personal data, never commit.
 uploads/
+
+# Keys of outside services (the Google Calendar service account) — never commit.
+secrets/

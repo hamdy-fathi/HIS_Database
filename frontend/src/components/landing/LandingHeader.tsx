@@ -2,6 +2,7 @@ import { DirectoryMenu } from "@/components/layout/DirectoryMenu";
 import { HangingSign } from "@/components/ui/HangingSign";
 import { Logo } from "@/components/ui/Logo";
 import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
+import { cn } from "@/lib/cn";
 
 type LandingHeaderProps = {
   sections: { label: string; href: string }[]; // the parts of the page, e.g. { label: "Doctors", href: "#doctors" }

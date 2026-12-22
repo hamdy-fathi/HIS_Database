@@ -23,15 +23,18 @@ def get_db() -> Iterator[Session]:
         yield session
 
 
-def commit_or_raise_conflict(db: Session) -> None:
-    """Commit. If a UNIQUE value is already taken (national ID, email), raise 409 instead of 500."""
+def commit_or_raise_conflict(db: Session, messages: dict[str, str] | None = None) -> None:
+    """Commit. If a UNIQUE value is already taken (national ID, email), raise 409 instead of 500.
+
+    `messages` replaces the default 409 message of some constraints, for this call only.
+    """
     try:
         db.commit()
     except IntegrityError as exc:
         # No "SELECT first": two requests at the same time could both pass it.
         # The UNIQUE constraint is the real check; we only translate its error.
         db.rollback()
-        message = CONFLICT_MESSAGES.get(_constraint_name(exc))
+        message = {**CONFLICT_MESSAGES, **(messages or {})}.get(_constraint_name(exc))
         if message is None:
             raise  # not a duplicate -> real bug -> 500
         raise ConflictError(message) from exc

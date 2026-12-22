@@ -75,13 +75,7 @@ async function readSaveErrors(response: Response): Promise<PatientFieldErrors> {
   const { message, fieldErrors } = await readApiError(response);
   if (response.status === 409) return { nationalId: message };
   if (response.status !== 422) throw new Error(message);
-
-  const errors: PatientFieldErrors = {};
-  for (const [apiField, fieldMessage] of Object.entries(fieldErrors)) {
-    const formField = FORM_FIELDS[apiField];
-    if (formField) errors[formField] = fieldMessage;
-  }
-  return errors;
+  return toFormFieldErrors(fieldErrors, FORM_FIELDS);
 }
 
 // cache(): the list and the waiting room in the header ask for the same page in one render;

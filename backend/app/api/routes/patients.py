@@ -1,19 +1,14 @@
 """HTTP endpoints for /patients. Every endpoint needs a signed-in admin, doctor or staff member."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Query, UploadFile, status
+from fastapi import APIRouter, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import DbSession, EmployeeUser
-from app.schemas.page import Page
+from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize
 from app.schemas.patient import PatientCreate, PatientRead, PatientUpdate
 from app.services import patient_service
 
 router = APIRouter(prefix="/patients", tags=["patients"])
-
-DEFAULT_PAGE_SIZE = 10
-MAX_PAGE_SIZE = 100
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -27,8 +22,8 @@ def create_patient(data: PatientCreate, db: DbSession, employee: EmployeeUser) -
 def list_patients(
     db: DbSession,
     _employee: EmployeeUser,
-    page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    page: PageNumber = 1,
+    page_size: PageSize = DEFAULT_PAGE_SIZE,
 ) -> Page[PatientRead]:
     patients, total = patient_service.list_patients(db, page, page_size)
     return Page[PatientRead](

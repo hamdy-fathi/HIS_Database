@@ -9,7 +9,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, doctors, health, patients, staff
+from app.api.routes import (
+    admin,
+    appointments,
+    auth,
+    contact_inquiries,
+    doctors,
+    health,
+    patients,
+    patients_me,
+)
+from app.core import google_calendar
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.database.session import SessionLocal
@@ -24,6 +34,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             auth_service.create_first_admin_if_missing(
                 db, settings.admin_email, settings.admin_password.get_secret_value()
             )
+    google_calendar.check_key_file()
     yield
 
 
@@ -43,5 +54,8 @@ register_exception_handlers(app)
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(doctors.router)
-app.include_router(staff.router)
+app.include_router(admin.router)  # after doctors: "/doctors/me/..." is not "/{doctor_id}/..."
+app.include_router(patients_me.router)  # before patients: "/patients/me" is not "/{patient_id}"
 app.include_router(patients.router)
+app.include_router(appointments.router)
+app.include_router(contact_inquiries.router)

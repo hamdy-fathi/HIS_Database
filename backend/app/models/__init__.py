@@ -15,6 +15,8 @@ from app.models.dialysis import (
     SessionStatus,
 )
 from app.models.doctor import Doctor
+from app.models.doctor_availability import DoctorAvailability
+from app.models.doctor_decision import DecisionType, DoctorDecision
 from app.models.operation import Operation, OperationDoctor, OperationStatus
 from app.models.patient import BloodType, Patient
 from app.models.patient_file import FileKind, PatientFile
@@ -30,11 +32,14 @@ __all__ = [
     "BloodType",
     "ContactInquiry",
     "DayOfWeek",
+    "DecisionType",
     "DialysisMachine",
     "DialysisSchedule",
     "DialysisScheduleDay",
     "DialysisSession",
     "Doctor",
+    "DoctorAvailability",
+    "DoctorDecision",
     "FileKind",
     "InquiryStatus",
     "MachineStatus",

@@ -1,3 +1,4 @@
 backend/alembic.ini
 backend/migrations/env.py
 backend/pyproject.toml
+backend/tests/*

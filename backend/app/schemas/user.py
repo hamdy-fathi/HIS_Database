@@ -71,3 +71,14 @@ class PersonRead(BaseModel):
             "birth_date": user.birth_date,
             "phone": user.phone,
         }
+
+
+def photo_url_for(user: User, photo_path: str) -> str | None:
+    """Where the frontend loads this person's photo from (add the API address in front).
+
+    None = no photo. The key changes when the photo is replaced, so the ?v= part makes the
+    browser load the new photo instead of showing an old cached one.
+    """
+    if not user.has_photo:
+        return None
+    return f"{photo_path}?v={user.photo_key}"

@@ -1,4 +1,4 @@
-"""Auth business logic: login, refresh-token rotation, logout, current account.
+"""Auth business logic: login, refresh-token rotation, logout, current account, password reset.
 
 Knows nothing about HTTP (no cookies, no status codes). Raises AppError subclasses.
 """
@@ -8,8 +8,9 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import exists, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, contains_eager, joinedload
 
+from app.core import phone_verification
 from app.core.config import settings
 from app.core.errors import UnauthorizedError
 from app.core.security import (
@@ -27,6 +28,9 @@ logger = logging.getLogger(__name__)
 
 INVALID_CREDENTIALS = "Invalid email or password"
 INVALID_REFRESH = "Invalid or expired refresh token"
+# One message for every failure of a phone-code step that starts from a national ID
+# (claim, password reset), so it never tells whether that national ID has an account.
+INVALID_NID_OR_CODE = "Invalid national ID or code"
 
 # Fixed personal data for the first admin: only email + password come from .env.
 # The admin can't log in as a patient, so these placeholder values are never shown to patients.
@@ -179,3 +183,38 @@ def get_active_account(db: Session, user_id: int) -> AuthAccount:
     if account is None or not account.is_active:
         raise UnauthorizedError("Account not found or inactive")
     return account
+
+
+# ---------- forgotten password (2 steps with a phone code, any role with a login) ----------
+
+
+def request_password_reset_code(db: Session, nid: str) -> None:
+    """Send a code to the phone on file. Does nothing if there is no active login for this nid.
+
+    Never raises: the route gives the same answer either way (hides who has an account).
+    """
+    account = _find_active_account_by_nid(db, nid)
+    if account is not None:
+        phone_verification.send_code(account.user.phone)
+
+
+def reset_password(db: Session, nid: str, code: str, new_password: str) -> None:
+    """Save the new password and sign the person out everywhere. Any failure -> the same 401."""
+    account = _find_active_account_by_nid(db, nid)
+    if account is None or not phone_verification.is_valid_code(account.user.phone, code):
+        raise UnauthorizedError(INVALID_NID_OR_CODE)
+
+    account.password_hash = hash_password(new_password)
+    # Every device must log in again with the new password, e.g. if someone else had access.
+    _revoke_all_refresh_tokens(db, account.user_id, datetime.now(UTC))
+    db.commit()  # ONE transaction: new password + every refresh token revoked
+
+
+def _find_active_account_by_nid(db: Session, nid: str) -> AuthAccount | None:
+    """The active login of the person with this national ID (any role), with its user row."""
+    return db.scalar(
+        select(AuthAccount)
+        .join(AuthAccount.user)
+        .options(contains_eager(AuthAccount.user))  # fill account.user from the JOIN above
+        .where(User.nid == nid, AuthAccount.is_active)
+    )

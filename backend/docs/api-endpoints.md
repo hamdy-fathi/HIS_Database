@@ -33,15 +33,17 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 
 - When the access token expires, requests return **401**. Call `POST /auth/refresh` once, then
   repeat the request. If refresh also returns 401 → send the user to the login page.
-  (Full helper in [section 7](#7-frontend-recipes).)
+  (Full helper in [section 8](#8-frontend-recipes).)
 
 ### Who can call what
 
-| Role | Patients endpoints | Create doctors / staff |
-| --- | --- | --- |
-| `admin` | ✅ | ✅ |
-| `doctor` | ✅ | ❌ 403 |
-| `staff` | ✅ | ❌ 403 |
+| Role | Patients endpoints | Contact inquiries inbox | Create doctors / staff |
+| --- | --- | --- | --- |
+| `admin` | ✅ | ✅ | ✅ |
+| `doctor` | ✅ | ❌ 403 | ❌ 403 |
+| `staff` | ✅ | ✅ | ❌ 403 |
+
+Sending the contact form needs no sign-in.
 
 `role` comes back from `POST /auth/login` and `GET /auth/me` — use it to show or hide screens.
 
@@ -50,6 +52,7 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 | Type | Format | Example |
 | --- | --- | --- |
 | Date | `YYYY-MM-DD` string (both ways) | `"1999-05-17"` |
+| Date and time (`created_at`) | ISO 8601 string with the time zone | `"2026-12-21T23:44:53.371300+02:00"` |
 | National ID (`nid`) | string of exactly 14 digits — send as a **string**, not a number | `"29905170101234"` |
 | Money (`salary`) | send a number or string, comes back as a string with 2 decimals | `"25000.00"` |
 | Empty optional field | `null` | `"address": null` |
@@ -65,6 +68,12 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 | `GET` | `/auth/me` | signed in | 200 |
 | `POST` | `/auth/refresh` | anyone with a refresh cookie | 204 + new cookies |
 | `POST` | `/auth/logout` | anyone | 204, cookies cleared |
+| `POST` | `/auth/register/request` | anyone | 204 (sends the phone code — **mock**) |
+| `POST` | `/auth/register/verify` | anyone | 201 + cookies (new patient, signed in) |
+| `POST` | `/auth/claim/request` | anyone | **always** 204 |
+| `POST` | `/auth/claim/verify` | anyone | 201 + cookies (patient on file gets a login) |
+| `POST` | `/auth/password-reset/request` | anyone | **always** 204 |
+| `POST` | `/auth/password-reset/verify` | anyone | 204, signed out everywhere |
 | `POST` | `/patients` | admin, doctor, staff | 201 |
 | `GET` | `/patients?page=1&page_size=10` | admin, doctor, staff | 200 |
 | `GET` | `/patients/{id}` | admin, doctor, staff | 200 |
@@ -72,14 +81,59 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 | `DELETE` | `/patients/{id}` | admin, doctor, staff | 204 |
 | `PUT` | `/patients/{id}/photo` | admin, doctor, staff | 200 |
 | `GET` | `/patients/{id}/photo` | admin, doctor, staff | 200 (image) |
+| `GET` | `/patients/me` | patient | 200 (own profile) |
+| `GET` | `/patients/me/photo` | patient | 200 (image) |
+| `GET` | `/patients/me/appointments?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/decisions?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/dialysis-sessions?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/operations?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/files?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/files/{file_id}` | patient | 200 (download) |
+| `GET` | `/doctors?page=1&page_size=10` | anyone (no sign-in) | 200 (public profiles) |
+| `GET` | `/doctors/{doctor_id}` | anyone (no sign-in) | 200 (public profile) |
+| `GET` | `/doctors/{doctor_id}/photo` | anyone (no sign-in) | 200 (image) |
+| `GET` `PUT` | `/doctors/me` | doctor | 200 (own full record / edit phone + bio) |
+| `PUT` | `/doctors/me/photo` | doctor | 200 |
+| `GET` | `/doctors/me/appointments` | doctor | 200 (all their visits, for the dashboard) |
+| `GET` | `/doctors/{doctor_id}/appointments` | admin, staff | 200 (all that doctor's visits) |
+| `GET` | `/doctors/{doctor_id}/free-times?date=2026-12-23` | signed in (any role) | 200 |
+| `GET` `POST` | `/doctors/me/availability` | doctor | 200 / 201 |
+| `PUT` `DELETE` | `/doctors/me/availability/{hours_id}` | doctor | 200 / 204 |
+| `GET` | `/doctors/me/calendar` | doctor | 200 |
+| `PUT` | `/doctors/me/calendar` | doctor | 200 |
+| `DELETE` | `/doctors/me/calendar` | doctor | 204 |
+| `GET` | `/appointments?from=2026-12-21&to=2026-12-27` | signed in (any role) | 200 (visits: own, or all for staff / admin) |
+| `POST` | `/appointments` | patient, staff, admin | 201 |
+| `PATCH` | `/appointments/{id}/reschedule` | patient (own), doctor (own), staff, admin | 200 |
+| `POST` | `/appointments/{id}/cancel` | patient (own), doctor (own), staff, admin | 200 |
+| `POST` | `/contact-inquiries` | anyone (no sign-in) | 201 |
+| `GET` | `/contact-inquiries?page=1&page_size=10&status=new` | admin, staff | 200 |
+| `GET` | `/contact-inquiries/{id}` | admin, staff | 200 |
+| `PATCH` | `/contact-inquiries/{id}` | admin, staff | 200 |
+
+### Admin only (the **admin** group in `/docs`)
+
+Anyone else gets **403**. The URLs stay under `/doctors` and `/staff`; only the group is the admin's own.
+The admin may also call every endpoint above that names another role.
+
+| Method | URL | Who | Success |
+| --- | --- | --- | --- |
 | `POST` | `/doctors` | admin | 201 |
+| `GET` | `/doctors/{doctor_id}/record` | admin | 200 (full record) |
+| `PUT` | `/doctors/{doctor_id}` | admin | 200 |
+| `PUT` | `/doctors/{doctor_id}/photo` | admin | 200 |
+| `GET` `POST` | `/doctors/{doctor_id}/availability` | admin | 200 / 201 |
+| `PUT` `DELETE` | `/doctors/{doctor_id}/availability/{hours_id}` | admin | 200 / 204 |
 | `POST` | `/staff` | admin | 201 |
+| `GET` | `/doctors/{doctor_id}/calendar` | admin | 200 |
+| `PUT` | `/doctors/{doctor_id}/calendar` | admin | 200 |
+| `DELETE` | `/doctors/{doctor_id}/calendar` | admin | 204 |
 
 ---
 
 ## 3. Errors — the two shapes
 
-### Shape A — app errors (401, 403, 404, 409, 413, 415, 500)
+### Shape A — app errors (401, 403, 404, 409, 413, 415, 422 `unprocessable`, 500, 503)
 
 ```json
 {
@@ -96,11 +150,16 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 | --- | --- | --- | --- |
 | 401 | `not_authenticated` | not signed in, token expired/invalid, wrong login | try refresh once, then go to login (on the login page: show the message) |
 | 403 | `forbidden` | signed in, but the role isn't allowed | show "You don't have permission" |
-| 404 | `not_found` | the patient (or photo) doesn't exist | show message, go back to the list |
+| 404 | `not_found` | the patient, photo or inquiry doesn't exist | show message, go back to the list |
 | 409 | `conflict` | national ID or email already used | show the message next to that field |
 | 413 | `file_too_large` | photo over 5 MB | show message next to the photo input |
 | 415 | `unsupported_file_type` | photo isn't a real JPG / PNG / WebP | show message next to the photo input |
+| 422 | `unprocessable` | the field's format is fine, but it can't be used (e.g. a Google calendar not shared with HIS) | show the message next to that field |
 | 500 | `internal_error` | a bug or the database is down | show "Something went wrong, try again" |
+| 503 | `service_unavailable` | Google Calendar didn't answer (only when a doctor saves their calendar) | show the message; nothing was saved, so they can try again |
+
+A 422 comes in two shapes: a wrong **format** is Shape B (`detail`, [section 4](#4-validation-errors-422));
+a valid value that can't be used is Shape A with `code: "unprocessable"`.
 
 ### Shape B — framework errors (422, unknown URL, wrong method)
 
@@ -205,6 +264,23 @@ Any other field (e.g. `id`, `role`, `photo_url`) → 422 `extra_forbidden`. The 
 | `salary` | ✅ | ≥ 0, max 10 digits, max 2 decimals (EGP / month) |
 | `specialty` | doctors only ✅ | 2–100 characters |
 | `bio` | doctors only — | 1–2000 characters, or `null` |
+
+**Contact form** — `POST /contact-inquiries`
+
+| Field | Required | Rule | Suggested user message |
+| --- | --- | --- | --- |
+| `full_name` | ✅ | 2–150 characters (spaces at the ends are removed) | "Enter your full name" |
+| `email` | ✅ | looks like `text@text.text`, no spaces (lower-cased by the API) | "Enter a valid email address" |
+| `phone` | — | same rule as the patient `phone`, or `null` | "Enter a valid phone number" |
+| `message` | ✅ | 10–2000 characters (spaces at the ends don't count) | "Write at least 10 characters" |
+
+Any other field (e.g. `status`, `handled_by_id`) → 422 `extra_forbidden`.
+
+**Inquiry status** — `PATCH /contact-inquiries/{id}`
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| `status` | ✅ | `"new"`, `"in_progress"` or `"resolved"` |
 
 ---
 
@@ -438,7 +514,164 @@ Tip: when `photo_url` is `null`, show a placeholder avatar instead of an `<img>`
 
 ---
 
-## 7. Frontend recipes
+## 7. Contact form endpoints
+
+The contact form on the public home page, and the inbox where the front desk answers it.
+
+- **Sending** the form needs no sign-in: visitors have no account.
+- **Reading and handling** the messages: admin and staff only. A doctor gets **403**.
+
+### The inquiry object (returned by every contact endpoint)
+
+```json
+{
+  "id": 1,
+  "full_name": "Omar Hassan",
+  "email": "omar.hassan@example.com",
+  "phone": "01012345678",
+  "message": "I would like to book a dialysis consultation for my father.",
+  "status": "in_progress",
+  "handled_by_id": 2,
+  "handled_by_name": "Test Staff",
+  "created_at": "2026-12-21T23:44:53.371300+02:00"
+}
+```
+
+- `status` moves `"new"` → `"in_progress"` → `"resolved"`.
+- `handled_by_id` / `handled_by_name`: the employee who last changed the status. Both are `null`
+  while the inquiry is `new`.
+- `created_at`: date and time with the time zone. Show it with `new Date(created_at).toLocaleString()`.
+
+### `POST /contact-inquiries` — send the contact form
+
+No sign-in needed.
+
+```json
+{
+  "full_name": "Omar Hassan",
+  "email": "Omar.Hassan@Example.com",
+  "phone": "010 1234-5678",
+  "message": "I would like to book a dialysis consultation for my father."
+}
+```
+
+`phone` is optional: leave it out or send `null`.
+
+**201** — the saved inquiry. Show a "Thank you, we'll get back to you" message and clear the form.
+
+```json
+{
+  "id": 1,
+  "full_name": "Omar Hassan",
+  "email": "omar.hassan@example.com",
+  "phone": "01012345678",
+  "message": "I would like to book a dialysis consultation for my father.",
+  "status": "new",
+  "handled_by_id": null,
+  "handled_by_name": null,
+  "created_at": "2026-12-21T23:44:53.371300+02:00"
+}
+```
+
+| Fail | Example `detail` item |
+| --- | --- |
+| **422** `full_name` is `"A"` | `{"type": "string_too_short", "loc": ["body", "full_name"], "msg": "String should have at least 2 characters", ...}` |
+| **422** `email` is `"not-an-email"` | `{"type": "string_pattern_mismatch", "loc": ["body", "email"], "msg": "String should match pattern '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'", ...}` |
+| **422** `phone` is `"12"` | `{"type": "string_pattern_mismatch", "loc": ["body", "phone"], "msg": "String should match pattern '^\\+?[0-9]{7,15}$'", ...}` |
+| **422** `message` is `"short"` | `{"type": "string_too_short", "loc": ["body", "message"], "msg": "String should have at least 10 characters", ...}` |
+| **422** the visitor sent `status` | `{"type": "extra_forbidden", "loc": ["body", "status"], "msg": "Extra inputs are not permitted", ...}` |
+
+Every broken field comes back at once. Rules: [section 4](#4-validation-errors-422).
+
+### `GET /contact-inquiries?page=1&page_size=10&status=new` — the inbox (newest first)
+
+| Query | Default | Rule |
+| --- | --- | --- |
+| `page` | `1` | ≥ 1 |
+| `page_size` | `10` | 1–100 |
+| `status` | every status | `new`, `in_progress` or `resolved`. Leave it out to get all of them |
+
+**200**
+
+```json
+{
+  "items": [
+    {
+      "id": 3,
+      "full_name": "Third Person",
+      "email": "third@example.com",
+      "phone": null,
+      "message": "Third message for the list test.",
+      "status": "new",
+      "handled_by_id": null,
+      "handled_by_name": null,
+      "created_at": "2026-12-21T23:44:53.390705+02:00"
+    },
+    {
+      "id": 2,
+      "full_name": "Sara Ali",
+      "...": "same fields as the inquiry object"
+    }
+  ],
+  "total": 3,
+  "page": 1,
+  "page_size": 10
+}
+```
+
+`total` counts the inquiries on **all** pages that match the `status` filter.
+
+| Fail | Body |
+| --- | --- |
+| **401** not signed in | `{"error": {"code": "not_authenticated", "message": "Not authenticated"}}` |
+| **403** signed in as a doctor | `{"error": {"code": "forbidden", "message": "You do not have permission to perform this action"}}` |
+| **422** `status=closed` | `{"type": "enum", "loc": ["query", "status"], "msg": "Input should be 'new', 'in_progress' or 'resolved'", ...}` |
+| **422** `page=0` / `page_size=500` | same as the patient list |
+
+### `GET /contact-inquiries/{id}` — one inquiry
+
+**200** — the inquiry object.
+
+| Fail | Body |
+| --- | --- |
+| **401** / **403** | same as the list |
+| **404** | `{"error": {"code": "not_found", "message": "Inquiry not found"}}` |
+
+### `PATCH /contact-inquiries/{id}` — change the status
+
+```json
+{ "status": "in_progress" }
+```
+
+- The signed-in employee becomes `handled_by`. The API takes it from the login cookie, so don't send it.
+- Setting `"new"` again clears `handled_by`.
+- The visitor's message can't be edited: any field other than `status` → 422 `extra_forbidden`.
+
+**200** — the updated inquiry:
+
+```json
+{
+  "id": 1,
+  "full_name": "Omar Hassan",
+  "email": "omar.hassan@example.com",
+  "phone": "01012345678",
+  "message": "I would like to book a dialysis consultation for my father.",
+  "status": "in_progress",
+  "handled_by_id": 2,
+  "handled_by_name": "Test Staff",
+  "created_at": "2026-12-21T23:44:53.371300+02:00"
+}
+```
+
+| Fail | Body |
+| --- | --- |
+| **401** / **403** | same as the list |
+| **404** | `{"error": {"code": "not_found", "message": "Inquiry not found"}}` |
+| **422** `"status": "done"` | `{"type": "enum", "loc": ["body", "status"], "msg": "Input should be 'new', 'in_progress' or 'resolved'", ...}` |
+
+---
+
+## 8. Frontend recipes
 
 ### A fetch helper with automatic refresh
 
@@ -488,7 +721,7 @@ if (response.status === 422) {
 
 ---
 
-## 8. Admin: creating staff accounts
+## 9. Admin: creating staff accounts
 
 Staff sign in with accounts made by an admin. Only `admin` can call these (others get **403**).
 
@@ -523,7 +756,8 @@ Staff sign in with accounts made by an admin. Only `admin` can call these (other
   "email": "dina.adel@renal.test",
   "salary": "25000.00",
   "specialty": "Nephrology",
-  "bio": "Consultant nephrologist"
+  "bio": "Consultant nephrologist",
+  "photo_url": null
 }
 ```
 
@@ -540,7 +774,7 @@ Same body without `specialty` and `bio`. **201** — same response without `spec
 
 ---
 
-## 9. `GET /health`
+## 10. `GET /health`
 
 Checks the API and the database are running. No sign-in needed.
 
@@ -551,3 +785,340 @@ Checks the API and the database are running. No sign-in needed.
 ```
 
 **500** (database down) — `{"error": {"code": "internal_error", "message": "An unexpected error occurred."}}`
+
+---
+
+## 11. Patient accounts (sign-up, claim) and the patient's own area
+
+Full details and diagrams: `docs/patient-accounts-implementation.md` (project docs folder).
+
+**Phone code (MOCK):** no SMS is sent. The code is `000000` (from the backend `.env`). Always exactly 6 digits.
+
+### `POST /auth/register/request` then `POST /auth/register/verify` — a new patient signs up
+
+Step 1 body: `{ "phone": "010 9876-5432" }` → **204**.
+Step 2 body: the same fields as `POST /patients` **plus** `email`, `password` (8–128 chars), `code`:
+
+```json
+{
+  "full_name": "New Patient", "nid": "29001011234567", "sex": "male",
+  "birth_date": "1985-03-10", "phone": "01098765432",
+  "email": "me@example.com", "password": "a-long-password", "code": "000000"
+}
+```
+
+**201** — signed in (cookies set), same body as `/auth/login` with `"role": "patient"`.
+
+| Fail | `message` |
+| --- | --- |
+| **401** | `Invalid verification code` |
+| **409** national ID on file | `This national ID is already registered at the hospital. If you are a patient, claim your login with your national ID; else ask the reception desk.` → show the claim page |
+| **409** email used | `This email is already used by another account` |
+| **422** | bad field (e.g. code not 6 digits) |
+
+### `POST /auth/claim/request` then `POST /auth/claim/verify` — a patient already on file gets a login
+
+Step 1 body: `{ "nid": "29001011234567" }` → **always 204**, also for an unknown ID (on purpose). Show: "If this ID is on file, a code was sent to its phone."
+Step 2 body: `{ "nid": "...", "code": "000000", "email": "...", "password": "..." }` → **201** signed in.
+
+| Fail | `message` |
+| --- | --- |
+| **401** unknown ID, already has a login, or wrong code (one message on purpose) | `Invalid national ID or code` |
+| **409** email used | `This email is already used by another account` |
+
+### The patient's own area (role `patient` only)
+
+Admin, doctor and staff get **403** here; a patient gets **403** on the employees' `/patients/{id}` URLs.
+Every list: `?page=1&page_size=10` (`page` 1–1,000,000, `page_size` 1–100), newest first, body `{ "items": [...], "total": 3, "page": 1, "page_size": 10 }`.
+
+| URL | One item |
+| --- | --- |
+| `/patients/me` | the patient object (section 6); `photo_url` is `/patients/me/photo?v=…` |
+| `/patients/me/appointments` | `id, type, status, doctor_id, doctor_name, patient_id, patient_name, scheduled_at, ends_at, follow_up_of_id, outcome, notes, price_paid (EGP), booked_at` |
+| `/patients/me/decisions` | `id, appointment_id, doctor_id, doctor_name, decision_type, sessions_per_week, duration_minutes, end_date, operation_name, notes, created_at` |
+| `/patients/me/dialysis-sessions` | `id, schedule_id, session_date, status, doctor_id, doctor_name, machine_id, started_at, ended_at, pre_weight_kg, post_weight_kg (kg), pre_bp_systolic, pre_bp_diastolic, post_bp_systolic, post_bp_diastolic (mmHg), fluid_removed_ml (mL), notes` |
+| `/patients/me/operations` | `id, decision_id, operation_name, scheduled_at, status, outcome, notes, team: [{doctor_id, doctor_name, team_role}]` |
+| `/patients/me/files` | `id, file_kind, original_filename, mime_type, uploaded_at` — download with `/patients/me/files/{id}` |
+
+`/patients/me/files/{id}` → **404** `File not found` if the file doesn't exist **or** belongs to someone else.
+
+### `POST /auth/password-reset/request` then `POST /auth/password-reset/verify` — forgot the password (any role)
+
+Step 1 body: `{ "nid": "29001011234567" }` → **always 204**, also for an unknown ID (on purpose). Show: "If this ID has an account, a code was sent to its phone."
+Step 2 body: `{ "nid": "...", "code": "000000", "new_password": "my-new-password" }` (8–128 chars) → **204**: the password is changed, **every device is signed out** and the cookies are cleared. Then send the user to the login page.
+
+| Fail | `message` |
+| --- | --- |
+| **401** unknown ID, no login, deactivated, or wrong code (one message on purpose) | `Invalid national ID or code` |
+| **422** | bad field (e.g. password shorter than 8) |
+
+
+---
+
+## 12. Doctor's Google Calendar (one-way sync)
+
+Once a doctor saves a Google calendar, HIS copies their visits into it. **Nothing changes in the appointment endpoints**:
+
+| In HIS | In the doctor's Google Calendar |
+| --- | --- |
+| Book a consultation or a follow-up | event added: "Consultation: Mariam Nabil", 30 minutes, Cairo time |
+| Reschedule | the same event moves |
+| Cancel | the event is deleted |
+
+If Google is down, booking, rescheduling and cancelling still succeed with the usual response; only the event is missing.
+Setup and the demo steps: [google-calendar-setup.md](google-calendar-setup.md). Without the server's Google key the sync is off:
+these two endpoints still work, and `sync_enabled` is `false`.
+
+### `GET /doctors/me/calendar` — role `doctor`
+
+**200**
+
+```json
+{
+  "calendar_id": null,
+  "sync_enabled": true,
+  "share_with": "his-calendar@his-renal.iam.gserviceaccount.com"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `calendar_id` | the saved calendar; `null` until the doctor saves one |
+| `sync_enabled` | `false` when the server has no Google key: nothing is sent to Google |
+| `share_with` | HIS's robot email; the doctor shares their calendar with it. `null` when the sync is off |
+
+Suggested text on the screen: "In Google Calendar, share your calendar with **{share_with}** and choose
+*Make changes to events*. Then paste its Calendar ID (Settings → Integrate calendar) here."
+
+### `PUT /doctors/me/calendar` — role `doctor`
+
+```json
+{ "calendar_id": "abc123@group.calendar.google.com" }
+```
+
+Spaces at the ends are removed. When the sync is on, HIS first asks Google whether it may add events to this calendar.
+After saving, the doctor's upcoming booked visits are copied into it too (saving the same calendar again never doubles them).
+**To change it**, send `PUT` again with the new ID: the upcoming visits move out of the old calendar into the new one.
+
+**200** — the same body as `GET`, with the new `calendar_id`.
+
+| Fail | Body |
+| --- | --- |
+| **422** not shaped like a calendar ID (e.g. `"primary"`, no `@`) | Shape B, `"loc": ["body", "calendar_id"]`, `"type": "value_error"`, `"msg": "Value error, Paste the Calendar ID from Google Calendar's settings, e.g. name@gmail.com or …@group.calendar.google.com"` |
+| **422** over 255 characters | Shape B, `"type": "string_too_long"` |
+| **422** the calendar doesn't exist, isn't shared with HIS, or is shared only to see events | `{"error": {"code": "unprocessable", "message": "HIS can't add events to this calendar. In Google Calendar, share it with his-calendar@his-renal.iam.gserviceaccount.com and choose \"Make changes to events\", then try again."}}` |
+| **503** Google didn't answer | `{"error": {"code": "service_unavailable", "message": "Google Calendar didn't answer. Try again in a minute."}}` — nothing was saved |
+| **403** admin, staff or patient | `{"error": {"code": "forbidden", ...}}` |
+
+### `GET /doctors/{doctor_id}/calendar` and `PUT /doctors/{doctor_id}/calendar` — role `admin`
+
+The same as the two endpoints above, for any doctor: the admin connects a doctor's calendar.
+Same body, same responses, same errors, plus **404** `Doctor not found` when `doctor_id` isn't a doctor.
+Admin, staff, doctor and patient each get **403** on the routes that aren't theirs.
+
+### `DELETE /doctors/me/calendar` (doctor) and `DELETE /doctors/{doctor_id}/calendar` (admin)
+
+No body. **204**: the doctor's upcoming visits are taken out of the calendar, then the calendar ID is cleared
+(`GET` shows `"calendar_id": null`). New visits are no longer copied to Google. Nothing saved? Still **204**.
+**404** `Doctor not found` for an unknown `doctor_id`; **403** for the wrong role.
+
+---
+
+## 13. Doctors' working hours and free times
+
+A doctor's weekly hours decide which times can be booked. No hours → no free times → nothing to book.
+The doctor manages their own hours at `/doctors/me/availability`; the **admin** manages any doctor's at
+`/doctors/{doctor_id}/availability`. Same bodies, same answers, same rules.
+
+### `POST /doctors/{doctor_id}/availability` (admin) or `POST /doctors/me/availability` (doctor)
+
+```json
+{ "day_of_week": "wednesday", "start_time": "09:00", "end_time": "13:00" }
+```
+
+Hospital (Cairo) time, without a time zone, on a 30-minute mark (`09:00`, `09:30`). `end_time` after `start_time`.
+
+**201**
+
+```json
+{ "id": 1, "day_of_week": "wednesday", "start_time": "09:00:00", "end_time": "13:00:00" }
+```
+
+`GET` on the same URL lists them (Monday first). `PUT .../{hours_id}` replaces one (same body), `DELETE .../{hours_id}` removes it (**204**).
+
+| Fail | `message` |
+| --- | --- |
+| **404** unknown doctor (admin URL) | `Doctor not found` |
+| **404** that `hours_id` isn't this doctor's | `Available hours not found` |
+| **409** overlaps the doctor's other hours that day | `These hours overlap your other hours on the same day` |
+| **409** edit / delete would leave booked visits outside the hours | `Some future visits or dialysis sessions are booked inside these hours. Cancel or move them first.` |
+| **422** | bad day, time not on a 30-minute mark, a time zone given, end before start, or an extra field like `doctor_id` |
+
+### `GET /doctors/{doctor_id}/free-times?date=2026-12-23` — any signed-in user (patients too)
+
+The free 30-minute times that day, taken ones left out. Book one by sending its `starts_at` as `scheduled_at`
+to `POST /appointments`.
+
+```json
+[
+  { "starts_at": "2026-12-23T09:00:00+02:00", "ends_at": "2026-12-23T09:30:00+02:00" },
+  { "starts_at": "2026-12-23T09:30:00+02:00", "ends_at": "2026-12-23T10:00:00+02:00" }
+]
+```
+
+---
+
+## 14. Doctor profile
+
+Three views of a doctor:
+
+| View | Who | Fields |
+| --- | --- | --- |
+| Public profile | anyone, even a visitor (the home page lists the doctors) | `id, full_name, specialty, bio, photo_url` |
+| Full record | the doctor about themselves (`/doctors/me`), the admin about anyone (`/doctors/{id}/record`) | `id, full_name, nid, sex, birth_date, phone, role, email, salary, specialty, bio, photo_url` |
+| Photo | anyone | the image at `photo_url` |
+
+`photo_url` is `null` when there is no photo. Otherwise it looks like `/doctors/9/photo?v=3f2a….png`: put the API
+address in front and use it in `<img src>`. The `?v=` part changes with every new photo, so the browser never shows an
+old cached one.
+
+### `GET /doctors/{doctor_id}` — public profile, no sign-in
+
+**200**
+
+```json
+{ "id": 9, "full_name": "Dina Adel", "specialty": "Nephrology", "bio": "Consultant nephrologist", "photo_url": null }
+```
+
+**404** `Doctor not found` (also for the id of someone who isn't a doctor). `GET /doctors` returns a page of these.
+
+### `GET /doctors/me` — role `doctor`: their own full record
+
+**200** — the full record (same as the `POST /doctors` answer in section 9).
+
+### `PUT /doctors/me` — role `doctor`: edit their own phone and bio
+
+```json
+{ "phone": "01001234567", "bio": "Consultant nephrologist, transplant follow-up" }
+```
+
+`bio` may be `null` or left out (it is then cleared). **200** — the full record.
+Name, national ID, specialty, salary and email are hospital records: only the admin edits them. Sending one → **422**.
+
+### `PUT /doctors/{doctor_id}` — role `admin`: edit everything
+
+The same body as `POST /doctors` **without** `password`, with the same rules. Load the form from
+`GET /doctors/{doctor_id}/record` (admin) first.
+
+```json
+{
+  "full_name": "Dina Adel", "nid": "28503020101234", "sex": "female", "birth_date": "1985-03-02",
+  "phone": "01001234567", "email": "dina.adel@renal.test", "salary": 26000,
+  "specialty": "Nephrology", "bio": "Consultant nephrologist"
+}
+```
+
+| Result | When |
+| --- | --- |
+| **200** | the full record. A new email is the doctor's new sign-in email. |
+| **404** `Doctor not found` | unknown doctor |
+| **409** `A person with this national ID already exists` / `This email is already used by another account` | taken by someone else |
+| **422** | a field breaks a rule, or `password` was sent (not changed here) |
+
+### `PUT /doctors/me/photo` (doctor) and `PUT /doctors/{doctor_id}/photo` (admin)
+
+Exactly like the patient photo (section 6): `multipart/form-data`, field name `photo`, JPG / PNG / WebP, up to 5 MB.
+**200** — the full record with the new `photo_url`. **413** too big, **415** not an image. The old photo is deleted.
+
+### `GET /doctors/{doctor_id}/photo` — anyone
+
+**200** — the image. **404** `This doctor has no photo`.
+
+---
+
+## 15. Visits for a calendar or dashboard
+
+All three lists answer the same thing: an array of visits sorted by time (not paged).
+
+| Who | Call | Gets |
+| --- | --- | --- |
+| doctor | `GET /doctors/me/appointments` | all their own visits |
+| admin, staff | `GET /doctors/{doctor_id}/appointments` | all that doctor's visits (**404** `Doctor not found`) |
+| anyone signed in | `GET /appointments` | see the table below |
+
+Optional filters, the same on all three (left out = no limit):
+
+| Filter | Example | Note |
+| --- | --- | --- |
+| `from`, `to` | `?from=2026-12-21&to=2026-12-27` | the day the visit starts, hospital dates, both days included. Use the days the calendar shows. |
+| `status` | `&status=booked&status=completed` | repeat it for several. Left out = every status, cancelled too |
+
+### `GET /appointments` — any signed-in user
+
+**What you get depends on who you are:**
+
+| Role | Sees |
+| --- | --- |
+| patient | only their own visits |
+| doctor | only the visits with them |
+| staff, admin | every visit |
+
+Two more optional filters here, besides `from`, `to` and `status`:
+
+| Filter | Example | Note |
+| --- | --- | --- |
+| `doctor_id` | `?doctor_id=9` | one doctor's visits (staff / admin) |
+| `patient_id` | `?patient_id=12` | one patient's visits (a doctor: only among their own visits) |
+
+A patient or a doctor can't widen what they see: a `patient_id` from a patient, or a `doctor_id` from a doctor,
+is replaced by their own.
+
+**200** (the same for all three lists)
+
+```json
+[
+  {
+    "id": 31,
+    "type": "consultation",
+    "status": "booked",
+    "doctor_id": 9,
+    "doctor_name": "Dina Adel",
+    "patient_id": 12,
+    "patient_name": "Mariam Nabil",
+    "scheduled_at": "2026-12-23T09:00:00+02:00",
+    "ends_at": "2026-12-23T09:30:00+02:00",
+    "follow_up_of_id": null,
+    "outcome": null,
+    "notes": null,
+    "price_paid": null,
+    "booked_at": "2026-12-22T14:05:12+02:00"
+  }
+]
+```
+
+`type`: `consultation` or `follow_up`. `status`: `booked`, `completed` or `cancelled`.
+`patient_id` and `patient_name` are `null` if the patient's record was deleted (the visit stays).
+
+| Fail | When |
+| --- | --- |
+| **401** | not signed in |
+| **403** | the wrong role for that list (e.g. a doctor on `/doctors/{another_id}/appointments`) |
+| **422** `'to' must be the same day as 'from' or later` | `to` before `from` |
+| **422** (Shape B) | `from` or `to` not a date, unknown `status` |
+
+### Changing a visit from the dashboard
+
+| Action | Request | Who |
+| --- | --- | --- |
+| Reschedule | `PATCH /appointments/{id}/reschedule` with `{ "scheduled_at": "2026-12-23T10:30:00+02:00" }` | the patient (own visit), **the doctor (any visit with them)**, staff, admin |
+| Cancel | `POST /appointments/{id}/cancel` (no body) | the same |
+
+`scheduled_at` must be one of the doctor's free times (`GET /doctors/{doctor_id}/free-times?date=…`). The visit keeps
+its doctor. Both answer **200** with the visit (same shape as above), and the doctor's Google Calendar follows.
+
+| Fail | `message` |
+| --- | --- |
+| **403** | `You can't change this visit` (a doctor, on another doctor's visit) |
+| **404** | `Appointment not found` (also a patient on another patient's visit) |
+| **409** | `This time is not free. Choose one of the doctor's free times.` |
+| **409** | `Only a booked visit can be changed` / `This visit has already started` |

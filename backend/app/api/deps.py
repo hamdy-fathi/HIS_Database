@@ -44,3 +44,20 @@ EmployeeUser = Annotated[
     AccessTokenPayload,
     Depends(require_roles(UserRole.ADMIN, UserRole.DOCTOR, UserRole.STAFF)),
 ]
+
+# A signed-in patient. Their own records only: the id comes from the token, never the URL.
+PatientUser = Annotated[AccessTokenPayload, Depends(require_roles(UserRole.PATIENT))]
+
+DoctorUser = Annotated[AccessTokenPayload, Depends(require_roles(UserRole.DOCTOR))]
+
+# Who books a consultation: the patient for themselves, or the front desk for a patient.
+# Doctors don't book consultations (they book follow-ups, a separate endpoint).
+BookingUser = Annotated[
+    AccessTokenPayload,
+    Depends(require_roles(UserRole.PATIENT, UserRole.STAFF, UserRole.ADMIN)),
+]
+
+# Front-desk work, such as answering contact form messages. Doctors don't do it.
+FrontDeskUser = Annotated[
+    AccessTokenPayload, Depends(require_roles(UserRole.ADMIN, UserRole.STAFF))
+]

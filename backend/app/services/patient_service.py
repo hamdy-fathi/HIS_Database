@@ -1,6 +1,7 @@
 """Patient records: register, list, view, edit, delete, and the patient's photo.
 
-The route already checked that the caller is a signed-in employee. Knows nothing about HTTP.
+The route already checked who the caller is (an employee, or the patient for their own record).
+Knows nothing about HTTP.
 A patient is a `users` row (role = patient) + its `patients` row, always saved together.
 """
 
@@ -16,17 +17,27 @@ from app.database.session import commit_or_raise_conflict
 from app.models.patient import Patient
 from app.models.user import User, UserRole
 from app.schemas.patient import PatientCreate, PatientUpdate
+from app.services import person_service
 
 PATIENT_NOT_FOUND = "Patient not found"
 NO_PHOTO = "This patient has no photo"
 
 
 def create_patient(db: Session, data: PatientCreate, registered_by_id: int) -> User:
+    user = build_patient(data, registered_by_id)
+    db.add(user)  # cascade also adds the patients row
+    commit_or_raise_conflict(db)  # duplicate national ID -> 409
+    return user
+
+
+def build_patient(data: PatientCreate, registered_by_id: int | None) -> User:
+    """Build (not save) the users row + its patients row.
+
+    registered_by_id is None when the patient signed up alone (no employee registered them).
+    """
     user = User(role=UserRole.PATIENT)
     user.patient = Patient(registered_by_id=registered_by_id)
     _copy_form_fields(user, data)
-    db.add(user)  # cascade also adds the patients row
-    commit_or_raise_conflict(db)  # duplicate national ID -> 409
     return user
 
 
@@ -65,22 +76,12 @@ def delete_patient(db: Session, patient_id: int) -> None:
 def set_patient_photo(db: Session, patient_id: int, file: BinaryIO) -> User:
     """Save a new photo for the patient and remove the old one, if any."""
     patient = get_patient(db, patient_id)
-    old_key = patient.photo_key
-    patient.photo_key = storage.save_image(file)
-    db.commit()
-    if old_key is not None:
-        storage.delete_file(old_key)
+    person_service.replace_photo(db, patient, file)
     return patient
 
 
 def get_patient_photo_path(db: Session, patient_id: int) -> Path:
-    patient = get_patient(db, patient_id)
-    if patient.photo_key is None:
-        raise NotFoundError(NO_PHOTO)
-    path = storage.get_file_path(patient.photo_key)
-    if not path.is_file():
-        raise NotFoundError(NO_PHOTO)
-    return path
+    return person_service.photo_file(get_patient(db, patient_id), NO_PHOTO)
 
 
 def _select_patients() -> Select[User]:
@@ -90,11 +91,7 @@ def _select_patients() -> Select[User]:
 
 def _copy_form_fields(user: User, data: PatientCreate) -> None:
     """Write the registration / edit form onto the users row and the patients row."""
-    user.full_name = data.full_name
-    user.nid = data.nid
-    user.sex = data.sex
-    user.birth_date = data.birth_date
-    user.phone = data.phone
+    person_service.copy_person_fields(user, data)
     user.patient.address = data.address
     user.patient.emergency_phone = data.emergency_phone
     user.patient.blood_type = data.blood_type
