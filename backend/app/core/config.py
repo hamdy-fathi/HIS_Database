@@ -16,6 +16,14 @@ VISIT_LENGTH_MINUTES = 30
 # Also stops dates like 9999-12-31 from overflowing the date maths (a 500).
 MAX_BOOKING_DAYS_AHEAD = 365
 
+# T4: machines are out of scope for now. Every dialysis session uses this ONE machine row,
+# which stands for "a dialysis machine" in general: no free-machine search, no overlap check.
+# Created at server start if missing (main.py lifespan -> dialysis_service).
+DIALYSIS_MACHINE_ID = 1
+
+# An emergency dialysis session may start at most this far before or after now. Unit: hours.
+EMERGENCY_SESSION_MAX_HOURS_AWAY = 24
+
 
 # Password length limits, shared by the login schema and the first-admin setting,
 # so they always match.

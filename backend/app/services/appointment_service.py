@@ -32,7 +32,7 @@ from app.services import availability_service, calendar_service
 
 APPOINTMENT_NOT_FOUND = "Appointment not found"
 PATIENT_NOT_FOUND = "Patient not found"
-PATIENT_ID_REQUIRED = "patient_id is required when an employee books a visit"
+PATIENT_ID_REQUIRED = "patient_id is required when an employee books for a patient"
 PATIENT_ID_NOT_ALLOWED = "A patient books for themselves: leave patient_id out"
 NOT_YOUR_VISIT = "Only the doctor of this visit can do this"
 CANNOT_CHANGE_VISIT = "You can't change this visit"
@@ -96,7 +96,7 @@ def list_visits(
 def book_consultation(
     db: Session, data: ConsultationCreate, caller: AccessTokenPayload
 ) -> Appointment:
-    patient_id = _patient_of_booking(data, caller)
+    patient_id = patient_of_booking(data.patient_id, caller)
     if db.get(Patient, patient_id) is None:
         raise NotFoundError(PATIENT_NOT_FOUND)
     consultation = Appointment(
@@ -142,15 +142,18 @@ def _book(db: Session, appointment: Appointment, scheduled_at: datetime) -> Appo
     return appointment
 
 
-def _patient_of_booking(data: ConsultationCreate, caller: AccessTokenPayload) -> int:
-    """A patient books for themselves (id from the token); staff / admin name the patient."""
+def patient_of_booking(patient_id: int | None, caller: AccessTokenPayload) -> int:
+    """A patient books for themselves (id from the token); staff / admin name the patient.
+
+    patient_id = the body's patient_id. Shared with dialysis_service (scheduling dialysis).
+    """
     if caller.role == UserRole.PATIENT:
-        if data.patient_id is not None:
+        if patient_id is not None:
             raise UnprocessableError(PATIENT_ID_NOT_ALLOWED)
         return caller.user_id
-    if data.patient_id is None:
+    if patient_id is None:
         raise UnprocessableError(PATIENT_ID_REQUIRED)
-    return data.patient_id
+    return patient_id
 
 
 # ---------- changing a booked visit ----------

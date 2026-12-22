@@ -14,6 +14,7 @@ from app.api.routes import (
     appointments,
     auth,
     contact_inquiries,
+    dialysis,
     doctors,
     health,
     patients,
@@ -23,7 +24,7 @@ from app.core import google_calendar
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.database.session import SessionLocal
-from app.services import auth_service
+from app.services import auth_service, dialysis_service
 
 
 @asynccontextmanager
@@ -34,6 +35,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             auth_service.create_first_admin_if_missing(
                 db, settings.admin_email, settings.admin_password.get_secret_value()
             )
+    with SessionLocal() as db:
+        dialysis_service.create_default_machine_if_missing(db)  # T4: the one machine row
     google_calendar.check_key_file()
     yield
 
@@ -58,4 +61,6 @@ app.include_router(admin.router)  # after doctors: "/doctors/me/..." is not "/{d
 app.include_router(patients_me.router)  # before patients: "/patients/me" is not "/{patient_id}"
 app.include_router(patients.router)
 app.include_router(appointments.router)
+app.include_router(dialysis.schedules_router)
+app.include_router(dialysis.sessions_router)
 app.include_router(contact_inquiries.router)

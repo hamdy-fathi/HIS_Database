@@ -57,6 +57,12 @@ BookingUser = Annotated[
     Depends(require_roles(UserRole.PATIENT, UserRole.STAFF, UserRole.ADMIN)),
 ]
 
+# Dialysis ward work: record a session, mark it missed / cancelled, emergency sessions,
+# end a schedule, the day list. Doctors and nurses (staff); the admin doesn't treat patients.
+DoctorOrStaffUser = Annotated[
+    AccessTokenPayload, Depends(require_roles(UserRole.DOCTOR, UserRole.STAFF))
+]
+
 # Front-desk work, such as answering contact form messages. Doctors don't do it.
 FrontDeskUser = Annotated[
     AccessTokenPayload, Depends(require_roles(UserRole.ADMIN, UserRole.STAFF))

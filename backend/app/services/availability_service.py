@@ -2,11 +2,11 @@
 
 Knows nothing about HTTP.
 
-THE DOCTOR LOCK (plan section 5.2, SELECT ... FOR NO KEY UPDATE): every write that books
+THE DOCTOR LOCK (plan section 5.2, SELECT ... FOR UPDATE): every write that books
 or moves a doctor's time, or changes his hours, first calls lock_doctor(). A second request
 for the same doctor then waits until the first one commits, and its check sees that row.
-Lock order everywhere: the visit row (when changing one) -> the doctor row -> machine rows
-by id (T4). No deadlocks.
+Lock order everywhere: the visit row (when changing one) -> the doctor row. No deadlocks.
+(T4 dialysis takes no doctor lock: sessions are not tied to the doctor's hours.)
 
 Times: the hours are TIME columns in hospital time (Africa/Cairo). Visits are TIMESTAMPTZ.
 Every comparison converts the visit to hospital time first.
@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import HOSPITAL_TIMEZONE, VISIT_LENGTH_MINUTES
 from app.core.errors import ConflictError, NotFoundError
 from app.models.appointment import Appointment, AppointmentStatus
-from app.models.dialysis import DayOfWeek, DialysisSession, SessionStatus
+from app.models.dialysis import DayOfWeek
 from app.models.doctor import Doctor
 from app.models.doctor_availability import DoctorAvailability
 from app.schemas.availability import AvailabilityWrite
@@ -29,10 +29,7 @@ from app.services.employee_service import DOCTOR_NOT_FOUND, get_doctor
 
 HOURS_NOT_FOUND = "Available hours not found"
 HOURS_OVERLAP = "These hours overlap your other hours on the same day"
-HOURS_HAVE_BOOKINGS = (
-    "Some future visits or dialysis sessions are booked inside these hours. "
-    "Cancel or move them first."
-)
+HOURS_HAVE_BOOKINGS = "Some future visits are booked inside these hours. Cancel or move them first."
 SLOT_NOT_FREE = "This time is not free. Choose one of the doctor's free times."
 
 VISIT_LENGTH = timedelta(minutes=VISIT_LENGTH_MINUTES)
@@ -46,23 +43,22 @@ Window = DoctorAvailability | AvailabilityWrite
 
 
 def lock_doctor(db: Session, doctor_id: int) -> None:
-    """SELECT ... FOR NO KEY UPDATE on the doctor's row. Held until the transaction ends.
+    """SELECT ... FOR UPDATE on the doctor's row. Held until the transaction ends.
 
     404 if there is no such doctor.
     Must be a statement of its own, BEFORE the checks: only then do the checks (new statements)
     see what the request that held the lock before us has committed (READ COMMITTED).
 
-    Why NO KEY UPDATE and not FOR UPDATE: two NO KEY UPDATE locks on one row still wait for
-    each other, so bookings of one doctor still go one at a time. But it does NOT block the
-    small "FOR KEY SHARE" lock PostgreSQL takes on the doctor row whenever another row that
-    points at him is inserted (FK check), e.g. a dialysis session. FOR UPDATE would make those
-    inserts wait too, and could even deadlock two such transactions. We never change the
-    doctor's key (user_id), so FOR UPDATE would give us nothing more.
+    FOR UPDATE (your choice: every row lock in the project is FOR UPDATE). Side effect: while
+    it is held, inserting another row that points at this doctor (e.g. a dialysis session)
+    waits for it, because the FK check needs a small "FOR KEY SHARE" lock on the doctor row.
+    RULE: call lock_doctor() BEFORE inserting anything that points at a doctor in the same
+    transaction. Inserting first and locking after could deadlock two such transactions.
     """
     locked_id = db.scalar(
         select(Doctor.user_id)
         .where(Doctor.user_id == doctor_id)
-        .with_for_update(key_share=True)  # renders FOR NO KEY UPDATE on PostgreSQL
+        .with_for_update()
     )
     if locked_id is None:
         raise NotFoundError(DOCTOR_NOT_FOUND)
@@ -75,7 +71,7 @@ def list_hours(db: Session, doctor_id: int) -> list[DoctorAvailability]:
     """Monday first, then by start time."""
     get_doctor(db, doctor_id)
     windows = _all_windows(db, doctor_id)
-    return sorted(windows, key=lambda window: (_day_number(window.day_of_week), window.start_time))
+    return sorted(windows, key=lambda window: (window.day_of_week.number, window.start_time))
 
 
 def add_hours(db: Session, doctor_id: int, data: AvailabilityWrite) -> DoctorAvailability:
@@ -149,7 +145,7 @@ def _free_slots(
         select(DoctorAvailability)
         .where(
             DoctorAvailability.doctor_id == doctor_id,
-            DoctorAvailability.day_of_week == _day_of_week(day),
+            DoctorAvailability.day_of_week == DayOfWeek.of_date(day),
         )
         .order_by(DoctorAvailability.start_time)
     ).all()
@@ -205,7 +201,8 @@ def _check_bookings_still_fit(
 ) -> None:
     """D11: 409 if a future booking that was inside old_window fits no window after the change.
 
-    Bookings = visits with status booked + dialysis sessions with status scheduled.
+    Bookings = visits with status booked. Dialysis sessions don't count (T4): they are not
+    tied to the doctor's hours, he only supervises them.
     Only bookings inside old_window are checked: the change can't affect the others.
     """
     for starts_at, ends_at in _future_bookings(db, doctor_id):
@@ -215,26 +212,15 @@ def _check_bookings_still_fit(
 
 
 def _future_bookings(db: Session, doctor_id: int) -> list[tuple[datetime, datetime]]:
-    now = datetime.now(HOSPITAL_TIMEZONE)
+    """The doctor's booked visits that have not ended yet: (starts_at, ends_at) pairs."""
     visits = db.execute(
-        select(Appointment.scheduled_at.label("starts_at"), Appointment.ends_at).where(
+        select(Appointment.scheduled_at, Appointment.ends_at).where(
             Appointment.doctor_id == doctor_id,
             Appointment.status == AppointmentStatus.BOOKED,
-            Appointment.ends_at > now,
+            Appointment.ends_at > datetime.now(HOSPITAL_TIMEZONE),
         )
     )
-    # A scheduled session always has its times (DB CHECK booked_has_machine_and_times).
-    sessions = db.execute(
-        select(
-            DialysisSession.started_at.label("starts_at"),
-            DialysisSession.ended_at.label("ends_at"),
-        ).where(
-            DialysisSession.doctor_id == doctor_id,
-            DialysisSession.status == SessionStatus.SCHEDULED,
-            DialysisSession.ended_at > now,
-        )
-    )
-    return [(row.starts_at, row.ends_at) for row in [*visits, *sessions]]
+    return [(row.scheduled_at, row.ends_at) for row in visits]
 
 
 def _fits_a_window(windows: Sequence[Window], starts_at: datetime, ends_at: datetime) -> bool:
@@ -243,7 +229,7 @@ def _fits_a_window(windows: Sequence[Window], starts_at: datetime, ends_at: date
     local_end = ends_at.astimezone(HOSPITAL_TIMEZONE)
     if local_start.date() != local_end.date():
         return False  # crosses midnight: no window can hold it
-    day_of_week = _day_of_week(local_start.date())
+    day_of_week = DayOfWeek.of_date(local_start.date())
     return any(
         window.day_of_week == day_of_week
         and window.start_time <= local_start.time()
@@ -276,11 +262,3 @@ def _get_own_window(db: Session, doctor_id: int, hours_id: int) -> DoctorAvailab
 def _overlaps(first: tuple[datetime, datetime], second: tuple[datetime, datetime]) -> bool:
     """Plan 5.3 point 8: start < other end AND end > other start. Touching is not overlapping."""
     return first[0] < second[1] and first[1] > second[0]
-
-
-def _day_of_week(day: date) -> DayOfWeek:
-    return list(DayOfWeek)[day.weekday()]  # DayOfWeek is in date.weekday() order
-
-
-def _day_number(day_of_week: DayOfWeek) -> int:
-    return list(DayOfWeek).index(day_of_week)
