@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    appointments,
     auth,
     contact_inquiries,
     doctors,
@@ -54,4 +55,5 @@ app.include_router(doctors.router)
 app.include_router(staff.router)
 app.include_router(patients_me.router)  # before patients: "/patients/me" is not "/{patient_id}"
 app.include_router(patients.router)
+app.include_router(appointments.router)
 app.include_router(contact_inquiries.router)

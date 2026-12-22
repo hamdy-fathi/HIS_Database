@@ -37,6 +37,13 @@ class ForbiddenError(AppError):
     code = "forbidden"
 
 
+class UnprocessableError(AppError):
+    """The body is well-formed, but a field is wrong for THIS caller (the schema can't know)."""
+
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    code = "unprocessable"
+
+
 class FileTooLargeError(AppError):
     status_code = status.HTTP_413_CONTENT_TOO_LARGE
     code = "file_too_large"

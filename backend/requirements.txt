@@ -5,6 +5,7 @@
 # --- App ---
 fastapi[standard]>=0.165.2      # web framework + uvicorn server + fastapi CLI
 pydantic-settings>=2.16.4       # reads settings from .env
+tzdata>=2026.6                  # time zone data (Africa/Cairo) for zoneinfo; Windows has none
 
 # --- Database ---
 sqlalchemy>=2.1.10              # ORM: Python classes <-> database tables

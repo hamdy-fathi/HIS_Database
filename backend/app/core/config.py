@@ -1,10 +1,24 @@
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings , SettingsConfigDict
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 
 
 
+
+
+# The hospital's clock. Doctor hours (TIME columns) are in this time zone.
+# ZoneInfo knows Egypt's summer time; on Windows it needs the `tzdata` package.
+HOSPITAL_TIMEZONE = ZoneInfo("Africa/Cairo")
+
+# Length of one consultation / follow-up (D13): ends_at = scheduled_at + this. Unit: minutes.
+# Also the step between free slots: a doctor's hours are cut into slots of this length.
+VISIT_LENGTH_MINUTES = 30
+
+# How far ahead a visit can be booked, and free times asked for. Unit: days.
+# Also stops dates like 9999-12-31 from overflowing the date maths (a 500).
+MAX_BOOKING_DAYS_AHEAD = 365
 
 
 # Password length limits, shared by the login schema and the first-admin setting so they always match.
