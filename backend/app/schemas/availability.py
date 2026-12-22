@@ -48,10 +48,16 @@ def _day_not_too_far_ahead(day: date) -> date:
     return day
 
 
-def _valid_booking_time(value: datetime) -> datetime:
-    # Subtract in UTC first: converting 9999-12-31T23:30Z to Cairo time would itself overflow.
+def time_not_too_far_ahead(value: datetime) -> datetime:
+    """At most MAX_BOOKING_DAYS_AHEAD days from now. Shared with the operation time (T5)."""
+    # Subtract in UTC: converting 9999-12-31T23:30Z to Cairo time would itself overflow.
     if value - datetime.now(UTC) > timedelta(days=MAX_BOOKING_DAYS_AHEAD):
         raise ValueError(TOO_FAR_AHEAD)
+    return value
+
+
+def _valid_booking_time(value: datetime) -> datetime:
+    time_not_too_far_ahead(value)
     # Safe now (the date is near): look at the clock in hospital time, whatever zone was sent.
     if not _is_on_slot_mark(value.astimezone(HOSPITAL_TIMEZONE).time()):
         raise ValueError(NOT_ON_SLOT_MARK)

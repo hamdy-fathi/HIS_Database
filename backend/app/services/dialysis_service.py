@@ -27,7 +27,6 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.config import DIALYSIS_MACHINE_ID, HOSPITAL_TIMEZONE
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
 from app.core.security import AccessTokenPayload
-from app.models.appointment import Appointment
 from app.models.dialysis import (
     DayOfWeek,
     DialysisMachine,
@@ -37,7 +36,7 @@ from app.models.dialysis import (
     SessionStatus,
 )
 from app.models.doctor import Doctor
-from app.models.doctor_decision import DecisionType, DoctorDecision
+from app.models.doctor_decision import DecisionType
 from app.models.patient import Patient
 from app.models.user import UserRole
 from app.schemas.dialysis import (
@@ -45,7 +44,7 @@ from app.schemas.dialysis import (
     DialysisSessionComplete,
     EmergencySessionCreate,
 )
-from app.services import appointment_service, employee_service
+from app.services import appointment_service, decision_service, employee_service
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +52,6 @@ logger = logging.getLogger(__name__)
 DEFAULT_MACHINE_SERIAL_NUMBER = "DEFAULT-1"
 DEFAULT_MACHINE_MODEL = "Default model"
 
-DECISION_NOT_FOUND = "Decision not found for this patient"
 NOT_A_DIALYSIS_DECISION = "This is not a dialysis decision"
 DECISION_ALREADY_USED = "This decision already has a dialysis schedule"
 WRONG_NUMBER_OF_DAYS = "Pick exactly {count} days: the doctor ordered {count} sessions a week"
@@ -112,7 +110,7 @@ def schedule_from_decision(
 ) -> DialysisSchedule:
     """Saves the schedule, its days and EVERY session until end_date in one transaction."""
     patient_id = appointment_service.patient_of_booking(data.patient_id, caller)
-    decision = _lock_patients_decision(db, data.decision_id, patient_id)
+    decision = decision_service.lock_patients_decision(db, data.decision_id, patient_id)
     if decision.decision_type != DecisionType.DIALYSIS:
         raise ConflictError(NOT_A_DIALYSIS_DECISION)
     # A new statement AFTER the lock: sees a schedule committed by a request that held it before.
@@ -162,23 +160,6 @@ def schedule_from_decision(
     )
     db.commit()  # releases the decision lock
     return schedule
-
-
-def _lock_patients_decision(db: Session, decision_id: int, patient_id: int) -> DoctorDecision:
-    """SELECT ... FOR UPDATE on the decision, if it is THIS patient's. Else 404.
-
-    The patient of a decision is the patient of its visit. A patient asking for another
-    patient's decision gets 404 (never told it exists); so does a deleted patient's decision.
-    """
-    decision = db.scalar(
-        select(DoctorDecision)
-        .join(DoctorDecision.appointment)
-        .where(DoctorDecision.id == decision_id, Appointment.patient_id == patient_id)
-        .with_for_update(of=DoctorDecision)  # lock the decision row only, not the visit
-    )
-    if decision is None:
-        raise NotFoundError(DECISION_NOT_FOUND)
-    return decision
 
 
 def _session_starts(

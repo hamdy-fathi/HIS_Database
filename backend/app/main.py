@@ -17,6 +17,7 @@ from app.api.routes import (
     dialysis,
     doctors,
     health,
+    operations,
     patients,
     patients_me,
 )
@@ -63,4 +64,5 @@ app.include_router(patients.router)
 app.include_router(appointments.router)
 app.include_router(dialysis.schedules_router)
 app.include_router(dialysis.sessions_router)
+app.include_router(operations.router)
 app.include_router(contact_inquiries.router)

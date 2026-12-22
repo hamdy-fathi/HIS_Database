@@ -18,6 +18,7 @@ from app.models.dialysis import DialysisSession
 from app.models.doctor import Doctor
 from app.models.doctor_decision import DoctorDecision
 from app.models.operation import Operation, OperationDoctor
+from app.models.patient import Patient
 from app.models.patient_file import PatientFile
 
 FILE_NOT_FOUND = "File not found"
@@ -73,7 +74,8 @@ def list_operations(
         select(Operation)
         # selectinload (a 2nd query) for the team: a JOIN on a list would break LIMIT.
         .options(
-            selectinload(Operation.team).joinedload(OperationDoctor.doctor).joinedload(Doctor.user)
+            selectinload(Operation.team).joinedload(OperationDoctor.doctor).joinedload(Doctor.user),
+            joinedload(Operation.patient).joinedload(Patient.user),  # for the patient's name
         )
         .where(Operation.patient_id == patient_id)
         .order_by(Operation.scheduled_at.desc(), Operation.id.desc())

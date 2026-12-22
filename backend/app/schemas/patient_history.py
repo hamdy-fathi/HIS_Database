@@ -156,6 +156,8 @@ class OperationDoctorRead(BaseModel):
 class OperationRead(BaseModel):
     id: int
     decision_id: int
+    patient_id: int | None  # None = the patient's record was deleted; the operation stays
+    patient_name: str | None
     operation_name: str
     scheduled_at: datetime
     status: OperationStatus  # completed = done, cancelled = not done
@@ -168,6 +170,8 @@ class OperationRead(BaseModel):
         return cls(
             id=operation.id,
             decision_id=operation.decision_id,
+            patient_id=operation.patient_id,
+            patient_name=operation.patient.user.full_name if operation.patient else None,
             operation_name=operation.operation_name,
             scheduled_at=operation.scheduled_at,
             status=operation.status,
