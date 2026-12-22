@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { EntranceScene } from "@/components/landing/EntranceScene";
 import { LandingBuilding } from "@/components/landing/LandingBuilding";
+import { LandingContact } from "@/components/landing/LandingContact";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { LandingNight } from "@/components/landing/LandingNight";
@@ -14,6 +15,7 @@ import { TreatmentScene } from "@/components/landing/TreatmentScene";
 import { WaitingRoomScene } from "@/components/landing/WaitingRoomScene";
 import { getButtonClasses } from "@/components/ui/Button";
 import { SignInLink } from "@/modules/auth/components/SignInLink";
+import { ContactForm } from "@/modules/contact-inquiries/components/ContactForm";
 import { RecordChart } from "@/modules/patients/components/RecordChart";
 import { SAMPLE_RECORDS, SAMPLE_SEATS } from "@/modules/patients/sample-patient";
 
@@ -23,7 +25,8 @@ const signInLink = (
   </Link>
 );
 
-// The front page: a walk through the department, what a record is, how HIS is built, who built it.
+// The front page: a walk through the department, what a record is, how HIS is built, who built it,
+// and a contact form for visitors.
 export default function HomePage() {
   return (
     <div className="relative">
@@ -59,6 +62,7 @@ export default function HomePage() {
         <LandingRecord chart={<RecordChart patients={SAMPLE_RECORDS} />} />
         <LandingBuilding />
         <LandingTeam />
+        <LandingContact form={<ContactForm />} />
         <LandingNight
           signIn={
             // Until the session is checked, show the sign-in link; signed-in staff then get a way to the records.

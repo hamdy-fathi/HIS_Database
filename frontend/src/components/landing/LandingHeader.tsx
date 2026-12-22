@@ -1,11 +1,14 @@
 import { HangingSign } from "@/components/ui/HangingSign";
 import { Logo } from "@/components/ui/Logo";
 import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
+import { cn } from "@/lib/cn";
 
-const sections = [
+const sections: { label: string; href: string; className?: string }[] = [
   { label: "The record", href: "#record" },
   { label: "The building", href: "#building" },
   { label: "Team", href: "#team" },
+  // From xl only: below that, a fourth sign pushes "Staff sign in" off the screen.
+  { label: "Contact", href: "#contact", className: "max-xl:hidden" },
 ];
 
 // The landing page's signs, hanging over the first room of the tour.
@@ -17,7 +20,7 @@ export function LandingHeader() {
           <Logo />
         </HangingSign>
         {sections.map((section) => (
-          <HangingSign key={section.href} href={section.href} className="mt-5 max-md:hidden">
+          <HangingSign key={section.href} href={section.href} className={cn("mt-5 max-md:hidden", section.className)}>
             {section.label}
           </HangingSign>
         ))}
