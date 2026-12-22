@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
     admin,
@@ -68,3 +69,6 @@ app.include_router(dialysis.schedules_router)
 app.include_router(dialysis.sessions_router)
 app.include_router(operations.router)
 app.include_router(contact_inquiries.router)
+
+# Public files for the visitor home page (T8). No sign-in: never put patient data here.
+app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")

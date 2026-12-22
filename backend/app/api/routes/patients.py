@@ -1,12 +1,16 @@
 """HTTP endpoints for /patients. Every endpoint needs a signed-in admin, doctor or staff member."""
 
-from fastapi import APIRouter, UploadFile, status
+from typing import Annotated
+
+from fastapi import APIRouter, Form, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import DbSession, EmployeeUser
+from app.models.patient_file import FileKind
 from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize
 from app.schemas.patient import PatientCreate, PatientRead, PatientUpdate
-from app.services import patient_service
+from app.schemas.patient_history import PatientFileRead
+from app.services import patient_file_service, patient_service
 
 router = APIRouter(prefix="/patients", tags=["patients"])
 
@@ -63,3 +67,26 @@ def upload_patient_photo(
 @router.get("/{patient_id}/photo")
 def get_patient_photo(patient_id: int, db: DbSession, _employee: EmployeeUser) -> FileResponse:
     return FileResponse(patient_service.get_patient_photo_path(db, patient_id))
+
+
+@router.post("/{patient_id}/files", status_code=status.HTTP_201_CREATED)
+def upload_patient_file(
+    patient_id: int,
+    file: UploadFile,
+    file_kind: Annotated[FileKind, Form()],
+    db: DbSession,
+    employee: EmployeeUser,
+) -> PatientFileRead:
+    """Add a document to the patient's record (multipart form: fields "file" and "file_kind").
+
+    PDF, JPG, PNG or WebP only. List and download: GET /patients/{patient_id}/files (T6).
+    """
+    patient_file = patient_file_service.upload_file(
+        db,
+        patient_id,
+        uploaded_by_id=employee.user_id,  # from the access token, never from the form
+        file=file.file,
+        original_filename=file.filename,
+        file_kind=file_kind,
+    )
+    return PatientFileRead.from_file(patient_file)

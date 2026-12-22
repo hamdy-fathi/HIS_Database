@@ -15,6 +15,7 @@ alembic>=1.20.1                 # database migrations (schema changes)
 # --- Security ---
 pwdlib[argon2]>=0.4.2           # password hashing with Argon2
 pyjwt>=2.15.1                   # signs + verifies JWT access tokens
+filetype>=1.2.0                 # detects an upload's real type from its first bytes (T8)
 
 # --- Google Calendar sync ---
 google-auth[requests]>=2.63.7   # signs in to Google as the service account (robot)

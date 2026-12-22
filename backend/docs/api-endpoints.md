@@ -81,6 +81,10 @@ Sending the contact form needs no sign-in.
 | `DELETE` | `/patients/{id}` | admin, doctor, staff | 204 |
 | `PUT` | `/patients/{id}/photo` | admin, doctor, staff | 200 |
 | `GET` | `/patients/{id}/photo` | admin, doctor, staff | 200 (image) |
+| `POST` | `/patients/{id}/files` | admin, doctor, staff | 201 (upload a scan / report / referral) |
+| `GET` | `/patients/{id}/files?page=1&page_size=10` | admin, doctor, staff | 200 |
+| `GET` | `/patients/{id}/files/{file_id}` | admin, doctor, staff | 200 (download) |
+| `GET` | `/static/{file name}` | anyone (no sign-in) | 200 (public home-page files: logo, images) |
 | `GET` | `/patients/me` | patient | 200 (own profile) |
 | `GET` | `/patients/me/photo` | patient | 200 (image) |
 | `GET` | `/patients/me/appointments?page=1&page_size=10` | patient | 200 |
@@ -153,7 +157,7 @@ The admin may also call every endpoint above that names another role.
 | 403 | `forbidden` | signed in, but the role isn't allowed | show "You don't have permission" |
 | 404 | `not_found` | the patient, photo or inquiry doesn't exist | show message, go back to the list |
 | 409 | `conflict` | national ID or email already used | show the message next to that field |
-| 413 | `file_too_large` | photo over 5 MB | show message next to the photo input |
+| 413 | `file_too_large` | photo or patient file over 10 MB | show message next to the photo input |
 | 415 | `unsupported_file_type` | photo isn't a real JPG / PNG / WebP | show message next to the photo input |
 | 422 | `unprocessable` | the field's format is fine, but it can't be used (e.g. a Google calendar not shared with HIS) | show the message next to that field |
 | 500 | `internal_error` | a bug or the database is down | show "Something went wrong, try again" |
@@ -477,7 +481,7 @@ Show the confirmation dialog **before** calling this. Deletes the record and its
 ### `PUT /patients/{id}/photo` — upload or replace the photo
 
 Send `multipart/form-data` with the file in a field named **`photo`**.
-JPG, PNG or WebP, max **5 MB**. Uploading again replaces the old photo.
+JPG, PNG or WebP, max **10 MB**. Uploading again replaces the old photo.
 
 ```ts
 const formData = new FormData();
@@ -494,7 +498,7 @@ fetch(`${API_URL}/patients/${id}/photo`, {
 | Fail | Body |
 | --- | --- |
 | **404** | `{"error": {"code": "not_found", "message": "Patient not found"}}` |
-| **413** file over 5 MB | `{"error": {"code": "file_too_large", "message": "The image must be 5 MB or smaller"}}` |
+| **413** file over 10 MB | `{"error": {"code": "file_too_large", "message": "The image must be 10 MB or smaller"}}` |
 | **415** not a real image (e.g. a PDF renamed to `.png`) | `{"error": {"code": "unsupported_file_type", "message": "The image must be a JPG, PNG or WebP file"}}` |
 | **422** no field named `photo` | `{"detail": [{"type": "missing", "loc": ["body", "photo"], "msg": "Field required", "input": null}]}` |
 
@@ -512,6 +516,46 @@ The browser sends the login cookie with it automatically.
 | **404** no such patient | `{"error": {"code": "not_found", "message": "Patient not found"}}` |
 
 Tip: when `photo_url` is `null`, show a placeholder avatar instead of an `<img>`.
+
+### `POST /patients/{id}/files` — upload a patient file (T8)
+
+Send `multipart/form-data` with two fields:
+- **`file`**: the document. **PDF, JPG, PNG or WebP**, max **10 MB**. The server reads the file's bytes to find its real type, so the name and Content-Type don't matter.
+- **`file_kind`**: `scan`, `report`, `referral` or `other`.
+
+Files are medical history: there is **no edit and no delete**.
+
+```ts
+const formData = new FormData();
+formData.append("file", fileInput.files[0]);
+formData.append("file_kind", "report");
+fetch(`${API_URL}/patients/${id}/files`, {
+  method: "POST",
+  body: formData,          // don't set Content-Type yourself — the browser adds it
+  credentials: "include",
+});
+```
+
+**201** — the file object (the same shape as in the lists):
+```json
+{"id": 12, "file_kind": "report", "original_filename": "lab report.pdf", "mime_type": "application/pdf", "uploaded_at": "2026-12-22T09:10:00Z"}
+```
+`original_filename` keeps only the name (a folder part such as `C:\scans\` is dropped). `mime_type` is the type the server found.
+
+| Fail | Body |
+| --- | --- |
+| **401** / **403** | not signed in / signed in as a patient |
+| **404** | `{"error": {"code": "not_found", "message": "Patient not found"}}` |
+| **413** file over 10 MB | `{"error": {"code": "file_too_large", "message": "The file must be 10 MB or smaller"}}` |
+| **415** not a PDF / image (e.g. a program renamed to `.pdf`) | `{"error": {"code": "unsupported_file_type", "message": "The file must be a PDF, JPG, PNG or WebP file"}}` |
+| **422** missing `file`, or `file_kind` not one of the four | framework error (shape B) |
+
+**List:** `GET /patients/{id}/files?page=1&page_size=10` (newest first). **Download:** `GET /patients/{id}/files/{file_id}` (the browser saves it under `original_filename`; 404 `File not found` if it is another patient's file).
+
+### `GET /static/{file name}` — public files (T8)
+
+The backend serves the files in its `static/` folder to **anyone, without sign-in**: logo, home-page images.
+Example: `<img src="${API_URL}/static/logo.png">`. **Never** put patient data there.
 
 ---
 
@@ -1028,7 +1072,7 @@ The same body as `POST /doctors` **without** `password`, with the same rules. Lo
 
 ### `PUT /doctors/me/photo` (doctor) and `PUT /doctors/{doctor_id}/photo` (admin)
 
-Exactly like the patient photo (section 6): `multipart/form-data`, field name `photo`, JPG / PNG / WebP, up to 5 MB.
+Exactly like the patient photo (section 6): `multipart/form-data`, field name `photo`, JPG / PNG / WebP, up to 10 MB.
 **200** — the full record with the new `photo_url`. **413** too big, **415** not an image. The old photo is deleted.
 
 ### `GET /doctors/{doctor_id}/photo` — anyone

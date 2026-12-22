@@ -46,7 +46,11 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int
     cookie_secure: bool = False
     upload_dir: Path = Path("uploads")
-    max_upload_bytes: int = 5 * 1024 * 1024  # 5 MiB
+    # PUBLIC files (logo, home page images), served at /static with no sign-in (T8).
+    # Never put patient data here: patient files live in upload_dir, behind sign-in.
+    static_dir: Path = Path("static")
+    # Largest photo or patient file. Unit: bytes. 10 MiB: a scanned report PDF can pass 5 MiB.
+    max_upload_bytes: int = 10 * 1024 * 1024
     # The only websites allowed to call this API from a browser (with cookies).
     # Must match the frontend address exactly: Next.js dev server = http://localhost:3000.
     cors_origins: list[str] = ["http://localhost:3000"]
