@@ -1,24 +1,23 @@
-import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
 type ToastProps = {
+  action?: React.ReactNode; // e.g. a link that dismisses the message
+  className?: string;
   children: React.ReactNode;
-  className?: string; // position, and an animation delay if it should arrive later
 };
 
-// A floating confirmation, e.g. "Registered Jana Farouk with ID 1025." in the landing previews.
-export function Toast({ children, className }: ToastProps) {
+// A navy sign that confirms what just happened, near the bottom of the screen.
+// The caller gives it role="status" (or wraps it) so screen readers announce it.
+export function Toast({ action, className, children }: ToastProps) {
   return (
     <div
       className={cn(
-        "flex animate-pop items-center gap-2.5 rounded-[14px] border border-ring bg-surface py-2.5 pr-3.5 pl-2.5 text-sm font-semibold whitespace-nowrap text-ink shadow-raised",
+        "keyline fixed bottom-6 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-rise items-center gap-4 rounded-[4px] bg-sign py-3 pr-3 pl-6 font-semibold text-on-sign after:inset-1.5",
         className,
       )}
     >
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
-        <Icon name="check" className="size-4" />
-      </span>
-      {children}
+      <span className="min-w-0">{children}</span>
+      {action}
     </div>
   );
 }

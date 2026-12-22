@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { Button, getButtonClasses } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { Icon } from "@/components/ui/Icon";
+import { getButtonClasses, Button } from "@/components/ui/Button";
+import { NumberPlate } from "@/components/ui/NumberPlate";
 import { StatePanel } from "@/components/ui/StatePanel";
 
 type ErrorPageProps = {
@@ -19,25 +18,20 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
   }, [error]);
 
   return (
-    <Card className="mx-auto mt-16 max-w-xl px-4 py-8">
-      <StatePanel
-        icon="alert"
-        tone="danger"
-        title="Something went wrong"
-        titleAs="h1"
-        description="The page could not be loaded. Nothing you saved earlier is lost."
-        actions={
-          <>
-            <Button onClick={retry}>
-              <Icon name="refresh" className="size-[18px]" />
-              Try again
-            </Button>
-            <Link href="/patients" className={getButtonClasses({ variant: "secondary" })}>
-              Go to patients
-            </Link>
-          </>
-        }
-      />
-    </Card>
+    <StatePanel
+      className="mx-auto mt-10 max-w-xl"
+      picture={<NumberPlate size="large">!</NumberPlate>}
+      title="Something went wrong"
+      titleAs="h1"
+      description="The page could not be loaded. Nothing you saved earlier is lost."
+      actions={
+        <>
+          <Button onClick={retry}>Try again</Button>
+          <Link href="/patients" className={getButtonClasses({ variant: "quiet" })}>
+            Go to patients
+          </Link>
+        </>
+      }
+    />
   );
 }

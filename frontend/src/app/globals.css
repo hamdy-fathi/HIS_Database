@@ -1,111 +1,137 @@
 @import "tailwindcss";
 
-/* Brand colours, in a light and a dark mode. Change them here only: components use these
-   tokens (bg-surface, text-ink, bg-primary…), never hex. Light is the default; the dark
-   values below replace them when <html data-theme="dark">.
-   - ground / surface / surface-2: the page, its cards, and quiet areas inside cards.
-   - ink / ink-2 / muted / faint: text from strongest to softest (faint is for icons only).
-   - primary: teal, the one action colour. primary-soft tints, primary-text for links.
-   - brand: the deep teal panels (landing header, sign-in side); side: the sidebar.
-   - beacon / amber: the amber light on the logo and "pending" tags, e.g. "Issued on save".
-   - danger: Delete and errors. */
-@theme {
-  --color-ground: #f3f6f6;
-  --color-surface: #ffffff;
-  --color-surface-2: #f8fafa;
-  --color-ink: #0d1b1e;
-  --color-ink-2: #36474b;
-  --color-muted: #5b6c70;
-  --color-faint: #7d8e92;
-  --color-line: #e2e9ea;
-  --color-line-2: #edf2f2;
+/* HIS "Rooms": the department drawn as a place. Change colours here only: components use these
+   tokens (bg-page, text-ink, bg-key…), never hex. Light is the default; the dark values below
+   replace them when <html data-theme="dark">.
+   - page / zebra / highlight: the page, every other table row, the row being pointed at or just saved.
+   - ink / muted / field-line: text, secondary text, field borders.
+   - key: the main action (door blue by day, mustard at night). danger: Delete and errors.
+   - wall / dado / rail / floor / desk: the painted rooms behind headers and scenes.
+   - sign / sign-current / plate: hanging navigation signs, the current page, brick ID plates.
+   - kidney / kidney-on / kidney-off: the record kidney and its recorded and missing parts.
+   Fixed illustration colours (door, chair, wood, skin, cloth…) are the same in both modes. */
+@theme static {
+  --color-page: #ffffff;
+  --color-paper: #ffffff;
+  --color-zebra: #eaf3f7;
+  --color-highlight: #fbe3a9;
+  --color-ink: #1f2a44;
+  --color-muted: #4f5b73;
+  --color-field-line: #7f8ca3;
+  --color-focus: #1f2a44;
 
-  --color-primary: #0e7470;
-  --color-primary-hover: #0b5e5b;
-  --color-on-primary: #ffffff;
-  --color-primary-soft: #e3f1f0;
-  --color-primary-text: #0b5e5b;
-  --color-ring: rgb(14 116 112 / 0.2);
-
-  --color-band: #e3f0ef;
-  --color-band-dot: rgb(14 116 112 / 0.13);
-  --color-brand: #0a3b3c;
-  --color-brand-ink: #ffffff;
-  --color-brand-muted: #bfe0dc;
-  --color-brand-dot: rgb(255 255 255 / 0.08);
-  --color-brand-line: rgb(255 255 255 / 0.16);
-  --color-trace: #4fd1c1;
-
-  --color-side: #0a3b3c;
-  --color-side-ink: #ffffff;
-  --color-side-muted: #a9cfcb;
-  --color-side-line: rgb(255 255 255 / 0.12);
-  --color-side-active: #ffffff;
-  --color-side-active-ink: #0a3b3c;
-  --color-side-hover: rgb(255 255 255 / 0.08);
-  --color-side-dot: rgb(255 255 255 / 0.07);
-  --color-switch: rgb(0 0 0 / 0.2);
-  --color-switch-ink: #bfe0dc;
-  --color-switch-active: #ffffff;
-  --color-switch-active-ink: #0a3b3c;
-
-  --color-mark: #ffffff;
-  --color-mark-ink: #0a3b3c;
-  --color-beacon: #f0b44c;
-  --color-amber-text: #8a5300;
-  --color-amber-soft: #fcefd9;
-
-  --color-input: #ffffff;
-  --color-input-border: #d3ddde;
-  --color-input-hover: #b5c4c6;
-  --color-row-hover: #f4f9f8;
-  --color-ghost-hover: #edf3f3;
-
-  --color-danger: #b42318;
-  --color-danger-hover: #912018;
+  --color-key: #2c5f8a;
+  --color-key-hover: #1f2a44;
+  --color-on-key: #ffffff;
+  --color-danger: #a3271a;
+  --color-danger-solid: #a3271a;
+  --color-danger-hover: #7f1b10;
   --color-on-danger: #ffffff;
-  --color-danger-soft: #fef3f2;
-  --color-danger-border: #f5b5ae;
-  --color-danger-text: #b42318;
-  --color-overlay: rgb(13 27 30 / 0.45);
-  --color-shimmer: #eaf0f0;
-  --color-shimmer-light: #f6f9f9;
 
-  /* Initials tiles: one tint per patient, so a list of people is easy to scan. */
-  --color-tint-1: #ddf1ef;
-  --color-tint-1-ink: #0b5c58;
-  --color-tint-2: #deebfa;
-  --color-tint-2-ink: #1d4f8a;
-  --color-tint-3: #ece6fb;
-  --color-tint-3-ink: #5137a0;
-  --color-tint-4: #fbe4ea;
-  --color-tint-4-ink: #9a2647;
-  --color-tint-5: #fcebd2;
-  --color-tint-5-ink: #8a5300;
-  --color-tint-6: #e1f3e3;
-  --color-tint-6-ink: #23652e;
+  --color-wall: #cfe6f0;
+  --color-dado: #a8452f;
+  --color-rail: #ffffff;
+  --color-floor: #e9dccb;
+  --color-desk: #f7d58a;
+  --color-room-green: #c9dec6;
+  --color-room-peach: #f3bfa8;
+  --color-plaque: #ffffff;
 
-  /* Soft depth for cards: an offset and a blur, never a hard edge. */
-  --shadow-card: 0 1px 2px rgb(13 27 30 / 0.05), 0 14px 36px -18px rgb(13 27 30 / 0.22);
-  --shadow-raised: 0 2px 6px rgb(13 27 30 / 0.08), 0 30px 60px -24px rgb(4 30 30 / 0.55);
-  --shadow-button: 0 1px 2px rgb(13 27 30 / 0.12), 0 6px 16px -6px rgb(14 116 112 / 0.55);
+  --color-sign: #1f2a44;
+  --color-on-sign: #ffffff;
+  --color-sign-current: #f0b23c;
+  --color-plate: #a8452f;
+  --color-on-plate: #ffffff;
 
-  --font-sans: var(--font-archivo);
+  --color-kidney: #a8452f;
+  --color-kidney-on: #f0b23c;
+  --color-kidney-off: #f6e7dc;
 
-  /* Motion is short and quiet: things arrive, nothing bounces, and loops stay off patient data. */
-  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-fade: fade 0.8s ease-out both;
-  --animate-pop: pop 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-beacon: beacon 2.4s ease-out 0.6s 3;
-  --animate-flash: flash 2.4s ease-out 0.5s both;
+  --color-overlay: rgb(16 23 40 / 0.66);
+  --color-shimmer: #e3edf2;
+  --color-shimmer-light: #f4f9fb;
+
+  /* Illustration kit: fixed in both modes. */
+  --color-navy: #1f2a44;
+  --color-brick: #a8452f;
+  --color-brick-deep: #5f261a;
+  --color-door: #2c5f8a;
+  --color-door-shade: #28577f;
+  --color-doorway: #fbe3a9;
+  --color-sun: #f0b23c;
+  --color-sun-shade: #d3952a;
+  --color-wood: #b9794a;
+  --color-wood-dark: #8a5330;
+  --color-wood-mid: #a86b3e;
+  --color-leaf: #3e7a57;
+  --color-leaf-dark: #2f6145;
+  --color-pot: #d9704f;
+  --color-pot-dark: #b95538;
+  --color-sky: #cfe6f0;
+  --color-desk-light: #f7d58a;
+  --color-floor-light: #e9dccb;
+  --color-sky-morning: #f4fbff;
+  --color-sky-noon: #8fc6e6;
+  --color-sky-evening: #f08a4b;
+  --color-sky-night: #34407a;
+  --color-night: #1a2340;
+  --color-night-deep: #101728;
+  --color-facade: #7a3324;
+  --color-lit: #f7d58a;
+  --color-coat-shade: #dce5ea;
+  --color-mouth: #8e3b2e;
+  --color-hair-dark: #2c2024;
+  --color-hair-grey: #a9a6a8;
+  --color-hair-brown: #6a3a25;
+  --color-skin-1: #e8b48e;
+  --color-skin-1-shade: #d0946b;
+  --color-skin-2: #c68a5e;
+  --color-skin-2-shade: #a96f46;
+  --color-skin-3: #f0ccab;
+  --color-skin-3-shade: #dbae88;
+  --color-skin-4: #a26a45;
+  --color-skin-4-shade: #865231;
+  --color-cloth-1: #2c5f8a;
+  --color-cloth-1-shade: #234c6f;
+  --color-cloth-2: #c8553a;
+  --color-cloth-2-shade: #a8432b;
+  --color-cloth-3: #3e7a57;
+  --color-cloth-3-shade: #2f6145;
+  --color-cloth-4: #f0b23c;
+  --color-cloth-4-shade: #d3952a;
+  --color-cloth-5: #7a5188;
+  --color-cloth-5-shade: #62406e;
+  --color-cloth-6: #5c8fa6;
+  --color-cloth-6-shade: #47758a;
+  --color-trousers-1: #2a3350;
+  --color-trousers-2: #5b4536;
+  --color-trousers-3: #46566b;
+  --color-tint-1: #f7d58a;
+  --color-tint-2: #bfdce8;
+  --color-tint-3: #f3bfa8;
+  --color-tint-4: #c9dec6;
+
+  --font-sans: var(--font-mada);
+  --font-display: var(--font-reem-kufi);
+
+  /* Motion: things arrive and settle; doors swing; nothing loops next to patient data. */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-swing: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-snap: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-rise: rise 0.42s var(--ease-out-soft) both;
+  --animate-fade: fade 0.4s ease-out both;
+  --animate-pop: pop 0.22s var(--ease-out-soft) both;
+  --animate-part: part 0.32s var(--ease-snap) both;
+  --animate-plate: plate 0.62s ease-out both;
+  --animate-sway: sway 0.5s ease-out;
+  --animate-door-open: door-open 0.62s var(--ease-swing) 0.3s both;
+  --animate-arrive: arrive 0.9s var(--ease-swing) 0.45s both;
   --animate-shimmer: shimmer 1.4s linear infinite;
-  --animate-trace: trace 6s cubic-bezier(0.5, 0, 0.3, 1) infinite;
-  --animate-nudge: nudge 0.9s ease-in-out infinite;
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(12px);
+      transform: translateY(10px);
     }
     to {
       opacity: 1;
@@ -123,28 +149,67 @@
   @keyframes pop {
     from {
       opacity: 0;
-      transform: translateY(-4px) scale(0.97);
+      transform: translateY(-6px) scale(0.97);
     }
     to {
       opacity: 1;
       transform: none;
     }
   }
-  @keyframes beacon {
-    0% {
-      box-shadow: 0 0 0 0 rgb(240 180 76 / 0.65);
-    }
-    70%,
-    100% {
-      box-shadow: 0 0 0 8px rgb(240 180 76 / 0);
-    }
-  }
-  @keyframes flash {
+  /* A kidney part filling in: it grows out from the centre. */
+  @keyframes part {
     from {
-      background-color: var(--color-ring);
+      scale: 0.45;
+      opacity: 0.3;
     }
     to {
-      background-color: var(--color-primary-soft);
+      scale: 1;
+      opacity: 1;
+    }
+  }
+  /* A number plate dropping onto its hook, with one small swing. */
+  @keyframes plate {
+    0% {
+      opacity: 0;
+      transform: translateY(-40px) rotate(-7deg);
+    }
+    55% {
+      opacity: 1;
+      transform: rotate(5deg);
+    }
+    80% {
+      transform: rotate(-2deg);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  /* A hanging sign moves once when you point at it. */
+  @keyframes sway {
+    30% {
+      transform: rotate(1.6deg);
+    }
+    65% {
+      transform: rotate(-1deg);
+    }
+  }
+  /* The landing page's doors opening as you arrive, and someone stepping through them. */
+  @keyframes door-open {
+    from {
+      scale: 1 1;
+    }
+    to {
+      scale: 0.16 1;
+    }
+  }
+  @keyframes arrive {
+    from {
+      scale: 0.68;
+      translate: 0 -28px;
+    }
+    to {
+      scale: 1;
+      translate: 0 0;
     }
   }
   @keyframes shimmer {
@@ -155,120 +220,73 @@
       background-position: 320px 0;
     }
   }
-  @keyframes trace {
-    0% {
-      stroke-dashoffset: 3200;
-      opacity: 1;
-    }
-    55%,
-    85% {
-      stroke-dashoffset: 0;
-      opacity: 1;
-    }
-    100% {
-      stroke-dashoffset: 0;
-      opacity: 0;
-    }
-  }
-  @keyframes nudge {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-3px);
-    }
-  }
 }
 
 [data-theme="dark"] {
-  --color-ground: #0a0f13;
-  --color-surface: #11181d;
-  --color-surface-2: #0e1419;
-  --color-ink: #e4ecef;
-  --color-ink-2: #c0ccd1;
-  --color-muted: #8899a1;
-  --color-faint: #64757c;
-  --color-line: #213037;
-  --color-line-2: #1a262c;
+  --color-page: #141b2e;
+  --color-paper: #1c253d;
+  --color-zebra: #1c253d;
+  --color-highlight: #4a3a1c;
+  --color-ink: #f3eee4;
+  --color-muted: #b7c0d3;
+  --color-field-line: #7483a3;
+  --color-focus: #f0b23c;
 
-  --color-primary: #4fd1c1;
-  --color-primary-hover: #74ddd0;
-  --color-on-primary: #04211e;
-  --color-primary-soft: rgb(79 209 193 / 0.12);
-  --color-primary-text: #5fd8c9;
-  --color-ring: rgb(79 209 193 / 0.25);
+  --color-key: #f0b23c;
+  --color-key-hover: #ffcb66;
+  --color-on-key: #1f2a44;
+  --color-danger: #ff9f90;
 
-  --color-band: #0d1b1e;
-  --color-band-dot: rgb(79 209 193 / 0.1);
-  --color-brand: #0a2427;
-  --color-brand-ink: #e4ecef;
-  --color-brand-muted: #9cb5b8;
-  --color-brand-dot: rgb(79 209 193 / 0.08);
-  --color-brand-line: rgb(255 255 255 / 0.12);
+  --color-wall: #27345a;
+  --color-dado: #6e2d20;
+  --color-rail: #8e9bbb;
+  --color-floor: #3a3140;
+  --color-desk: #4a3f2e;
+  --color-room-green: #2b3f3a;
+  --color-room-peach: #4a3330;
+  --color-plaque: #f0e4cf;
 
-  --color-side: #0c1317;
-  --color-side-ink: #e4ecef;
-  --color-side-muted: #8899a1;
-  --color-side-line: #1c282e;
-  --color-side-active: rgb(79 209 193 / 0.12);
-  --color-side-active-ink: #5fd8c9;
-  --color-side-hover: rgb(255 255 255 / 0.05);
-  --color-side-dot: rgb(255 255 255 / 0.035);
-  --color-switch: #0a0f13;
-  --color-switch-ink: #8899a1;
-  --color-switch-active: #1e2b31;
-  --color-switch-active-ink: #e4ecef;
+  --color-kidney: #b4553e;
+  --color-kidney-off: #3b2e3a;
 
-  --color-mark: #4fd1c1;
-  --color-mark-ink: #04211e;
-  --color-amber-text: #f0b44c;
-  --color-amber-soft: rgb(240 180 76 / 0.14);
-
-  --color-input: #0c1216;
-  --color-input-border: #26353c;
-  --color-input-hover: #34474f;
-  --color-row-hover: #152027;
-  --color-ghost-hover: #1a262c;
-
-  --color-danger: #f97066;
-  --color-danger-hover: #fda29b;
-  --color-on-danger: #2b0a07;
-  --color-danger-soft: rgb(249 112 102 / 0.1);
-  --color-danger-border: rgb(249 112 102 / 0.45);
-  --color-danger-text: #fda29b;
-  --color-overlay: rgb(0 0 0 / 0.62);
-  --color-shimmer: #162127;
-  --color-shimmer-light: #1f2d34;
-
-  --color-tint-1: rgb(79 209 193 / 0.14);
-  --color-tint-1-ink: #6edacb;
-  --color-tint-2: rgb(125 182 245 / 0.14);
-  --color-tint-2-ink: #8dc0f7;
-  --color-tint-3: rgb(185 164 247 / 0.14);
-  --color-tint-3-ink: #c2b0f8;
-  --color-tint-4: rgb(245 154 178 / 0.14);
-  --color-tint-4-ink: #f6a9bd;
-  --color-tint-5: rgb(240 180 76 / 0.14);
-  --color-tint-5-ink: #f2bf63;
-  --color-tint-6: rgb(133 216 148 / 0.14);
-  --color-tint-6-ink: #95dda2;
-
-  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.02), 0 18px 44px -22px rgb(0 0 0 / 0.75);
-  --shadow-raised: 0 30px 70px -26px rgb(0 0 0 / 0.85);
-  --shadow-button: 0 6px 20px -8px rgb(79 209 193 / 0.55);
+  --color-overlay: rgb(5 8 16 / 0.72);
+  --color-shimmer: #1c253d;
+  --color-shimmer-light: #26314d;
 
   color-scheme: dark;
 }
 
-/* The dotted texture on brand panels, the sidebar and the band behind page headers.
-   Set the dot colour with [--dots:var(--color-brand-dot)]. */
-@utility bg-dots {
-  background-image: radial-gradient(var(--dots, var(--color-brand-dot)) 1.2px, transparent 1.7px);
-  background-size: 22px 22px;
+/* The enamel-sign keyline: a thin line inside the edge of buttons, signs and plates. */
+@utility keyline {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+    pointer-events: none;
+  }
 }
 
-/* Loading placeholders: a soft light passing over a grey bar. */
+/* The rods a sign hangs from. Put it on a sign inside a header that starts at the ceiling. */
+@utility hang {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 14px;
+    right: 14px;
+    height: 20px;
+    border-inline: 3px solid var(--color-navy);
+  }
+  [data-theme="dark"] &::before {
+    border-color: var(--color-rail);
+  }
+}
+
+/* Loading placeholders: a soft light passing over a bar. */
 @utility shimmer {
   background: linear-gradient(90deg, var(--color-shimmer) 0%, var(--color-shimmer-light) 50%, var(--color-shimmer) 100%)
     var(--color-shimmer);
@@ -277,27 +295,36 @@
   animation: var(--animate-shimmer);
 }
 
-/* Browser surfaces the components don't draw still belong to the design. */
+/* Illustrations: a kidney part grows from the centre of the kidney; door leaves open on their hinges. */
+@utility origin-centre-box {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
 @layer base {
   :root {
     color-scheme: light;
-    @apply accent-primary caret-primary [scrollbar-color:var(--color-line)_transparent];
+    @apply accent-key caret-key [scrollbar-color:var(--color-field-line)_transparent];
+  }
+
+  body {
+    font-variant-numeric: tabular-nums;
   }
 
   ::selection {
-    @apply bg-primary-soft text-ink;
+    @apply bg-highlight text-ink;
   }
 
   /* One visible focus ring for every keyboard-focusable element. */
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary;
+    @apply outline-3 outline-offset-3 outline-focus;
   }
 
   a {
     @apply underline-offset-4;
   }
 
-  /* Staff who turn motion off in their system get a still interface. */
+  /* Staff who turn motion off in their system get a still interface: every state lands at once. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

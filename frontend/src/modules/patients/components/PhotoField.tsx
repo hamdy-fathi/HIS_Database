@@ -2,19 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
-import { Icon } from "@/components/ui/Icon";
+import { cn } from "@/lib/cn";
 import { PatientPhoto } from "@/modules/patients/components/PatientPhoto";
 import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES } from "@/modules/patients/validation";
 
 type PhotoFieldProps = {
-  patientName: string; // as typed so far: the tile shows its initials until a photo is chosen
+  patientName: string; // as typed so far: the arch shows its initials until a photo is chosen
   currentPhotoUrl?: string | null; // edit only: the photo already saved
   error?: string; // from the server
+  onPreviewChange?: (previewUrl: string | null) => void; // the record board shows the chosen photo too
+  className?: string;
 };
 
-// The photo tile on the left, a drop area on the right. The drop area is a <label> for the
-// file input, which is visually hidden but still reached with the keyboard.
-export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldProps) {
+const pickClasses =
+  "relative inline-flex h-11 cursor-pointer items-center rounded-[4px] border-2 border-field-line px-4 text-base font-semibold text-ink transition-colors hover:bg-zebra";
+
+// The photo in its arch, with Choose photo and Remove photo. The file input itself is visually
+// hidden but still reached with the keyboard; its label is the Choose button.
+export function PhotoField({ patientName, currentPhotoUrl, error, onPreviewChange, className }: PhotoFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
@@ -48,12 +53,17 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
     return () => form.removeEventListener("reset", handleReset);
   }, []);
 
+  function showPreview(url: string | null) {
+    setPreviewUrl(url);
+    onPreviewChange?.(url);
+  }
+
   function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     chosenPhotoRef.current = null;
     setCheckError(null);
     if (!file) {
-      setPreviewUrl(null);
+      showPreview(null);
       return;
     }
 
@@ -65,75 +75,70 @@ export function PhotoField({ patientName, currentPhotoUrl, error }: PhotoFieldPr
         : null;
     if (problem) {
       event.target.value = "";
-      setPreviewUrl(null);
+      showPreview(null);
       setCheckError(problem);
       return;
     }
 
     chosenPhotoRef.current = file;
-    setPreviewUrl(URL.createObjectURL(file));
+    showPreview(URL.createObjectURL(file));
+  }
+
+  // Drops the photo chosen in this visit. A photo already saved stays: the API has no way to remove it.
+  function removeChosenPhoto() {
+    chosenPhotoRef.current = null;
+    if (inputRef.current) inputRef.current.value = "";
+    showPreview(null);
+    inputRef.current?.focus();
   }
 
   const shownPhotoUrl = previewUrl ?? currentPhotoUrl ?? null;
   const shownError = checkError ?? error;
 
   return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-      <div className="flex flex-col items-center gap-2">
-        {shownPhotoUrl || patientName.trim() ? (
-          <PatientPhoto
-            key={shownPhotoUrl ?? patientName}
-            photoUrl={shownPhotoUrl}
-            patientName={patientName.trim() || "New patient"}
-            size="large"
-            className="animate-fade shadow-card"
-          />
-        ) : (
-          <span
-            role="img"
-            aria-label="No photo yet"
-            className="flex size-28 items-center justify-center rounded-[18px] bg-primary-soft text-primary-text"
-          >
-            <Icon name="user" className="size-10" />
-          </span>
-        )}
-        <p className="text-[13px] font-semibold text-muted">
-          {previewUrl ? "New photo" : shownPhotoUrl ? "Current photo" : "No photo"}
-        </p>
-      </div>
-
-      <div className="flex flex-1 flex-col gap-2">
-        <label htmlFor="photo" className="flex items-baseline gap-2 text-sm font-semibold text-ink">
-          {currentPhotoUrl ? "Replace photo" : "Patient photo"}
-          <span className="font-normal text-muted">Optional</span>
-        </label>
-        <input
-          ref={inputRef}
-          id="photo"
-          name="photo"
-          type="file"
-          accept={ALLOWED_PHOTO_TYPES.join(",")}
-          onChange={handleChange}
-          aria-describedby={["photo-hint", shownError ? "photo-error" : ""].filter(Boolean).join(" ")}
-          aria-invalid={shownError ? true : undefined}
-          className="peer sr-only"
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <span className="flex items-baseline gap-2 font-semibold text-ink">
+        Photo <span className="font-normal text-muted">optional</span>
+      </span>
+      <div className="flex items-center gap-5">
+        <PatientPhoto
+          key={shownPhotoUrl ?? "none"}
+          photoUrl={shownPhotoUrl}
+          patientName={patientName.trim() || "New patient"}
+          size="medium"
+          className="animate-fade"
         />
-        <label
-          htmlFor="photo"
-          className="group/drop flex cursor-pointer items-center gap-4 rounded-[14px] border-[1.5px] border-dashed border-input-border bg-surface-2 p-5 transition-colors hover:border-primary hover:bg-primary-soft peer-focus-visible:border-primary peer-focus-visible:ring-4 peer-focus-visible:ring-ring peer-aria-invalid:border-danger"
-        >
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary-soft text-primary-text group-hover/drop:animate-nudge">
-            <Icon name="upload" className="size-[22px]" />
-          </span>
-          <span className="flex flex-col gap-0.5">
-            <span className="font-bold text-primary-text">Choose a photo</span>
-            <span id="photo-hint" className="text-[13px] text-muted">
-              JPEG, PNG or WebP, up to 5 MB. A clear, front-facing photo works best.
-            </span>
-          </span>
-        </label>
-        {shownError && <ErrorMessage id="photo-error">{shownError}</ErrorMessage>}
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={inputRef}
+              id="photo"
+              name="photo"
+              type="file"
+              accept={ALLOWED_PHOTO_TYPES.join(",")}
+              onChange={handleChange}
+              aria-describedby={["photo-hint", shownError ? "photo-error" : ""].filter(Boolean).join(" ")}
+              aria-invalid={shownError ? true : undefined}
+              className="peer sr-only"
+            />
+            <label
+              htmlFor="photo"
+              className={cn(pickClasses, "peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sun")}
+            >
+              {currentPhotoUrl || previewUrl ? "Choose another photo" : "Choose photo"}
+            </label>
+            {previewUrl && (
+              <button type="button" onClick={removeChosenPhoto} className={pickClasses}>
+                Remove photo
+              </button>
+            )}
+          </div>
+          <p id="photo-hint" className="text-base text-muted">
+            {previewUrl ? "New photo, saved with the record." : "JPEG, PNG or WebP, up to 5 MB. A clear, front-facing photo works best."}
+          </p>
+        </div>
       </div>
+      {shownError && <ErrorMessage id="photo-error">{shownError}</ErrorMessage>}
     </div>
   );
 }

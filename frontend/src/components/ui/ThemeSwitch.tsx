@@ -6,8 +6,8 @@ import { THEME_STORAGE_KEY, type Theme } from "@/config/theme";
 import { cn } from "@/lib/cn";
 
 const options: { theme: Theme; label: string; icon: IconName }[] = [
-  { theme: "light", label: "Light", icon: "sun" },
-  { theme: "dark", label: "Dark", icon: "moon" },
+  { theme: "light", label: "Day", icon: "sun" },
+  { theme: "dark", label: "Night", icon: "moon" },
 ];
 
 // The mode lives on <html data-theme>, set before paint by the root layout's script.
@@ -31,24 +31,16 @@ function setTheme(theme: Theme) {
   }
 }
 
-const toneClasses = {
-  // On the sidebar and the deep teal brand panels.
-  onBrand: { track: "bg-switch", option: "text-switch-ink hover:text-side-ink", current: "bg-switch-active text-switch-active-ink" },
-  // On a plain card or page surface.
-  onSurface: { track: "bg-line-2", option: "text-muted hover:text-ink", current: "bg-surface text-ink" },
-};
-
 type ThemeSwitchProps = {
-  tone?: keyof typeof toneClasses;
   className?: string;
 };
 
-// Light | Dark, as two pressed/unpressed buttons.
-export function ThemeSwitch({ tone = "onBrand", className }: ThemeSwitchProps) {
+// Day | Night, as a small navy sign with the current mode in mustard.
+export function ThemeSwitch({ className }: ThemeSwitchProps) {
   const current = useSyncExternalStore(subscribe, getTheme, () => "light" as Theme);
 
   return (
-    <div role="group" aria-label="Colour mode" className={cn("flex gap-0.5 rounded-full p-[3px]", toneClasses[tone].track, className)}>
+    <div role="group" aria-label="Colour mode" className={cn("flex shrink-0 gap-1 rounded-[4px] bg-sign p-1", className)}>
       {options.map((option) => {
         const isCurrent = option.theme === current;
         return (
@@ -58,11 +50,11 @@ export function ThemeSwitch({ tone = "onBrand", className }: ThemeSwitchProps) {
             aria-pressed={isCurrent}
             onClick={() => setTheme(option.theme)}
             className={cn(
-              "flex h-[34px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200",
-              isCurrent ? cn(toneClasses[tone].current, "shadow-sm") : toneClasses[tone].option,
+              "flex h-10 cursor-pointer items-center gap-1.5 rounded-[3px] px-3 text-base font-semibold transition-colors duration-150",
+              isCurrent ? "bg-sign-current text-navy" : "text-on-sign hover:bg-door",
             )}
           >
-            <Icon name={option.icon} className="size-[15px]" />
+            <Icon name={option.icon} className="size-4" />
             {option.label}
           </button>
         );

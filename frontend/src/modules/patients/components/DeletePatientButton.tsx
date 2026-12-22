@@ -2,7 +2,6 @@
 
 import { useRef } from "react";
 import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
 import { DeletePatientDialog } from "@/modules/patients/components/DeletePatientDialog";
 import type { Patient } from "@/modules/patients/types";
 
@@ -17,8 +16,7 @@ export function DeletePatientButton({ patient, returnPage }: DeletePatientButton
 
   return (
     <>
-      <Button variant="dangerOutline" onClick={() => dialogRef.current?.showModal()}>
-        <Icon name="trash" className="size-[18px]" />
+      <Button variant="dangerQuiet" onClick={() => dialogRef.current?.showModal()}>
         Delete patient
       </Button>
       <DeletePatientDialog dialogRef={dialogRef} patient={patient} returnPage={returnPage} />

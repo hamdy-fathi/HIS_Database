@@ -4,7 +4,6 @@ import { updatePatientAction } from "@/modules/patients/actions";
 import { getPatientById } from "@/modules/patients/api";
 import { PatientDangerZone } from "@/modules/patients/components/PatientDangerZone";
 import { PatientForm } from "@/modules/patients/components/PatientForm";
-import { PatientPlate } from "@/modules/patients/components/PatientPlate";
 import { getPatientsListUrl, parsePage } from "@/modules/patients/list-url";
 
 type EditPatientViewProps = {
@@ -29,29 +28,26 @@ export async function EditPatientView({ params, searchParams }: EditPatientViewP
       : {};
 
   return (
-    <>
-      <PageHeader backLink={{ href: listUrl, label: "Back to patients" }} title="Edit patient" />
-      <PatientPlate patient={patient} className="mb-6" />
-      <PatientForm
-        action={updatePatientAction.bind(null, patient.id)}
-        submitLabel="Save changes"
-        cancelHref={listUrl}
-        initialValues={{
-          fullName: patient.fullName,
-          nationalId: patient.nationalId,
-          sex: patient.sex,
-          dateOfBirth: patient.dateOfBirth,
-          phone: patient.phone,
-          address: patient.address,
-          emergencyPhone: patient.emergencyPhone,
-          bloodType: patient.bloodType,
-        }}
-        initialErrors={initialErrors}
-        currentPhotoUrl={patient.photoUrl}
-        returnPage={returnPage}
-        recordName={patient.fullName}
-      />
-      <PatientDangerZone patient={patient} returnPage={returnPage} />
-    </>
+    <PatientForm
+      action={updatePatientAction.bind(null, patient.id)}
+      submitLabel="Save changes"
+      cancelHref={listUrl}
+      header={<PageHeader backLink={{ href: listUrl, label: "Back to patients" }} title="Edit patient" />}
+      footer={<PatientDangerZone patient={patient} returnPage={returnPage} />}
+      initialValues={{
+        fullName: patient.fullName,
+        nationalId: patient.nationalId,
+        sex: patient.sex,
+        dateOfBirth: patient.dateOfBirth,
+        phone: patient.phone,
+        address: patient.address,
+        emergencyPhone: patient.emergencyPhone,
+        bloodType: patient.bloodType,
+      }}
+      initialErrors={initialErrors}
+      currentPhotoUrl={patient.photoUrl}
+      patientId={patient.id}
+      returnPage={returnPage}
+    />
   );
 }

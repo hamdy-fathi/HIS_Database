@@ -8,8 +8,8 @@ type SelectProps = React.ComponentProps<"select">;
 export function Select({ className, ...props }: SelectProps) {
   return (
     <div className="relative">
-      <select className={cn(formControlClasses, "cursor-pointer appearance-none pr-10 pl-3.5", className)} {...props} />
-      <Icon name="chevronDown" className="pointer-events-none absolute top-1/2 right-3.5 size-[18px] -translate-y-1/2 text-muted" />
+      <select className={cn(formControlClasses, "cursor-pointer appearance-none pr-12", className)} {...props} />
+      <Icon name="chevronDown" className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-ink" />
     </div>
   );
 }

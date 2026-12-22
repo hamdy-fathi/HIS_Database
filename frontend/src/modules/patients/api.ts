@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { API_URL, apiFetch, readApiError } from "@/lib/api-client";
 import type { BloodType, Patient, PatientInput, PatientsPage, Sex } from "@/modules/patients/types";
 import type { PatientField, PatientFieldErrors } from "@/modules/patients/validation";
 
-export const PATIENTS_PER_PAGE = 15; // about one screen of rows
+export const PATIENTS_PER_PAGE = 10; // one waiting room: ten chairs, and about one screen of rows
 
 // The API's patient object (backend/docs/api-endpoints.md, section 6).
 type PatientRead = {
@@ -77,11 +78,13 @@ async function readSaveErrors(response: Response): Promise<PatientFieldErrors> {
   return errors;
 }
 
-async function fetchPatientsPage(page: number): Promise<{ items: PatientRead[]; total: number }> {
+// cache(): the list and the waiting room in the header ask for the same page in one render;
+// this sends one request for both.
+const fetchPatientsPage = cache(async (page: number): Promise<{ items: PatientRead[]; total: number }> => {
   const response = await apiFetch(`/patients?page=${page}&page_size=${PATIENTS_PER_PAGE}`);
   if (!response.ok) throw new Error((await readApiError(response)).message);
   return response.json();
-}
+});
 
 // Newest patients first. A page after the last one is moved to the last page.
 export async function getPatients({ page }: { page: number }): Promise<PatientsPage> {

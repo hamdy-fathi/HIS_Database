@@ -7,7 +7,7 @@ export type Column<Row> = {
   header: string;
   cell: (row: Row) => React.ReactNode;
   className?: string; // e.g. "text-right" for an actions column
-  hideHeader?: boolean; // the header is read by screen readers but not shown (e.g. a menu column)
+  hideHeader?: boolean; // the header is read by screen readers but not shown (e.g. an actions column)
 };
 
 type DataTableProps<Row> = {
@@ -18,7 +18,8 @@ type DataTableProps<Row> = {
   emptyState?: React.ReactNode;
 };
 
-// Rows arrive one after another, 25ms apart; each row is a "group", so a cell can react to the row's hover.
+// Every other row is tinted; the row you point at, and the one just saved, turn mustard.
+// Each row carries data-row-key, so a drawing elsewhere on the page can follow the pointer.
 export function DataTable<Row>({
   columns,
   rows,
@@ -27,43 +28,44 @@ export function DataTable<Row>({
   emptyState = <p className="text-muted">No records found.</p>,
 }: DataTableProps<Row>) {
   if (rows.length === 0) {
-    return <div className="px-6 py-16 text-center">{emptyState}</div>;
+    return <div className="px-6 py-14 text-center">{emptyState}</div>;
   }
 
   return (
     // relative: keeps absolutely positioned screen-reader labels inside this scroll box.
     <div className="relative overflow-x-auto">
-      <table className="w-full text-left">
+      <table className="w-full border-separate border-spacing-y-0.5 text-left">
         <thead>
           <tr>
             {columns.map((column) => (
               <th
                 key={column.header}
                 scope="col"
-                className={cn(
-                  "border-b border-line bg-surface-2 px-5 py-3 text-xs font-bold tracking-widest whitespace-nowrap text-muted uppercase font-stretch-expanded",
-                  column.className,
-                )}
+                className={cn("px-3 pb-2 text-base font-semibold whitespace-nowrap text-muted", column.className)}
               >
                 {column.hideHeader ? <span className="sr-only">{column.header}</span> : column.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="tabular-nums">
+        <tbody>
           {rows.map((row, index) => {
             const rowKey = getRowKey(row);
             return (
               <tr
                 key={rowKey}
-                style={{ animationDelay: `${120 + index * 25}ms` }}
+                data-row-key={rowKey}
+                style={{ animationDelay: `${index * 18}ms` }}
                 className={cn(
-                  "group relative animate-rise border-b border-line-2 transition-colors duration-150 last:border-b-0", // relative: a row-wide link can cover it
-                  rowKey === highlightedRowKey ? "animate-flash bg-primary-soft" : "hover:bg-row-hover",
+                  "group relative animate-fade transition-colors duration-150", // relative: a row-wide link can cover it
+                  rowKey === highlightedRowKey ? "bg-highlight" : "odd:bg-zebra hover:bg-highlight",
                 )}
               >
                 {columns.map((column) => (
-                  <td key={column.header} className={cn("px-5 py-3 align-middle text-ink-2", column.className)}>
+                  <td
+                    key={column.header}
+                    className={cn("px-3 py-2.5 align-middle first:rounded-l-[4px] last:rounded-r-[4px]", column.className)}
+                  >
                     {column.cell(row)}
                   </td>
                 ))}

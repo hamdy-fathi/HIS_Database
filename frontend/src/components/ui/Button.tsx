@@ -1,20 +1,20 @@
 import { cn } from "@/lib/cn";
 
 const variantClasses = {
-  primary: "bg-primary text-on-primary font-bold shadow-button hover:bg-primary-hover",
-  secondary: "border border-input-border bg-surface text-ink hover:bg-ghost-hover",
-  quiet: "text-ink-2 hover:bg-ghost-hover hover:text-ink",
-  danger: "text-danger-text hover:bg-danger-soft", // a quiet destructive action, e.g. in a menu
-  dangerOutline: "border border-danger-border font-bold text-danger-text hover:bg-danger-soft", // opens the delete dialog
-  dangerSolid: "bg-danger font-bold text-on-danger hover:bg-danger-hover", // the final "yes, delete"
-  onBrand: "border border-brand-line font-bold text-brand-ink hover:bg-brand-line", // on a deep teal panel
-  onSide: "text-side-muted hover:bg-side-hover hover:text-side-ink", // minor action on the sidebar
+  // The main action: an enamel sign in door blue (mustard at night), with a line inside its edge.
+  primary: "keyline bg-key text-on-key hover:bg-key-hover",
+  // A second choice next to the main one, e.g. Cancel.
+  quiet: "border-2 border-field-line text-ink hover:bg-zebra",
+  // The final "yes, delete".
+  danger: "keyline bg-danger-solid text-on-danger hover:bg-danger-hover",
+  // Opens the delete dialog: red words, no fill.
+  dangerQuiet: "border-2 border-danger text-danger hover:bg-zebra",
 };
 
 const sizeClasses = {
-  large: "h-13 rounded-xl px-6 text-base",
-  medium: "h-12 rounded-xl px-5 text-[15px]",
-  small: "h-10 rounded-[10px] px-4 text-sm",
+  large: "h-15 px-8 text-xl",
+  medium: "h-12 px-6 text-lg",
+  small: "h-11 px-4 text-base",
 };
 
 type ButtonStyle = {
@@ -23,12 +23,11 @@ type ButtonStyle = {
 };
 
 // Shared so a <Link> can look exactly like a button: <Link className={getButtonClasses()} />
-// "group": an icon inside can move on hover, e.g. an arrow with group-hover:translate-x-0.5.
 export function getButtonClasses({ variant = "primary", size = "medium" }: ButtonStyle = {}) {
   return cn(
-    "group inline-flex cursor-pointer items-center justify-center gap-2 font-semibold whitespace-nowrap no-underline",
-    "transition-[background-color,color,box-shadow,translate] duration-150 hover:-translate-y-px active:translate-y-0",
-    "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0",
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[5px] font-semibold whitespace-nowrap no-underline",
+    "transition-[background-color,color,translate] duration-150 active:translate-y-0.5",
+    "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0",
     variantClasses[variant],
     sizeClasses[size],
   );

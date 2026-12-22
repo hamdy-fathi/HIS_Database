@@ -1,85 +1,73 @@
+import Link from "next/link";
 import { Suspense } from "react";
+import { EntranceScene } from "@/components/landing/EntranceScene";
+import { LandingBuilding } from "@/components/landing/LandingBuilding";
 import { LandingFooter } from "@/components/landing/LandingFooter";
-import { LandingHero } from "@/components/landing/LandingHero";
-import { LandingSignIn } from "@/components/landing/LandingSignIn";
-import { LandingStack } from "@/components/landing/LandingStack";
-import { LandingStats } from "@/components/landing/LandingStats";
-import { LandingSteps } from "@/components/landing/LandingSteps";
+import { LandingHeader } from "@/components/landing/LandingHeader";
+import { LandingNight } from "@/components/landing/LandingNight";
+import { LandingRecord } from "@/components/landing/LandingRecord";
 import { LandingTeam } from "@/components/landing/LandingTeam";
-import { LoginForm } from "@/modules/auth/components/LoginForm";
-import { SignInPanel } from "@/modules/auth/components/SignInPanel";
-import { PATIENTS_PER_PAGE } from "@/modules/patients/api";
-import { DeletePreview } from "@/modules/patients/components/DeletePreview";
-import { PatientRecordCard } from "@/modules/patients/components/PatientRecordCard";
-import { PatientsPreview } from "@/modules/patients/components/PatientsPreview";
-import { RegisterPreview } from "@/modules/patients/components/RegisterPreview";
-import { FULL_SAMPLE_PATIENT } from "@/modules/patients/sample-patient";
-import { MAX_PHOTO_BYTES } from "@/modules/patients/validation";
+import { LandingTour } from "@/components/landing/LandingTour";
+import { ReceptionScene } from "@/components/landing/ReceptionScene";
+import { TourRoom } from "@/components/landing/TourRoom";
+import { TreatmentScene } from "@/components/landing/TreatmentScene";
+import { WaitingRoomScene } from "@/components/landing/WaitingRoomScene";
+import { getButtonClasses } from "@/components/ui/Button";
+import { SignInLink } from "@/modules/auth/components/SignInLink";
+import { RecordChart } from "@/modules/patients/components/RecordChart";
+import { SAMPLE_RECORDS, SAMPLE_SEATS } from "@/modules/patients/sample-patient";
 
-const photoLimit = `${MAX_PHOTO_BYTES / (1024 * 1024)} MB`;
+const signInLink = (
+  <Link href="/login" className={getButtonClasses({ size: "large" })}>
+    Staff sign in
+  </Link>
+);
 
-// The front page: what this system is, how it works, who built it, and the sign-in form.
+// The front page: a walk through the department, what a record is, how HIS is built, who built it.
 export default function HomePage() {
   return (
-    <div className="flex min-h-full flex-col bg-ground">
-      <LandingHero preview={<PatientsPreview />} />
-
-      <main className="mx-auto flex w-full max-w-295 flex-1 flex-col gap-30 px-4 pb-24 sm:px-10">
-        <LandingStats
-          stats={[
-            { value: String(PATIENTS_PER_PAGE), label: "Patients on each page of the list" },
-            { value: "14", label: "Digits checked on every national ID" },
-            { value: photoLimit, label: "Largest photo staff can upload" },
-            { value: "2", label: "Colour modes, light and dark" },
-          ]}
-        />
-        <LandingSteps
-          steps={[
-            {
-              title: "Register",
-              description: "Add someone in one form. HIS issues the patient ID when you save.",
-              points: [
-                "The national ID is checked: exactly 14 digits",
-                "The date of birth is read back in words, so a swapped day and month is caught",
-                `A photo of up to ${photoLimit}, so staff can recognise the patient`,
-              ],
-              picture: <RegisterPreview />,
-            },
-            {
-              title: "Check",
-              description:
-                "Each record opens with the photo and ID, so you can check you have the right patient before you change anything.",
-              points: [
-                `Newest patients first, ${PATIENTS_PER_PAGE} to a page`,
-                "Every row shows the ID, date of birth and age",
-                "Sex, blood type and emergency phone on the record",
-              ],
-              picture: <PatientRecordCard patient={FULL_SAMPLE_PATIENT} />,
-            },
-            {
-              title: "Update",
-              description: "Open a patient to edit their details or replace the photo. Delete always asks first.",
-              points: [
-                "Save changes from a bar that stays in reach",
-                "Delete shows the record once more before it goes",
-                "Every change is confirmed where you land",
-              ],
-              picture: <DeletePreview />,
-            },
-          ]}
-        />
-        <LandingStack />
+    <div className="relative">
+      <LandingHeader />
+      <main>
+        <LandingTour>
+          <TourRoom wall="var(--color-wall)" focus={985} title="You already know your way around" titleAs="h1" scene={<EntranceScene />}>
+            <p>
+              HIS keeps patient records for the Renal Department. It works like the department does: come in, go to
+              the desk, find the person you need.
+            </p>
+            {signInLink}
+          </TourRoom>
+          <TourRoom wall="var(--color-desk)" focus={1000} title="Register at the desk" scene={<ReceptionScene />}>
+            <p>
+              Name, national ID, date of birth, sex and a phone number. Add a photo if you have one. HIS checks for a
+              duplicate and gives the patient an ID.
+            </p>
+          </TourRoom>
+          <TourRoom wall="var(--color-room-green)" focus={1010} title="Find anyone by face" wideText scene={<WaitingRoomScene seats={SAMPLE_SEATS} />}>
+            <p>
+              The patient list is the waiting room. Everyone on the page has a chair, a number and a name, and the
+              full table is right below. Sample patients.
+            </p>
+          </TourRoom>
+          <TourRoom wall="var(--color-room-peach)" focus={1010} title="Check who is in the chair" scene={<TreatmentScene />}>
+            <p>
+              Photo, name, date of birth and ID sit side by side. Before anything is changed or deleted, HIS shows you
+              the person first.
+            </p>
+          </TourRoom>
+        </LandingTour>
+        <LandingRecord chart={<RecordChart patients={SAMPLE_RECORDS} />} />
+        <LandingBuilding />
         <LandingTeam />
-        <LandingSignIn
-          signInPanel={
-            // Until the session is checked, show the form; signed-in staff then get a link instead.
-            <Suspense fallback={<LoginForm />}>
-              <SignInPanel />
+        <LandingNight
+          signIn={
+            // Until the session is checked, show the sign-in link; signed-in staff then get a way to the records.
+            <Suspense fallback={signInLink}>
+              <SignInLink />
             </Suspense>
           }
         />
       </main>
-
       <LandingFooter />
     </div>
   );
