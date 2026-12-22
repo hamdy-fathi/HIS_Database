@@ -39,8 +39,8 @@ already has these changes (from the Phase 2 migration as it was on 21–22 Dec).
 
 Diagrams (open them in [draw.io](https://app.diagrams.net)):
 
-- [`docs/renal-department-er-diagram.drawio`](docs/renal-department-er-diagram.drawio) — every table, with its primary and foreign keys
-- [`docs/renal-department-erd-chen.drawio`](docs/renal-department-erd-chen.drawio) — the design, in Chen notation
+- [`docs/renal-department-er-diagram-implemented.drawio`](docs/renal-department-er-diagram-implemented.drawio) — every table, with its primary and foreign keys
+- [`docs/renal-department-erd-chen-implemented.drawio`](docs/renal-department-erd-chen-implemented.drawio) — the design, in Chen notation
 
 ## API reference
 
