@@ -49,6 +49,16 @@ class DayOfWeek(enum.StrEnum):
     SATURDAY = "saturday"
     SUNDAY = "sunday"
 
+    @classmethod
+    def of_date(cls, day: date) -> DayOfWeek:
+        """The weekday of a date, e.g. 2027-03-01 -> MONDAY."""
+        return list(cls)[day.weekday()]
+
+    @property
+    def number(self) -> int:
+        """0 = Monday ... 6 = Sunday (like date.weekday()), for sorting Monday first."""
+        return list(DayOfWeek).index(self)
+
 
 class SessionStatus(enum.StrEnum):
     SCHEDULED = "scheduled"

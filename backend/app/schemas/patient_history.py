@@ -94,6 +94,8 @@ class DoctorDecisionRead(BaseModel):
 class DialysisSessionRead(BaseModel):
     id: int
     schedule_id: int | None  # empty for an emergency session (no schedule)
+    patient_id: int | None  # None = the patient's record was deleted; the session stays
+    patient_name: str | None
     session_date: date
     status: SessionStatus
     doctor_id: int  # the supervising doctor
@@ -115,6 +117,8 @@ class DialysisSessionRead(BaseModel):
         return cls(
             id=session.id,
             schedule_id=session.schedule_id,
+            patient_id=session.patient_id,
+            patient_name=session.patient.user.full_name if session.patient else None,
             session_date=session.session_date,
             status=session.status,
             doctor_id=session.doctor_id,

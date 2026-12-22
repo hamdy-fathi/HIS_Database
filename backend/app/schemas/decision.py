@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 from app.core.config import HOSPITAL_TIMEZONE
 from app.models.doctor_decision import DecisionType
 from app.schemas.appointment import Notes
+from app.schemas.availability import BookingDay
 
 MINUTES_PER_DAY = 24 * 60
 
@@ -34,7 +35,9 @@ class DialysisDecisionCreate(BaseModel):
     decision_type: Literal[DecisionType.DIALYSIS]
     sessions_per_week: int = Field(ge=1, le=7)  # sessions / week, same as the DB CHECK
     duration_minutes: int = Field(gt=0, le=MINUTES_PER_DAY)  # minutes, one session
-    end_date: Annotated[date, AfterValidator(_after_today)]  # last day of dialysis
+    # Last day of dialysis: after today, at most MAX_BOOKING_DAYS_AHEAD (365) days ahead (T4),
+    # so one schedule creates at most 366 sessions (today + 365 days, one a day).
+    end_date: Annotated[BookingDay, AfterValidator(_after_today)]
     notes: Notes | None = None
 
 
