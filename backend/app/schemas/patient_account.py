@@ -4,17 +4,12 @@ Both use a phone code in two steps: 1) ask for the code, 2) send it with the res
 The answer of step 2 is the signed-in user (UserRead, in schemas/auth.py).
 """
 
-from typing import Annotated
+from pydantic import BaseModel, ConfigDict
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
-
-from app.schemas.employee import NewEmail, Password
+from app.schemas.auth import Password, VerificationCode
+from app.schemas.employee import NewEmail
 from app.schemas.patient import PatientCreate
 from app.schemas.user import NationalId, Phone
-
-# The 6-digit code sent to the phone, e.g. "000000" while the SMS is mocked.
-VerificationCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
-
 
 # ---------- sign-up (a new patient) ----------
 

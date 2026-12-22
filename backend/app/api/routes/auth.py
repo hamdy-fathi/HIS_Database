@@ -9,7 +9,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
 from app.core.errors import UnauthorizedError
 from app.models.auth import AuthAccount
-from app.schemas.auth import LoginRequest, UserRead
+from app.schemas.auth import LoginRequest, PasswordReset, PasswordResetCodeRequest, UserRead
 from app.schemas.patient_account import (
     ClaimCodeRequest,
     ClaimLogin,
@@ -98,6 +98,22 @@ def claim_login(body: ClaimLogin, response: Response, db: DbSession) -> UserRead
     """Adds a login to the patient on file, then signs them in (same cookies as /login)."""
     account = patient_account_service.claim_login(db, body)
     return _sign_in(db, response, account)
+
+
+# ---------- forgotten password: any role with a login (public, 2 steps with a phone code) ---
+
+
+@router.post("/password-reset/request", status_code=status.HTTP_204_NO_CONTENT)
+def request_password_reset_code(body: PasswordResetCodeRequest, db: DbSession) -> None:
+    """Always 204, whether or not the national ID has a login (hides who has an account)."""
+    auth_service.request_password_reset_code(db, body.nid)
+
+
+@router.post("/password-reset/verify", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(body: PasswordReset, response: Response, db: DbSession) -> None:
+    """Saves the new password and signs out everywhere. The person then logs in at /auth/login."""
+    auth_service.reset_password(db, body.nid, body.code, body.new_password)
+    _clear_auth_cookies(response)  # this device too: its refresh token was just revoked
 
 
 @router.post("/refresh", status_code=status.HTTP_204_NO_CONTENT)

@@ -72,6 +72,8 @@ Sending the contact form needs no sign-in.
 | `POST` | `/auth/register/verify` | anyone | 201 + cookies (new patient, signed in) |
 | `POST` | `/auth/claim/request` | anyone | **always** 204 |
 | `POST` | `/auth/claim/verify` | anyone | 201 + cookies (patient on file gets a login) |
+| `POST` | `/auth/password-reset/request` | anyone | **always** 204 |
+| `POST` | `/auth/password-reset/verify` | anyone | 204, signed out everywhere |
 | `POST` | `/patients` | admin, doctor, staff | 201 |
 | `GET` | `/patients?page=1&page_size=10` | admin, doctor, staff | 200 |
 | `GET` | `/patients/{id}` | admin, doctor, staff | 200 |
@@ -800,4 +802,14 @@ Every list: `?page=1&page_size=10` (`page` 1–1,000,000, `page_size` 1–100), 
 | `/patients/me/files` | `id, file_kind, original_filename, mime_type, uploaded_at` — download with `/patients/me/files/{id}` |
 
 `/patients/me/files/{id}` → **404** `File not found` if the file doesn't exist **or** belongs to someone else.
+
+### `POST /auth/password-reset/request` then `POST /auth/password-reset/verify` — forgot the password (any role)
+
+Step 1 body: `{ "nid": "29001011234567" }` → **always 204**, also for an unknown ID (on purpose). Show: "If this ID has an account, a code was sent to its phone."
+Step 2 body: `{ "nid": "...", "code": "000000", "new_password": "my-new-password" }` (8–128 chars) → **204**: the password is changed, **every device is signed out** and the cookies are cleared. Then send the user to the login page.
+
+| Fail | `message` |
+| --- | --- |
+| **401** unknown ID, no login, deactivated, or wrong code (one message on purpose) | `Invalid national ID or code` |
+| **422** | bad field (e.g. password shorter than 8) |
 

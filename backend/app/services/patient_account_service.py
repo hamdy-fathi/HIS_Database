@@ -15,10 +15,9 @@ from app.models.auth import AuthAccount
 from app.models.user import User, UserRole
 from app.schemas.patient_account import ClaimLogin, PatientSignUp
 from app.services import patient_service
+from app.services.auth_service import INVALID_NID_OR_CODE
 
 INVALID_CODE = "Invalid verification code"
-# One message for every claim failure, so the claim never tells whether a national ID is on file.
-INVALID_CLAIM = "Invalid national ID or code"
 # Sign-up only: guide a person already on file to the claim instead. Says "person", not
 # "patient": uq_users_nid also covers employees, who must ask the desk (their claim fails).
 NID_ALREADY_REGISTERED = (
@@ -65,7 +64,7 @@ def claim_login(db: Session, data: ClaimLogin) -> AuthAccount:
     """Add a login to a patient already on file. Unknown ID, has a login, or wrong code -> 401."""
     patient = _find_patient_without_login(db, data.nid, lock=True)
     if patient is None or not phone_verification.is_valid_code(patient.phone, data.code):
-        raise UnauthorizedError(INVALID_CLAIM)
+        raise UnauthorizedError(INVALID_NID_OR_CODE)
 
     patient.auth_account = _new_account(data.email, data.password)
     commit_or_raise_conflict(db)  # email already used -> 409

@@ -5,14 +5,12 @@ from typing import Annotated, Any, Self
 
 from pydantic import AfterValidator, Field, StringConstraints
 
-from app.core.config import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
 from app.models.user import User, UserRole
-from app.schemas.auth import Email
+from app.schemas.auth import Email, Password
 from app.schemas.user import PersonRead, UserCreate
 
 # Login only lower-cases the email. A NEW email must also look like one: text@text.text, no spaces.
 NewEmail = Annotated[Email, StringConstraints(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
-Password = Annotated[str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)]
 CENTS = Decimal("0.01")
 
 
