@@ -8,7 +8,6 @@ export function LandingFooter() {
       <p>
         Hospital Information System, {DEPARTMENT_NAME}, {HOSPITAL_NAME}
       </p>
-      <p className="sm:ml-auto">Every patient shown on this page is sample data.</p>
     </footer>
   );
 }
