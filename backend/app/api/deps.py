@@ -44,3 +44,8 @@ EmployeeUser = Annotated[
     AccessTokenPayload,
     Depends(require_roles(UserRole.ADMIN, UserRole.DOCTOR, UserRole.STAFF)),
 ]
+
+# Front-desk work, such as answering contact form messages. Doctors don't do it.
+FrontDeskUser = Annotated[
+    AccessTokenPayload, Depends(require_roles(UserRole.ADMIN, UserRole.STAFF))
+]

@@ -33,15 +33,17 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 
 - When the access token expires, requests return **401**. Call `POST /auth/refresh` once, then
   repeat the request. If refresh also returns 401 → send the user to the login page.
-  (Full helper in [section 7](#7-frontend-recipes).)
+  (Full helper in [section 8](#8-frontend-recipes).)
 
 ### Who can call what
 
-| Role | Patients endpoints | Create doctors / staff |
-| --- | --- | --- |
-| `admin` | ✅ | ✅ |
-| `doctor` | ✅ | ❌ 403 |
-| `staff` | ✅ | ❌ 403 |
+| Role | Patients endpoints | Contact inquiries inbox | Create doctors / staff |
+| --- | --- | --- | --- |
+| `admin` | ✅ | ✅ | ✅ |
+| `doctor` | ✅ | ❌ 403 | ❌ 403 |
+| `staff` | ✅ | ✅ | ❌ 403 |
+
+Sending the contact form needs no sign-in.
 
 `role` comes back from `POST /auth/login` and `GET /auth/me` — use it to show or hide screens.
 
@@ -50,6 +52,7 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 | Type | Format | Example |
 | --- | --- | --- |
 | Date | `YYYY-MM-DD` string (both ways) | `"1999-05-17"` |
+| Date and time (`created_at`) | ISO 8601 string with the time zone | `"2026-12-21T23:44:53.371300+02:00"` |
 | National ID (`nid`) | string of exactly 14 digits — send as a **string**, not a number | `"29905170101234"` |
 | Money (`salary`) | send a number or string, comes back as a string with 2 decimals | `"25000.00"` |
 | Empty optional field | `null` | `"address": null` |
@@ -74,6 +77,10 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 | `GET` | `/patients/{id}/photo` | admin, doctor, staff | 200 (image) |
 | `POST` | `/doctors` | admin | 201 |
 | `POST` | `/staff` | admin | 201 |
+| `POST` | `/contact-inquiries` | anyone (no sign-in) | 201 |
+| `GET` | `/contact-inquiries?page=1&page_size=10&status=new` | admin, staff | 200 |
+| `GET` | `/contact-inquiries/{id}` | admin, staff | 200 |
+| `PATCH` | `/contact-inquiries/{id}` | admin, staff | 200 |
 
 ---
 
@@ -96,7 +103,7 @@ Put it in the frontend `.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:800
 | --- | --- | --- | --- |
 | 401 | `not_authenticated` | not signed in, token expired/invalid, wrong login | try refresh once, then go to login (on the login page: show the message) |
 | 403 | `forbidden` | signed in, but the role isn't allowed | show "You don't have permission" |
-| 404 | `not_found` | the patient (or photo) doesn't exist | show message, go back to the list |
+| 404 | `not_found` | the patient, photo or inquiry doesn't exist | show message, go back to the list |
 | 409 | `conflict` | national ID or email already used | show the message next to that field |
 | 413 | `file_too_large` | photo over 5 MB | show message next to the photo input |
 | 415 | `unsupported_file_type` | photo isn't a real JPG / PNG / WebP | show message next to the photo input |
@@ -205,6 +212,23 @@ Any other field (e.g. `id`, `role`, `photo_url`) → 422 `extra_forbidden`. The 
 | `salary` | ✅ | ≥ 0, max 10 digits, max 2 decimals (EGP / month) |
 | `specialty` | doctors only ✅ | 2–100 characters |
 | `bio` | doctors only — | 1–2000 characters, or `null` |
+
+**Contact form** — `POST /contact-inquiries`
+
+| Field | Required | Rule | Suggested user message |
+| --- | --- | --- | --- |
+| `full_name` | ✅ | 2–150 characters (spaces at the ends are removed) | "Enter your full name" |
+| `email` | ✅ | looks like `text@text.text`, no spaces (lower-cased by the API) | "Enter a valid email address" |
+| `phone` | — | same rule as the patient `phone`, or `null` | "Enter a valid phone number" |
+| `message` | ✅ | 10–2000 characters (spaces at the ends don't count) | "Write at least 10 characters" |
+
+Any other field (e.g. `status`, `handled_by_id`) → 422 `extra_forbidden`.
+
+**Inquiry status** — `PATCH /contact-inquiries/{id}`
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| `status` | ✅ | `"new"`, `"in_progress"` or `"resolved"` |
 
 ---
 
@@ -438,7 +462,164 @@ Tip: when `photo_url` is `null`, show a placeholder avatar instead of an `<img>`
 
 ---
 
-## 7. Frontend recipes
+## 7. Contact form endpoints
+
+The contact form on the public home page, and the inbox where the front desk answers it.
+
+- **Sending** the form needs no sign-in: visitors have no account.
+- **Reading and handling** the messages: admin and staff only. A doctor gets **403**.
+
+### The inquiry object (returned by every contact endpoint)
+
+```json
+{
+  "id": 1,
+  "full_name": "Omar Hassan",
+  "email": "omar.hassan@example.com",
+  "phone": "01012345678",
+  "message": "I would like to book a dialysis consultation for my father.",
+  "status": "in_progress",
+  "handled_by_id": 2,
+  "handled_by_name": "Test Staff",
+  "created_at": "2026-12-21T23:44:53.371300+02:00"
+}
+```
+
+- `status` moves `"new"` → `"in_progress"` → `"resolved"`.
+- `handled_by_id` / `handled_by_name`: the employee who last changed the status. Both are `null`
+  while the inquiry is `new`.
+- `created_at`: date and time with the time zone. Show it with `new Date(created_at).toLocaleString()`.
+
+### `POST /contact-inquiries` — send the contact form
+
+No sign-in needed.
+
+```json
+{
+  "full_name": "Omar Hassan",
+  "email": "Omar.Hassan@Example.com",
+  "phone": "010 1234-5678",
+  "message": "I would like to book a dialysis consultation for my father."
+}
+```
+
+`phone` is optional: leave it out or send `null`.
+
+**201** — the saved inquiry. Show a "Thank you, we'll get back to you" message and clear the form.
+
+```json
+{
+  "id": 1,
+  "full_name": "Omar Hassan",
+  "email": "omar.hassan@example.com",
+  "phone": "01012345678",
+  "message": "I would like to book a dialysis consultation for my father.",
+  "status": "new",
+  "handled_by_id": null,
+  "handled_by_name": null,
+  "created_at": "2026-12-21T23:44:53.371300+02:00"
+}
+```
+
+| Fail | Example `detail` item |
+| --- | --- |
+| **422** `full_name` is `"A"` | `{"type": "string_too_short", "loc": ["body", "full_name"], "msg": "String should have at least 2 characters", ...}` |
+| **422** `email` is `"not-an-email"` | `{"type": "string_pattern_mismatch", "loc": ["body", "email"], "msg": "String should match pattern '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'", ...}` |
+| **422** `phone` is `"12"` | `{"type": "string_pattern_mismatch", "loc": ["body", "phone"], "msg": "String should match pattern '^\\+?[0-9]{7,15}$'", ...}` |
+| **422** `message` is `"short"` | `{"type": "string_too_short", "loc": ["body", "message"], "msg": "String should have at least 10 characters", ...}` |
+| **422** the visitor sent `status` | `{"type": "extra_forbidden", "loc": ["body", "status"], "msg": "Extra inputs are not permitted", ...}` |
+
+Every broken field comes back at once. Rules: [section 4](#4-validation-errors-422).
+
+### `GET /contact-inquiries?page=1&page_size=10&status=new` — the inbox (newest first)
+
+| Query | Default | Rule |
+| --- | --- | --- |
+| `page` | `1` | ≥ 1 |
+| `page_size` | `10` | 1–100 |
+| `status` | every status | `new`, `in_progress` or `resolved`. Leave it out to get all of them |
+
+**200**
+
+```json
+{
+  "items": [
+    {
+      "id": 3,
+      "full_name": "Third Person",
+      "email": "third@example.com",
+      "phone": null,
+      "message": "Third message for the list test.",
+      "status": "new",
+      "handled_by_id": null,
+      "handled_by_name": null,
+      "created_at": "2026-12-21T23:44:53.390705+02:00"
+    },
+    {
+      "id": 2,
+      "full_name": "Sara Ali",
+      "...": "same fields as the inquiry object"
+    }
+  ],
+  "total": 3,
+  "page": 1,
+  "page_size": 10
+}
+```
+
+`total` counts the inquiries on **all** pages that match the `status` filter.
+
+| Fail | Body |
+| --- | --- |
+| **401** not signed in | `{"error": {"code": "not_authenticated", "message": "Not authenticated"}}` |
+| **403** signed in as a doctor | `{"error": {"code": "forbidden", "message": "You do not have permission to perform this action"}}` |
+| **422** `status=closed` | `{"type": "enum", "loc": ["query", "status"], "msg": "Input should be 'new', 'in_progress' or 'resolved'", ...}` |
+| **422** `page=0` / `page_size=500` | same as the patient list |
+
+### `GET /contact-inquiries/{id}` — one inquiry
+
+**200** — the inquiry object.
+
+| Fail | Body |
+| --- | --- |
+| **401** / **403** | same as the list |
+| **404** | `{"error": {"code": "not_found", "message": "Inquiry not found"}}` |
+
+### `PATCH /contact-inquiries/{id}` — change the status
+
+```json
+{ "status": "in_progress" }
+```
+
+- The signed-in employee becomes `handled_by`. The API takes it from the login cookie, so don't send it.
+- Setting `"new"` again clears `handled_by`.
+- The visitor's message can't be edited: any field other than `status` → 422 `extra_forbidden`.
+
+**200** — the updated inquiry:
+
+```json
+{
+  "id": 1,
+  "full_name": "Omar Hassan",
+  "email": "omar.hassan@example.com",
+  "phone": "01012345678",
+  "message": "I would like to book a dialysis consultation for my father.",
+  "status": "in_progress",
+  "handled_by_id": 2,
+  "handled_by_name": "Test Staff",
+  "created_at": "2026-12-21T23:44:53.371300+02:00"
+}
+```
+
+| Fail | Body |
+| --- | --- |
+| **401** / **403** | same as the list |
+| **404** | `{"error": {"code": "not_found", "message": "Inquiry not found"}}` |
+| **422** `"status": "done"` | `{"type": "enum", "loc": ["body", "status"], "msg": "Input should be 'new', 'in_progress' or 'resolved'", ...}` |
+
+---
+
+## 8. Frontend recipes
 
 ### A fetch helper with automatic refresh
 
@@ -488,7 +669,7 @@ if (response.status === 422) {
 
 ---
 
-## 8. Admin: creating staff accounts
+## 9. Admin: creating staff accounts
 
 Staff sign in with accounts made by an admin. Only `admin` can call these (others get **403**).
 
@@ -540,7 +721,7 @@ Same body without `specialty` and `bio`. **201** — same response without `spec
 
 ---
 
-## 9. `GET /health`
+## 10. `GET /health`
 
 Checks the API and the database are running. No sign-in needed.
 

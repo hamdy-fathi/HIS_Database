@@ -27,7 +27,10 @@ psql -U postgres -d HIS -v ON_ERROR_STOP=1 -f database/phase-2-migration.sql
 psql -U postgres -d HIS -v ON_ERROR_STOP=1 -f database/schema.sql
 ```
 
-The tables follow the ERD: [`docs/renal-department-erd-chen.drawio`](docs/renal-department-erd-chen.drawio)
+Diagrams (open them in [draw.io](https://app.diagrams.net)):
+
+- [`docs/renal-department-er-diagram.drawio`](docs/renal-department-er-diagram.drawio) — every table, with its primary and foreign keys
+- [`docs/renal-department-erd-chen.drawio`](docs/renal-department-erd-chen.drawio) — the design, in Chen notation
 
 ## API reference
 
