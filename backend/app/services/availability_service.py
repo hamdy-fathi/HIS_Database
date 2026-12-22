@@ -25,8 +25,8 @@ from app.models.dialysis import DayOfWeek, DialysisSession, SessionStatus
 from app.models.doctor import Doctor
 from app.models.doctor_availability import DoctorAvailability
 from app.schemas.availability import AvailabilityWrite
+from app.services.employee_service import DOCTOR_NOT_FOUND, get_doctor
 
-DOCTOR_NOT_FOUND = "Doctor not found"
 HOURS_NOT_FOUND = "Available hours not found"
 HOURS_OVERLAP = "These hours overlap your other hours on the same day"
 HOURS_HAVE_BOOKINGS = (
@@ -66,14 +66,6 @@ def lock_doctor(db: Session, doctor_id: int) -> None:
     )
     if locked_id is None:
         raise NotFoundError(DOCTOR_NOT_FOUND)
-
-
-def get_doctor(db: Session, doctor_id: int) -> Doctor:
-    """The doctor, or 404. Needed where the id comes from the URL (admin, free times)."""
-    doctor = db.get(Doctor, doctor_id)
-    if doctor is None:
-        raise NotFoundError(DOCTOR_NOT_FOUND)
-    return doctor
 
 
 # ---------- a doctor's weekly hours (set by the doctor, or by the admin) ----------

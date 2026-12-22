@@ -1,22 +1,25 @@
-"""Clinic visits (appointments): book a consultation or a follow-up, reschedule, cancel, complete.
+"""Clinic visits (appointments): list them for a calendar, book a consultation or a follow-up,
+reschedule, cancel, complete.
 
 Knows nothing about HTTP. The route checked the role; the rules about WHICH visit a caller may
-touch (own visit, own follow-up) are checked here.
+see or touch (a patient's own visits, a doctor's own visits) are checked here.
 
 Only _book() inserts a visit, and it always takes the doctor lock first (plan 5.3 point 1).
 Lock order: the visit row -> the doctor row (see availability_service).
 After a visit is saved, calendar_service copies the change to the doctor's Google Calendar.
 """
 
-from datetime import datetime
+from collections.abc import Sequence
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import HOSPITAL_TIMEZONE
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
 from app.core.security import AccessTokenPayload
 from app.models.appointment import Appointment, AppointmentStatus, AppointmentType
+from app.models.doctor import Doctor
 from app.models.patient import Patient
 from app.models.user import UserRole
 from app.schemas.appointment import (
@@ -39,6 +42,52 @@ ALREADY_STARTED = "This visit has already started"
 NOT_STARTED_YET = "This visit has not started yet"
 FOLLOW_UP_NEEDS_COMPLETED = "A follow-up needs a completed visit"
 PATIENT_DELETED = "The patient of this visit was deleted"
+RANGE_BACKWARDS = "'to' must be the same day as 'from' or later"
+
+
+def list_visits(
+    db: Session,
+    caller: AccessTokenPayload,
+    first_day: date | None = None,
+    last_day: date | None = None,
+    doctor_id: int | None = None,
+    patient_id: int | None = None,
+    statuses: Sequence[AppointmentStatus] = (),
+) -> Sequence[Appointment]:
+    """Visits sorted by time, for calendars and dashboards. Every filter is optional.
+
+    first_day / last_day: hospital dates, both included (the day the visit starts).
+    Whatever filters they send, a patient sees only their own visits and a doctor only the
+    visits with them. Staff and the admin see every visit.
+    """
+    if first_day is not None and last_day is not None and last_day < first_day:
+        raise UnprocessableError(RANGE_BACKWARDS)
+    if caller.role == UserRole.PATIENT:
+        patient_id = caller.user_id
+    elif caller.role == UserRole.DOCTOR:
+        doctor_id = caller.user_id
+
+    statement = (
+        select(Appointment)
+        .options(  # the doctor's and the patient's names, in the same query
+            joinedload(Appointment.doctor).joinedload(Doctor.user),
+            joinedload(Appointment.patient).joinedload(Patient.user),
+        )
+        .order_by(Appointment.scheduled_at, Appointment.id)
+    )
+    if first_day is not None:
+        starts_from = datetime.combine(first_day, time.min, HOSPITAL_TIMEZONE)
+        statement = statement.where(Appointment.scheduled_at >= starts_from)
+    if last_day is not None:
+        next_day = datetime.combine(last_day + timedelta(days=1), time.min, HOSPITAL_TIMEZONE)
+        statement = statement.where(Appointment.scheduled_at < next_day)
+    if doctor_id is not None:
+        statement = statement.where(Appointment.doctor_id == doctor_id)
+    if patient_id is not None:
+        statement = statement.where(Appointment.patient_id == patient_id)
+    if statuses:
+        statement = statement.where(Appointment.status.in_(statuses))
+    return db.scalars(statement).all()
 
 
 # ---------- booking ----------
@@ -163,7 +212,7 @@ def _get_for_change(db: Session, appointment_id: int, caller: AccessTokenPayload
 
 
 def _check_can_change(appointment: Appointment, caller: AccessTokenPayload) -> None:
-    """Staff / admin: any visit. Patient: own visits. Doctor: only a follow-up he booked."""
+    """Staff / admin: any visit. Patient: own visits. Doctor: any visit with them."""
     if caller.role in (UserRole.STAFF, UserRole.ADMIN):
         return
     if caller.role == UserRole.PATIENT:
@@ -171,10 +220,7 @@ def _check_can_change(appointment: Appointment, caller: AccessTokenPayload) -> N
             # 404, not 403: a patient is never told that another patient's visit exists.
             raise NotFoundError(APPOINTMENT_NOT_FOUND)
         return
-    is_own_follow_up = (
-        appointment.type == AppointmentType.FOLLOW_UP and appointment.doctor_id == caller.user_id
-    )
-    if not is_own_follow_up:
+    if appointment.doctor_id != caller.user_id:
         raise ForbiddenError(CANNOT_CHANGE_VISIT)
 
 

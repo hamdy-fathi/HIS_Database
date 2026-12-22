@@ -1,7 +1,7 @@
-"""HTTP endpoints for /appointments: book, reschedule, cancel, complete a visit,
-and the doctor's follow-ups and decisions on a visit.
+"""HTTP endpoints for /appointments: list visits for a calendar, book, reschedule, cancel,
+complete a visit, and the doctor's follow-ups and decisions on a visit.
 
-Which visit a caller may change (own visit, own follow-up) is checked in the service.
+Which visits a caller may see or change (a patient's own, a doctor's own) is checked in the service.
 """
 
 from fastapi import APIRouter, status
@@ -12,12 +12,32 @@ from app.schemas.appointment import (
     AppointmentReschedule,
     ConsultationCreate,
     FollowUpCreate,
+    VisitsFrom,
+    VisitStatuses,
+    VisitsTo,
 )
 from app.schemas.decision import DecisionCreate
 from app.schemas.patient_history import AppointmentRead, DoctorDecisionRead
 from app.services import appointment_service, decision_service
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
+
+
+@router.get("")
+def list_visits(
+    db: DbSession,
+    caller: CurrentUser,
+    first_day: VisitsFrom = None,
+    last_day: VisitsTo = None,
+    doctor_id: int | None = None,
+    patient_id: int | None = None,
+    statuses: VisitStatuses = None,
+) -> list[AppointmentRead]:
+    """Visits for a calendar: a patient gets their own, a doctor theirs, staff / admin all."""
+    visits = appointment_service.list_visits(
+        db, caller, first_day, last_day, doctor_id, patient_id, statuses or ()
+    )
+    return [AppointmentRead.from_appointment(visit) for visit in visits]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

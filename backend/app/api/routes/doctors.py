@@ -1,13 +1,20 @@
-"""HTTP endpoints for /doctors: create (admin), list + free times (anyone signed in),
-a doctor's weekly hours and the Google Calendar their visits are copied into.
-Hours and calendar have two doors: /doctors/me/... for the doctor (id from the token),
-and /doctors/{doctor_id}/... for the admin, who may manage any doctor."""
+"""HTTP endpoints for /doctors: the public list and profiles (anyone, even a visitor), free times
+(anyone signed in), a doctor's visits (the doctor; admin and staff), and the doctor's own
+profile, weekly hours and Google Calendar at /doctors/me/....
+
+What only the admin may do to a doctor (create, edit, photo, hours, calendar) is in admin.py.
+
+Route order matters: every /me route is registered BEFORE the /{doctor_id} route of the same
+shape, else "{doctor_id}" would also match the word "me" (and answer 422, "me" is not a number).
+admin.py is registered after this router for the same reason."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, UploadFile, status
+from fastapi.responses import FileResponse
 
-from app.api.deps import AdminUser, CurrentUser, DbSession, DoctorUser
+from app.api.deps import CurrentUser, DbSession, DoctorUser, FrontDeskUser
+from app.schemas.appointment import VisitsFrom, VisitStatuses, VisitsTo
 from app.schemas.availability import (
     AvailabilityRead,
     AvailabilityWrite,
@@ -15,22 +22,22 @@ from app.schemas.availability import (
     FreeSlotRead,
 )
 from app.schemas.calendar import CalendarRead, CalendarWrite
-from app.schemas.employee import DoctorCreate, DoctorPublicRead, DoctorRead
+from app.schemas.employee import DoctorProfileUpdate, DoctorPublicRead, DoctorRead
 from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize
-from app.services import availability_service, calendar_service, employee_service
+from app.schemas.patient_history import AppointmentRead
+from app.services import (
+    appointment_service,
+    availability_service,
+    calendar_service,
+    employee_service,
+)
 
 router = APIRouter(prefix="/doctors", tags=["doctors"])
-
-
-@router.post("", status_code=status.HTTP_201_CREATED)
-def create_doctor(data: DoctorCreate, db: DbSession, _admin: AdminUser) -> DoctorRead:
-    return DoctorRead.from_user(employee_service.create_doctor(db, data))
 
 
 @router.get("")
 def list_doctors(
     db: DbSession,
-    _user: CurrentUser,
     page: PageNumber = 1,
     page_size: PageSize = DEFAULT_PAGE_SIZE,
 ) -> Page[DoctorPublicRead]:
@@ -41,6 +48,40 @@ def list_doctors(
         page=page,
         page_size=page_size,
     )
+
+
+# ---------- the signed-in doctor's own profile ----------
+
+
+@router.get("/me")
+def get_my_profile(db: DbSession, doctor: DoctorUser) -> DoctorRead:
+    return DoctorRead.from_user(employee_service.get_doctor(db, doctor.user_id).user)
+
+
+@router.put("/me")
+def update_my_profile(data: DoctorProfileUpdate, db: DbSession, doctor: DoctorUser) -> DoctorRead:
+    return DoctorRead.from_user(employee_service.update_own_profile(db, doctor.user_id, data))
+
+
+@router.put("/me/photo")
+def upload_my_photo(photo: UploadFile, db: DbSession, doctor: DoctorUser) -> DoctorRead:
+    """Upload or replace the photo (multipart form, field name "photo")."""
+    return DoctorRead.from_user(employee_service.set_doctor_photo(db, doctor.user_id, photo.file))
+
+
+@router.get("/me/appointments")
+def list_my_appointments(
+    db: DbSession,
+    doctor: DoctorUser,
+    first_day: VisitsFrom = None,
+    last_day: VisitsTo = None,
+    statuses: VisitStatuses = None,
+) -> list[AppointmentRead]:
+    """The doctor's own visits, by time, for the dashboard calendar. No filter = all of them."""
+    visits = appointment_service.list_visits(
+        db, doctor, first_day, last_day, statuses=statuses or ()
+    )
+    return [AppointmentRead.from_appointment(visit) for visit in visits]
 
 
 @router.get("/{doctor_id}/free-times")
@@ -84,7 +125,7 @@ def delete_my_hours(hours_id: int, db: DbSession, doctor: DoctorUser) -> None:
 
 @router.get("/me/calendar")
 def get_my_calendar(db: DbSession, doctor: DoctorUser) -> CalendarRead:
-    return CalendarRead.from_doctor(availability_service.get_doctor(db, doctor.user_id))
+    return CalendarRead.from_doctor(employee_service.get_doctor(db, doctor.user_id))
 
 
 @router.put("/me/calendar")
@@ -98,50 +139,33 @@ def remove_my_calendar(db: DbSession, doctor: DoctorUser) -> None:
     calendar_service.remove_calendar(db, doctor.user_id)
 
 
-# The admin sets any doctor's calendar. Must stay AFTER the /me/calendar routes: here
-# "{doctor_id}" would also match the word "me" (and answer 422, "me" is not a number).
-@router.get("/{doctor_id}/calendar")
-def get_doctor_calendar(doctor_id: int, db: DbSession, _admin: AdminUser) -> CalendarRead:
-    return CalendarRead.from_doctor(availability_service.get_doctor(db, doctor_id))
+# ---------- any doctor, by id (all AFTER the /me routes, see the top of this file) ----------
 
 
-@router.put("/{doctor_id}/calendar")
-def set_doctor_calendar(
-    doctor_id: int, data: CalendarWrite, db: DbSession, _admin: AdminUser
-) -> CalendarRead:
-    updated = calendar_service.set_calendar(db, doctor_id, data.calendar_id)
-    return CalendarRead.from_doctor(updated)
+@router.get("/{doctor_id}")
+def get_doctor_profile(doctor_id: int, db: DbSession) -> DoctorPublicRead:
+    """The public profile. No sign-in needed: the home page shows the department's doctors."""
+    return DoctorPublicRead.from_user(employee_service.get_doctor(db, doctor_id).user)
 
 
-@router.delete("/{doctor_id}/calendar", status_code=status.HTTP_204_NO_CONTENT)
-def remove_doctor_calendar(doctor_id: int, db: DbSession, _admin: AdminUser) -> None:
-    calendar_service.remove_calendar(db, doctor_id)
+@router.get("/{doctor_id}/photo")
+def get_doctor_photo(doctor_id: int, db: DbSession) -> FileResponse:
+    """Public, like the profile it belongs to."""
+    return FileResponse(employee_service.get_doctor_photo_path(db, doctor_id))
 
 
-# The admin manages any doctor's weekly hours: the same rules as the doctor's own routes above.
-# Also AFTER the /me/availability routes, for the same reason as the calendar routes.
-@router.get("/{doctor_id}/availability")
-def list_doctor_hours(doctor_id: int, db: DbSession, _admin: AdminUser) -> list[AvailabilityRead]:
-    windows = availability_service.list_hours(db, doctor_id)
-    return [AvailabilityRead.from_availability(window) for window in windows]
-
-
-@router.post("/{doctor_id}/availability", status_code=status.HTTP_201_CREATED)
-def add_doctor_hours(
-    doctor_id: int, data: AvailabilityWrite, db: DbSession, _admin: AdminUser
-) -> AvailabilityRead:
-    window = availability_service.add_hours(db, doctor_id, data)
-    return AvailabilityRead.from_availability(window)
-
-
-@router.put("/{doctor_id}/availability/{hours_id}")
-def update_doctor_hours(
-    doctor_id: int, hours_id: int, data: AvailabilityWrite, db: DbSession, _admin: AdminUser
-) -> AvailabilityRead:
-    window = availability_service.update_hours(db, doctor_id, hours_id, data)
-    return AvailabilityRead.from_availability(window)
-
-
-@router.delete("/{doctor_id}/availability/{hours_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_doctor_hours(doctor_id: int, hours_id: int, db: DbSession, _admin: AdminUser) -> None:
-    availability_service.delete_hours(db, doctor_id, hours_id)
+@router.get("/{doctor_id}/appointments")
+def list_doctor_appointments(
+    doctor_id: int,
+    db: DbSession,
+    caller: FrontDeskUser,
+    first_day: VisitsFrom = None,
+    last_day: VisitsTo = None,
+    statuses: VisitStatuses = None,
+) -> list[AppointmentRead]:
+    """Any doctor's visits, by time (admin, staff). Same answer as the doctor's own list."""
+    employee_service.get_doctor(db, doctor_id)  # 404 for an unknown doctor, not an empty list
+    visits = appointment_service.list_visits(
+        db, caller, first_day, last_day, doctor_id=doctor_id, statuses=statuses or ()
+    )
+    return [AppointmentRead.from_appointment(visit) for visit in visits]

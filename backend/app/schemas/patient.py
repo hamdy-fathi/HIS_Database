@@ -6,7 +6,7 @@ from pydantic import StringConstraints
 
 from app.models.patient import BloodType
 from app.models.user import User
-from app.schemas.user import PersonRead, Phone, UserCreate
+from app.schemas.user import PersonRead, Phone, UserCreate, photo_url_for
 
 Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 
@@ -48,12 +48,5 @@ class PatientRead(PersonRead):
             address=user.patient.address,
             emergency_phone=user.patient.emergency_phone,
             blood_type=user.patient.blood_type,
-            photo_url=_photo_url(user, photo_path or f"/patients/{user.id}/photo"),
+            photo_url=photo_url_for(user, photo_path or f"/patients/{user.id}/photo"),
         )
-
-
-def _photo_url(user: User, photo_path: str) -> str | None:
-    if not user.has_photo:
-        return None
-    # The key changes when the photo is replaced, so the browser never shows an old cached photo.
-    return f"{photo_path}?v={user.photo_key}"

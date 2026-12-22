@@ -28,6 +28,8 @@ class AppointmentRead(BaseModel):
     status: AppointmentStatus
     doctor_id: int
     doctor_name: str
+    patient_id: int | None  # None = the patient's record was deleted; the visit stays
+    patient_name: str | None
     scheduled_at: datetime
     ends_at: datetime
     follow_up_of_id: int | None  # the earlier visit, when this one is a follow-up
@@ -44,6 +46,8 @@ class AppointmentRead(BaseModel):
             status=appointment.status,
             doctor_id=appointment.doctor_id,
             doctor_name=_doctor_name(appointment.doctor),
+            patient_id=appointment.patient_id,
+            patient_name=appointment.patient.user.full_name if appointment.patient else None,
             scheduled_at=appointment.scheduled_at,
             ends_at=appointment.ends_at,
             follow_up_of_id=appointment.follow_up_of_id,

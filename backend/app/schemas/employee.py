@@ -1,13 +1,16 @@
-"""Request / response shapes for creating employees: doctors and staff (admin only)."""
+"""Request / response shapes for employees: doctors and staff.
+
+The admin creates and edits them. A doctor edits a small part of their own profile.
+"""
 
 from decimal import Decimal
 from typing import Annotated, Any, Self
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models.user import User, UserRole
 from app.schemas.auth import Email, Password
-from app.schemas.user import PersonRead, UserCreate
+from app.schemas.user import PersonRead, Phone, UserCreate, photo_url_for
 
 # Login only lower-cases the email. A NEW email must also look like one: text@text.text, no spaces.
 NewEmail = Annotated[Email, StringConstraints(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
@@ -32,16 +35,42 @@ Bio = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_
 # ---------- input ----------
 
 
-class EmployeeCreate(UserCreate):
-    """users columns + login (auth_accounts) + salary. Shared by doctors and staff."""
+class EmployeeUpdate(UserCreate):
+    """What the admin may edit on any employee: users columns + login email + salary.
+
+    No password: it is chosen when the account is created, and changed only by its owner.
+    """
 
     email: NewEmail
-    password: Password
     salary: Salary
 
 
-class DoctorCreate(EmployeeCreate):
+class EmployeeCreate(EmployeeUpdate):
+    """EmployeeUpdate + the first password. Shared by doctors and staff."""
+
+    password: Password
+
+
+class DoctorUpdate(EmployeeUpdate):
+    """The admin's edit form: every field again, with the same rules as creating."""
+
     specialty: Specialty
+    bio: Bio | None = None
+
+
+class DoctorCreate(DoctorUpdate, EmployeeCreate):
+    """Every DoctorUpdate field + the first password."""
+
+
+class DoctorProfileUpdate(BaseModel):
+    """What a doctor may change in their own profile.
+
+    Name, national ID, specialty and salary are hospital records: only the admin edits them.
+    """
+
+    model_config = ConfigDict(extra="forbid")  # e.g. "salary" -> 422
+
+    phone: Phone
     bio: Bio | None = None
 
 
@@ -70,8 +99,11 @@ class EmployeeRead(PersonRead):
 
 
 class DoctorRead(EmployeeRead):
+    """The full record: for the admin, and for the doctor about themselves."""
+
     specialty: str
     bio: str | None
+    photo_url: str | None  # None = no photo
 
     @classmethod
     def from_user(cls, user: User) -> Self:
@@ -80,11 +112,12 @@ class DoctorRead(EmployeeRead):
             salary=user.doctor.salary,
             specialty=user.doctor.specialty,
             bio=user.doctor.bio,
+            photo_url=_doctor_photo_url(user),
         )
 
 
 class DoctorPublicRead(BaseModel):
-    """What any signed-in user may see about a doctor, to choose one for a visit.
+    """The public profile: what anyone, even a visitor, may see to choose a doctor.
 
     Never salary, nid, phone or email.
     """
@@ -93,6 +126,7 @@ class DoctorPublicRead(BaseModel):
     full_name: str
     specialty: str
     bio: str | None
+    photo_url: str | None  # None = no photo
 
     @classmethod
     def from_user(cls, user: User) -> Self:
@@ -101,7 +135,13 @@ class DoctorPublicRead(BaseModel):
             full_name=user.full_name,
             specialty=user.doctor.specialty,
             bio=user.doctor.bio,
+            photo_url=_doctor_photo_url(user),
         )
+
+
+def _doctor_photo_url(user: User) -> str | None:
+    """Everyone loads a doctor's photo from the same public URL."""
+    return photo_url_for(user, f"/doctors/{user.id}/photo")
 
 
 class StaffRead(EmployeeRead):

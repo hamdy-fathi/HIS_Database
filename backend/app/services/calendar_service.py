@@ -18,7 +18,7 @@ from app.core.config import HOSPITAL_TIMEZONE
 from app.core.errors import ServiceUnavailableError, UnprocessableError
 from app.models.appointment import Appointment, AppointmentStatus, AppointmentType
 from app.models.doctor import Doctor
-from app.services.availability_service import get_doctor
+from app.services.employee_service import get_doctor
 
 logger = logging.getLogger(__name__)
 

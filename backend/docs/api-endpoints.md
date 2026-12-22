@@ -89,24 +89,45 @@ Sending the contact form needs no sign-in.
 | `GET` | `/patients/me/operations?page=1&page_size=10` | patient | 200 |
 | `GET` | `/patients/me/files?page=1&page_size=10` | patient | 200 |
 | `GET` | `/patients/me/files/{file_id}` | patient | 200 (download) |
-| `POST` | `/doctors` | admin | 201 |
-| `GET` | `/doctors?page=1&page_size=10` | signed in (any role) | 200 (name, specialty, bio) |
+| `GET` | `/doctors?page=1&page_size=10` | anyone (no sign-in) | 200 (public profiles) |
+| `GET` | `/doctors/{doctor_id}` | anyone (no sign-in) | 200 (public profile) |
+| `GET` | `/doctors/{doctor_id}/photo` | anyone (no sign-in) | 200 (image) |
+| `GET` `PUT` | `/doctors/me` | doctor | 200 (own full record / edit phone + bio) |
+| `PUT` | `/doctors/me/photo` | doctor | 200 |
+| `GET` | `/doctors/me/appointments` | doctor | 200 (all their visits, for the dashboard) |
+| `GET` | `/doctors/{doctor_id}/appointments` | admin, staff | 200 (all that doctor's visits) |
 | `GET` | `/doctors/{doctor_id}/free-times?date=2026-12-23` | signed in (any role) | 200 |
 | `GET` `POST` | `/doctors/me/availability` | doctor | 200 / 201 |
 | `PUT` `DELETE` | `/doctors/me/availability/{hours_id}` | doctor | 200 / 204 |
-| `GET` `POST` | `/doctors/{doctor_id}/availability` | admin | 200 / 201 |
-| `PUT` `DELETE` | `/doctors/{doctor_id}/availability/{hours_id}` | admin | 200 / 204 |
-| `POST` | `/staff` | admin | 201 |
 | `GET` | `/doctors/me/calendar` | doctor | 200 |
 | `PUT` | `/doctors/me/calendar` | doctor | 200 |
 | `DELETE` | `/doctors/me/calendar` | doctor | 204 |
-| `GET` | `/doctors/{doctor_id}/calendar` | admin | 200 |
-| `PUT` | `/doctors/{doctor_id}/calendar` | admin | 200 |
-| `DELETE` | `/doctors/{doctor_id}/calendar` | admin | 204 |
+| `GET` | `/appointments?from=2026-12-21&to=2026-12-27` | signed in (any role) | 200 (visits: own, or all for staff / admin) |
+| `POST` | `/appointments` | patient, staff, admin | 201 |
+| `PATCH` | `/appointments/{id}/reschedule` | patient (own), doctor (own), staff, admin | 200 |
+| `POST` | `/appointments/{id}/cancel` | patient (own), doctor (own), staff, admin | 200 |
 | `POST` | `/contact-inquiries` | anyone (no sign-in) | 201 |
 | `GET` | `/contact-inquiries?page=1&page_size=10&status=new` | admin, staff | 200 |
 | `GET` | `/contact-inquiries/{id}` | admin, staff | 200 |
 | `PATCH` | `/contact-inquiries/{id}` | admin, staff | 200 |
+
+### Admin only (the **admin** group in `/docs`)
+
+Anyone else gets **403**. The URLs stay under `/doctors` and `/staff`; only the group is the admin's own.
+The admin may also call every endpoint above that names another role.
+
+| Method | URL | Who | Success |
+| --- | --- | --- | --- |
+| `POST` | `/doctors` | admin | 201 |
+| `GET` | `/doctors/{doctor_id}/record` | admin | 200 (full record) |
+| `PUT` | `/doctors/{doctor_id}` | admin | 200 |
+| `PUT` | `/doctors/{doctor_id}/photo` | admin | 200 |
+| `GET` `POST` | `/doctors/{doctor_id}/availability` | admin | 200 / 201 |
+| `PUT` `DELETE` | `/doctors/{doctor_id}/availability/{hours_id}` | admin | 200 / 204 |
+| `POST` | `/staff` | admin | 201 |
+| `GET` | `/doctors/{doctor_id}/calendar` | admin | 200 |
+| `PUT` | `/doctors/{doctor_id}/calendar` | admin | 200 |
+| `DELETE` | `/doctors/{doctor_id}/calendar` | admin | 204 |
 
 ---
 
@@ -735,7 +756,8 @@ Staff sign in with accounts made by an admin. Only `admin` can call these (other
   "email": "dina.adel@renal.test",
   "salary": "25000.00",
   "specialty": "Nephrology",
-  "bio": "Consultant nephrologist"
+  "bio": "Consultant nephrologist",
+  "photo_url": null
 }
 ```
 
@@ -812,7 +834,7 @@ Every list: `?page=1&page_size=10` (`page` 1–1,000,000, `page_size` 1–100), 
 | URL | One item |
 | --- | --- |
 | `/patients/me` | the patient object (section 6); `photo_url` is `/patients/me/photo?v=…` |
-| `/patients/me/appointments` | `id, type, status, doctor_id, doctor_name, scheduled_at, ends_at, follow_up_of_id, outcome, notes, price_paid (EGP), booked_at` |
+| `/patients/me/appointments` | `id, type, status, doctor_id, doctor_name, patient_id, patient_name, scheduled_at, ends_at, follow_up_of_id, outcome, notes, price_paid (EGP), booked_at` |
 | `/patients/me/decisions` | `id, appointment_id, doctor_id, doctor_name, decision_type, sessions_per_week, duration_minutes, end_date, operation_name, notes, created_at` |
 | `/patients/me/dialysis-sessions` | `id, schedule_id, session_date, status, doctor_id, doctor_name, machine_id, started_at, ended_at, pre_weight_kg, post_weight_kg (kg), pre_bp_systolic, pre_bp_diastolic, post_bp_systolic, post_bp_diastolic (mmHg), fluid_removed_ml (mL), notes` |
 | `/patients/me/operations` | `id, decision_id, operation_name, scheduled_at, status, outcome, notes, team: [{doctor_id, doctor_name, team_role}]` |
@@ -943,3 +965,160 @@ to `POST /appointments`.
   { "starts_at": "2026-12-23T09:30:00+02:00", "ends_at": "2026-12-23T10:00:00+02:00" }
 ]
 ```
+
+---
+
+## 14. Doctor profile
+
+Three views of a doctor:
+
+| View | Who | Fields |
+| --- | --- | --- |
+| Public profile | anyone, even a visitor (the home page lists the doctors) | `id, full_name, specialty, bio, photo_url` |
+| Full record | the doctor about themselves (`/doctors/me`), the admin about anyone (`/doctors/{id}/record`) | `id, full_name, nid, sex, birth_date, phone, role, email, salary, specialty, bio, photo_url` |
+| Photo | anyone | the image at `photo_url` |
+
+`photo_url` is `null` when there is no photo. Otherwise it looks like `/doctors/9/photo?v=3f2a….png`: put the API
+address in front and use it in `<img src>`. The `?v=` part changes with every new photo, so the browser never shows an
+old cached one.
+
+### `GET /doctors/{doctor_id}` — public profile, no sign-in
+
+**200**
+
+```json
+{ "id": 9, "full_name": "Dina Adel", "specialty": "Nephrology", "bio": "Consultant nephrologist", "photo_url": null }
+```
+
+**404** `Doctor not found` (also for the id of someone who isn't a doctor). `GET /doctors` returns a page of these.
+
+### `GET /doctors/me` — role `doctor`: their own full record
+
+**200** — the full record (same as the `POST /doctors` answer in section 9).
+
+### `PUT /doctors/me` — role `doctor`: edit their own phone and bio
+
+```json
+{ "phone": "01001234567", "bio": "Consultant nephrologist, transplant follow-up" }
+```
+
+`bio` may be `null` or left out (it is then cleared). **200** — the full record.
+Name, national ID, specialty, salary and email are hospital records: only the admin edits them. Sending one → **422**.
+
+### `PUT /doctors/{doctor_id}` — role `admin`: edit everything
+
+The same body as `POST /doctors` **without** `password`, with the same rules. Load the form from
+`GET /doctors/{doctor_id}/record` (admin) first.
+
+```json
+{
+  "full_name": "Dina Adel", "nid": "28503020101234", "sex": "female", "birth_date": "1985-03-02",
+  "phone": "01001234567", "email": "dina.adel@renal.test", "salary": 26000,
+  "specialty": "Nephrology", "bio": "Consultant nephrologist"
+}
+```
+
+| Result | When |
+| --- | --- |
+| **200** | the full record. A new email is the doctor's new sign-in email. |
+| **404** `Doctor not found` | unknown doctor |
+| **409** `A person with this national ID already exists` / `This email is already used by another account` | taken by someone else |
+| **422** | a field breaks a rule, or `password` was sent (not changed here) |
+
+### `PUT /doctors/me/photo` (doctor) and `PUT /doctors/{doctor_id}/photo` (admin)
+
+Exactly like the patient photo (section 6): `multipart/form-data`, field name `photo`, JPG / PNG / WebP, up to 5 MB.
+**200** — the full record with the new `photo_url`. **413** too big, **415** not an image. The old photo is deleted.
+
+### `GET /doctors/{doctor_id}/photo` — anyone
+
+**200** — the image. **404** `This doctor has no photo`.
+
+---
+
+## 15. Visits for a calendar or dashboard
+
+All three lists answer the same thing: an array of visits sorted by time (not paged).
+
+| Who | Call | Gets |
+| --- | --- | --- |
+| doctor | `GET /doctors/me/appointments` | all their own visits |
+| admin, staff | `GET /doctors/{doctor_id}/appointments` | all that doctor's visits (**404** `Doctor not found`) |
+| anyone signed in | `GET /appointments` | see the table below |
+
+Optional filters, the same on all three (left out = no limit):
+
+| Filter | Example | Note |
+| --- | --- | --- |
+| `from`, `to` | `?from=2026-12-21&to=2026-12-27` | the day the visit starts, hospital dates, both days included. Use the days the calendar shows. |
+| `status` | `&status=booked&status=completed` | repeat it for several. Left out = every status, cancelled too |
+
+### `GET /appointments` — any signed-in user
+
+**What you get depends on who you are:**
+
+| Role | Sees |
+| --- | --- |
+| patient | only their own visits |
+| doctor | only the visits with them |
+| staff, admin | every visit |
+
+Two more optional filters here, besides `from`, `to` and `status`:
+
+| Filter | Example | Note |
+| --- | --- | --- |
+| `doctor_id` | `?doctor_id=9` | one doctor's visits (staff / admin) |
+| `patient_id` | `?patient_id=12` | one patient's visits (a doctor: only among their own visits) |
+
+A patient or a doctor can't widen what they see: a `patient_id` from a patient, or a `doctor_id` from a doctor,
+is replaced by their own.
+
+**200** (the same for all three lists)
+
+```json
+[
+  {
+    "id": 31,
+    "type": "consultation",
+    "status": "booked",
+    "doctor_id": 9,
+    "doctor_name": "Dina Adel",
+    "patient_id": 12,
+    "patient_name": "Mariam Nabil",
+    "scheduled_at": "2026-12-23T09:00:00+02:00",
+    "ends_at": "2026-12-23T09:30:00+02:00",
+    "follow_up_of_id": null,
+    "outcome": null,
+    "notes": null,
+    "price_paid": null,
+    "booked_at": "2026-12-22T14:05:12+02:00"
+  }
+]
+```
+
+`type`: `consultation` or `follow_up`. `status`: `booked`, `completed` or `cancelled`.
+`patient_id` and `patient_name` are `null` if the patient's record was deleted (the visit stays).
+
+| Fail | When |
+| --- | --- |
+| **401** | not signed in |
+| **403** | the wrong role for that list (e.g. a doctor on `/doctors/{another_id}/appointments`) |
+| **422** `'to' must be the same day as 'from' or later` | `to` before `from` |
+| **422** (Shape B) | `from` or `to` not a date, unknown `status` |
+
+### Changing a visit from the dashboard
+
+| Action | Request | Who |
+| --- | --- | --- |
+| Reschedule | `PATCH /appointments/{id}/reschedule` with `{ "scheduled_at": "2026-12-23T10:30:00+02:00" }` | the patient (own visit), **the doctor (any visit with them)**, staff, admin |
+| Cancel | `POST /appointments/{id}/cancel` (no body) | the same |
+
+`scheduled_at` must be one of the doctor's free times (`GET /doctors/{doctor_id}/free-times?date=…`). The visit keeps
+its doctor. Both answer **200** with the visit (same shape as above), and the doctor's Google Calendar follows.
+
+| Fail | `message` |
+| --- | --- |
+| **403** | `You can't change this visit` (a doctor, on another doctor's visit) |
+| **404** | `Appointment not found` (also a patient on another patient's visit) |
+| **409** | `This time is not free. Choose one of the doctor's free times.` |
+| **409** | `Only a booked visit can be changed` / `This visit has already started` |

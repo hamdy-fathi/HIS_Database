@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    admin,
     appointments,
     auth,
     contact_inquiries,
@@ -17,7 +18,6 @@ from app.api.routes import (
     health,
     patients,
     patients_me,
-    staff,
 )
 from app.core import google_calendar
 from app.core.config import settings
@@ -54,7 +54,7 @@ register_exception_handlers(app)
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(doctors.router)
-app.include_router(staff.router)
+app.include_router(admin.router)  # after doctors: "/doctors/me/..." is not "/{doctor_id}/..."
 app.include_router(patients_me.router)  # before patients: "/patients/me" is not "/{patient_id}"
 app.include_router(patients.router)
 app.include_router(appointments.router)
