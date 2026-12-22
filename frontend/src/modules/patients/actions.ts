@@ -2,10 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireStaff } from "@/modules/auth/api";
-import { createPatient, deletePatient, updatePatient, uploadPatientPhoto } from "@/modules/patients/api";
-import { getEditPatientUrl, getPatientsListUrl, parsePage, parsePatientId } from "@/modules/patients/list-url";
-import type { PatientInput } from "@/modules/patients/types";
+import { requireAccess } from "@/modules/auth/api";
+import { createPatient, deletePatient, getPatients, updatePatient, uploadPatientPhoto } from "@/modules/patients/api";
+import {
+  getEditPatientUrl,
+  getPatientsListUrl,
+  getPatientUrl,
+  parsePage,
+  parsePatientId,
+} from "@/modules/patients/list-url";
+import type { PatientInput, PatientSummary } from "@/modules/patients/types";
 import { readPatientForm, type PatientFieldErrors } from "@/modules/patients/validation";
 
 export type PatientFormState = {
@@ -21,7 +27,7 @@ export async function registerPatientAction(
   _state: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  await requireStaff();
+  await requireAccess("editPatients");
 
   const { values, photo, errors } = readPatientForm(formData);
   if (Object.keys(errors).length > 0) return { errors, values };
@@ -46,7 +52,7 @@ export async function updatePatientAction(
   _state: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  await requireStaff();
+  await requireAccess("editPatients");
 
   const { values, photo, errors } = readPatientForm(formData);
   if (Object.keys(errors).length > 0) return { errors, values };
@@ -59,7 +65,8 @@ export async function updatePatientAction(
     if (photoError) return { errors: { photo: `The details were saved, but not the photo: ${photoError}` }, values };
   }
 
-  revalidatePath("/patients");
+  revalidatePath("/", "layout"); // the name and photo also show on visits, sessions and the profile
+  if (formData.get("returnTo") === "profile") redirect(`${getPatientUrl(patientId)}?done=saved`);
   redirect(
     getPatientsListUrl({
       page: parsePage(formData.get("returnPage")),
@@ -69,14 +76,19 @@ export async function updatePatientAction(
   );
 }
 
+export type DeletePatientState = { error: string | null };
+
 // Called from the delete confirmation dialog's form (fields: patientId, returnPage).
-export async function deletePatientAction(formData: FormData): Promise<void> {
-  await requireStaff();
+// A patient with medical history can't be deleted: the dialog shows the reason and stays open.
+export async function deletePatientAction(_state: DeletePatientState, formData: FormData): Promise<DeletePatientState> {
+  await requireAccess("deletePatients");
 
   const patientId = parsePatientId(formData.get("patientId"));
   if (patientId === null) throw new Error("Invalid patient ID");
 
-  await deletePatient(patientId);
+  const error = await deletePatient(patientId);
+  if (error) return { error };
+
   revalidatePath("/patients");
   redirect(
     getPatientsListUrl({
@@ -85,4 +97,14 @@ export async function deletePatientAction(formData: FormData): Promise<void> {
       patientId,
     }),
   );
+}
+
+// The patient picker's search, by name or ID. Returns only what the picker shows.
+export async function searchPatientsAction(query: string): Promise<{ patients: PatientSummary[]; total: number }> {
+  await requireAccess("viewPatients");
+  const { patients, totalPatients } = await getPatients({ page: 1, query: query.trim() });
+  return {
+    patients: patients.slice(0, 6).map(({ id, fullName, sex, photoUrl }) => ({ id, fullName, sex, photoUrl })),
+    total: totalPatients,
+  };
 }

@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { getButtonClasses } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
+import { SearchForm } from "@/components/ui/SearchForm";
+import { getCurrentUser } from "@/modules/auth/api";
+import { can } from "@/modules/auth/permissions";
 import { getPatientById, getPatients } from "@/modules/patients/api";
 import { PatientsEmptyState } from "@/modules/patients/components/PatientsEmptyState";
-import { PatientsPagination } from "@/modules/patients/components/PatientsPagination";
 import { PatientsStatusBanner } from "@/modules/patients/components/PatientsStatusBanner";
 import { PatientsTable } from "@/modules/patients/components/PatientsTable";
-import { getPatientsListUrl, parsePage, parsePatientId } from "@/modules/patients/list-url";
+import { getPatientsListUrl, parsePage, parsePatientId, parseQuery } from "@/modules/patients/list-url";
 
 type PatientsListViewProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -18,7 +21,8 @@ const STATUSES = ["created", "updated", "deleted"] as const;
 // inside <Suspense>: that keeps the URL out of the shared App Shell (Next.js instant navigation).
 export async function PatientsListView({ searchParams }: PatientsListViewProps) {
   const params = await searchParams;
-  const result = await getPatients({ page: parsePage(params.page) });
+  const query = parseQuery(params.q);
+  const [user, result] = await Promise.all([getCurrentUser(), getPatients({ page: parsePage(params.page), query })]);
 
   // ?updated=1025 (or created / deleted) after a save: say what happened and highlight the row.
   const status = STATUSES.find((name) => parsePatientId(params[name]) !== null);
@@ -26,7 +30,9 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
   const statusPatient =
     status && status !== "deleted" && statusPatientId ? await getPatientById(statusPatientId) : null;
 
-  const description = `${result.totalPatients} registered, newest first.`;
+  const description = query
+    ? `${result.totalPatients} found for “${query}”.`
+    : `${result.totalPatients} registered, newest first.`;
 
   return (
     <>
@@ -40,20 +46,24 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
         }
       />
 
+      <SearchForm action="/patients" label="Name or ID" query={query} />
+
       <div className="animate-rise [animation-delay:60ms]">
         <PatientsTable
           patients={result.patients}
           page={result.page}
           highlightedPatientId={statusPatient?.id}
           arrivedPatientId={status === "created" ? statusPatient?.id : null}
-          emptyState={<PatientsEmptyState />}
+          canDelete={can(user, "deletePatients")}
+          emptyState={<PatientsEmptyState query={query} />}
         />
-        <PatientsPagination
+        <Pagination
           page={result.page}
           totalPages={result.totalPages}
-          totalPatients={result.totalPatients}
+          totalItems={result.totalPatients}
           firstIndex={result.firstIndex}
           shownCount={result.patients.length}
+          getHref={(page) => getPatientsListUrl({ query, page })}
         />
       </div>
 
@@ -62,7 +72,7 @@ export async function PatientsListView({ searchParams }: PatientsListViewProps) 
           status={status}
           patientId={statusPatientId}
           patientName={statusPatient?.fullName ?? null}
-          dismissHref={getPatientsListUrl({ page: result.page })}
+          dismissHref={getPatientsListUrl({ query, page: result.page })}
         />
       )}
     </>

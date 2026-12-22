@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { AppHeader } from "@/components/layout/AppHeader";
-import { CurrentStaffName } from "@/modules/auth/components/CurrentStaffName";
-import { LogoutButton } from "@/modules/auth/components/LogoutButton";
+import { HeaderScene } from "@/components/layout/HeaderScene";
+import { isMockMode } from "@/mocks/mode";
+import { CurrentUserName } from "@/modules/auth/components/CurrentUserName";
+import { UserNavigation } from "@/modules/auth/components/UserNavigation";
 
 type MainLayoutProps = {
   children: React.ReactNode;
@@ -14,16 +16,26 @@ export default function MainLayout({ children, scene }: MainLayoutProps) {
   return (
     <div className="flex min-h-full flex-col">
       <AppHeader
-        staff={
+        navigation={
           <Suspense>
-            <CurrentStaffName />
+            <UserNavigation />
           </Suspense>
         }
-        logout={<LogoutButton />}
-        scene={scene}
+        account={
+          <Suspense>
+            <CurrentUserName />
+          </Suspense>
+        }
+        note={isMockMode && "Demo on made-up data"}
+        scene={
+          <Suspense>
+            <HeaderScene>{scene}</HeaderScene>
+          </Suspense>
+        }
       />
-      {/* relative: keeps absolutely positioned screen-reader labels inside the page. */}
-      <main className="relative mx-auto w-full max-w-[1500px] flex-1 px-[3.4%] pt-7 pb-16">{children}</main>
+      {/* relative: keeps absolutely positioned screen-reader labels inside the page.
+          has-[…]: with a toast up, the page scrolls far enough to bring its last button clear of it. */}
+      <main className="page-column relative flex-1 pt-7 pb-16 has-[[role=status]]:pb-28">{children}</main>
     </div>
   );
 }

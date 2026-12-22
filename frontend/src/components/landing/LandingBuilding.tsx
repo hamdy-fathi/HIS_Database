@@ -67,7 +67,7 @@ const floors = [
 // "One building, three floors": the three parts of HIS drawn as the floors of the department.
 export function LandingBuilding() {
   return (
-    <section id="building" aria-labelledby="building-title" className="scroll-mt-4 bg-wall px-[5%] pt-24 text-ink">
+    <section id="building" aria-labelledby="building-title" className="scroll-mt-4 bg-wall px-[5%] pt-16 text-ink">
       <h2 id="building-title" className="text-center font-display text-[clamp(2.6rem,5.2vw,5rem)] leading-[1.02] font-bold">
         One building, three floors
       </h2>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Chair } from "@/components/illustrations/Chair";
 import { Doors } from "@/components/illustrations/Doors";
 import { Person, type PersonFigure } from "@/components/illustrations/Person";
-import { onPatientLeaving } from "@/modules/patients/waiting-room";
+import { onPatientLeaving, onPatientStaying } from "@/modules/patients/waiting-room";
 
 type Seat = { id: number; firstName: string; figure: PersonFigure };
 
@@ -68,6 +68,18 @@ export function WaitingRoomStrip({ seats, arrivingId }: WaitingRoomStripProps) {
         setWalker({ seat: seated[index], from: seatX(seats.findIndex((seat) => seat.id === patientId)), to: DOOR_X });
       }),
     [seated, seats],
+  );
+
+  // The database refused the delete: they come back to their chair.
+  useEffect(
+    () =>
+      onPatientStaying((patientId) => {
+        const seat = seats.find((candidate) => candidate.id === patientId);
+        if (!seat) return;
+        setWalker(null);
+        setSeated((current) => (current.some((other) => other.id === patientId) ? current : [...current, seat]));
+      }),
+    [seats],
   );
 
   // The row the pointer or keyboard is on lifts its person and lights their plate.

@@ -27,8 +27,9 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
       actions={
         <>
           <Button onClick={retry}>Try again</Button>
-          <Link href="/patients" className={getButtonClasses({ variant: "quiet" })}>
-            Go to patients
+          {/* The login page sends people who are signed in to their own start page. */}
+          <Link href="/login" className={getButtonClasses({ variant: "quiet" })}>
+            Go to my start page
           </Link>
         </>
       }

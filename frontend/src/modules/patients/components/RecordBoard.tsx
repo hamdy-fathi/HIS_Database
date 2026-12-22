@@ -1,6 +1,6 @@
-import { formatDate } from "@/modules/patients/format";
+import { formatDate } from "@/lib/dates";
 import { getRecordCompleteness } from "@/modules/patients/record";
-import { PatientPhoto } from "@/modules/patients/components/PatientPhoto";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { RecordKidney } from "@/modules/patients/components/RecordKidney";
 import type { PatientInput } from "@/modules/patients/types";
 
@@ -29,7 +29,7 @@ export function RecordBoard({ draft, photoUrl, patientId, isSaving }: RecordBoar
   return (
     <div className="relative">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 border-[10px] border-wood bg-paper p-4 text-ink outline-2 outline-wood-dark">
-        <PatientPhoto photoUrl={photoUrl} patientName={name || "New patient"} size="medium" />
+        <PersonPhoto photoUrl={photoUrl} name={name || "New patient"} size="medium" />
         <div className="flex min-w-0 flex-col leading-snug">
           <p className={name ? "font-display text-2xl leading-tight font-bold" : "font-display text-2xl leading-tight text-muted"}>
             {name || "Full name"}

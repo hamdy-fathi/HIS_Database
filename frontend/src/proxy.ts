@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_COOKIE, API_URL, AUTH_COOKIE_OPTIONS, REFRESH_COOKIE, readAuthCookies } from "@/lib/api-client";
+import { isMockMode } from "@/mocks/mode";
 
 // The access cookie lasts 15 minutes, the refresh cookie 7 days. When only the refresh cookie is
 // left, swap it for new ones here, before the page renders: pages can't set cookies themselves.
 export async function proxy(request: NextRequest) {
+  if (isMockMode) return NextResponse.next(); // no API to refresh a token with
+
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   if (request.cookies.has(ACCESS_COOKIE) || !refreshToken) return NextResponse.next();
 

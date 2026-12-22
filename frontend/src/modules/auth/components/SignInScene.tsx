@@ -15,9 +15,11 @@ const WAITING: PersonFigure[] = [
 
 // The department's double doors, beside the sign-in form. They swing open while you are being
 // signed in: the page sets aria-busy on the form, and the leaves read it through `group-has`.
+// The whole drawing fits its panel, and the walls run on past its sides; only the short panel of
+// small screens cuts off the top.
 export function SignInScene() {
   return (
-    <svg viewBox="0 0 800 850" preserveAspectRatio="xMidYMax slice" aria-hidden="true" className="absolute inset-0 size-full">
+    <svg viewBox="0 0 800 850" preserveAspectRatio="xMidYMax meet" aria-hidden="true" className="absolute inset-x-0 bottom-0 h-full w-full overflow-visible max-lg:h-[150%]">
       <RoomWalls width={3200} x={-1200} dadoTop={520} floorTop={780} height={850} />
       <DepartmentSign x={400} y={150} english={DEPARTMENT_NAME} arabic={DEPARTMENT_NAME_ARABIC} />
       <Doors x={400} floor={780} width={330} height={540} openClassName="group-has-[form[aria-busy=true]]:scale-x-[0.16]">

@@ -36,14 +36,15 @@ export function LandingTour({ children }: LandingTourProps) {
       section.style.setProperty("--sky", sky);
     }
 
-    // Each room's drawing is framed on what matters in it: wide screens see the whole room,
-    // narrow ones a column around the room's focus (data-focus, in drawing units).
+    // Each room's drawing is framed on what matters in it: wide screens see the whole room, narrow
+    // ones fill the screen with a column around the room's focus (data-focus, in drawing units).
     function frame() {
       const narrow = window.innerWidth < 760;
       const tall = window.innerWidth / window.innerHeight < 1.2;
       for (const drawing of section!.querySelectorAll<SVGSVGElement>("svg[data-focus]")) {
         const focus = Number(drawing.dataset.focus);
         drawing.setAttribute("viewBox", narrow ? `${focus - 380} -600 760 1400` : tall ? `${focus - 620} -200 1000 1000` : "0 0 1440 800");
+        drawing.setAttribute("preserveAspectRatio", narrow || tall ? "xMidYMax slice" : "xMidYMax meet");
       }
       update();
     }

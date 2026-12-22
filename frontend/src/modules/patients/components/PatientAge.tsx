@@ -1,5 +1,5 @@
 import { io } from "next/cache";
-import { formatAge } from "@/modules/patients/format";
+import { formatAge } from "@/lib/dates";
 
 type PatientAgeProps = {
   dateOfBirth: string;

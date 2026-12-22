@@ -18,7 +18,7 @@ const WINDOWS: { x: number; figure: PersonFigure | null }[] = [
 // The end of the landing page: the department at night, still open, and the way in.
 export function LandingNight({ signIn }: LandingNightProps) {
   return (
-    <section aria-labelledby="night-title" className="bg-night pt-24 text-center text-white [--color-key-hover:var(--color-white)] [--color-key:var(--color-sun)] [--color-on-key:var(--color-navy)]">
+    <section aria-labelledby="night-title" className="bg-night pt-16 text-center text-white [--color-key-hover:var(--color-white)] [--color-key:var(--color-sun)] [--color-on-key:var(--color-navy)]">
       <div className="flex flex-col items-center gap-8 px-[5%]">
         <h2 id="night-title" className="font-display text-[clamp(2.6rem,5.2vw,5rem)] leading-[1.02] font-bold">
           The night shift is on

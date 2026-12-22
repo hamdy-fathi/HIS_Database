@@ -9,14 +9,14 @@ import { logInAction, type LogInState } from "@/modules/auth/actions";
 
 const initialState: LogInState = { error: null, email: "" };
 
-// Used on the login page and on the landing page.
+// One form for everyone; the account's role decides where they land.
 export function LoginForm() {
   const [state, formAction, isPending] = useActionState(logInAction, initialState);
   const [isPasswordShown, setIsPasswordShown] = useState(false);
 
   return (
-    <form action={formAction} noValidate aria-busy={isPending} className="flex flex-col gap-5">
-      <FormField name="email" label="Staff email">
+    <form action={formAction} noValidate aria-busy={isPending} className="flex flex-col gap-5 short:gap-3">
+      <FormField name="email" label="Email">
         <Input name="email" type="email" autoComplete="username" defaultValue={state.email} required />
       </FormField>
 

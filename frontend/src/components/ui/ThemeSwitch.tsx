@@ -32,11 +32,12 @@ function setTheme(theme: Theme) {
 }
 
 type ThemeSwitchProps = {
+  compact?: boolean; // the sun and moon only; their names are still read out
   className?: string;
 };
 
 // Day | Night, as a small navy sign with the current mode in mustard.
-export function ThemeSwitch({ className }: ThemeSwitchProps) {
+export function ThemeSwitch({ compact = false, className }: ThemeSwitchProps) {
   const current = useSyncExternalStore(subscribe, getTheme, () => "light" as Theme);
 
   return (
@@ -48,6 +49,7 @@ export function ThemeSwitch({ className }: ThemeSwitchProps) {
             key={option.theme}
             type="button"
             aria-pressed={isCurrent}
+            title={compact ? option.label : undefined}
             onClick={() => setTheme(option.theme)}
             className={cn(
               "flex h-10 cursor-pointer items-center gap-1.5 rounded-[3px] px-3 text-base font-semibold transition-colors duration-150",
@@ -55,7 +57,7 @@ export function ThemeSwitch({ className }: ThemeSwitchProps) {
             )}
           >
             <Icon name={option.icon} className="size-4" />
-            {option.label}
+            <span className={cn(compact && "sr-only")}>{option.label}</span>
           </button>
         );
       })}

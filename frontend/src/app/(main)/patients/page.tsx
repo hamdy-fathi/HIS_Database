@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { PageSkeleton } from "@/components/ui/PageSkeleton";
-import { requireStaff } from "@/modules/auth/api";
+import { ProtectedPage } from "@/modules/auth/components/ProtectedPage";
 import { PatientsListView } from "@/modules/patients/components/PatientsListView";
 
 export const metadata: Metadata = { title: "Patients" };
@@ -10,13 +8,10 @@ type PatientsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function PatientsPage({ searchParams }: PatientsPageProps) {
-  await requireStaff();
-
-  // The URL is read inside the boundary, not here (see PatientsListView).
+export default function PatientsPage({ searchParams }: PatientsPageProps) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <ProtectedPage permission="viewPatients">
       <PatientsListView searchParams={searchParams} />
-    </Suspense>
+    </ProtectedPage>
   );
 }

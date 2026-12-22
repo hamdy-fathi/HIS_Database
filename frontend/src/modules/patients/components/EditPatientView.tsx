@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { getCurrentUser } from "@/modules/auth/api";
+import { can } from "@/modules/auth/permissions";
 import { updatePatientAction } from "@/modules/patients/actions";
 import { getPatientById } from "@/modules/patients/api";
 import { PatientDangerZone } from "@/modules/patients/components/PatientDangerZone";
 import { PatientForm } from "@/modules/patients/components/PatientForm";
-import { getPatientsListUrl, parsePage } from "@/modules/patients/list-url";
+import { getPatientsListUrl, getPatientUrl, parsePage, parsePatientId } from "@/modules/patients/list-url";
 
 type EditPatientViewProps = {
   params: Promise<{ id: string }>;
@@ -15,12 +17,16 @@ type EditPatientViewProps = {
 // renders it inside <Suspense>: that keeps the URL out of the shared App Shell.
 export async function EditPatientView({ params, searchParams }: EditPatientViewProps) {
   const [{ id }, listParams] = await Promise.all([params, searchParams]);
-  const patientId = Number(id);
-  const patient = Number.isInteger(patientId) && patientId > 0 ? await getPatientById(patientId) : null;
+  const patientId = parsePatientId(id);
+  const patient = patientId ? await getPatientById(patientId) : null;
   if (!patient) notFound();
 
   const returnPage = parsePage(listParams.page);
-  const listUrl = getPatientsListUrl({ page: returnPage });
+  const isFromProfile = listParams.from === "profile";
+  const backLink = isFromProfile
+    ? { href: getPatientUrl(patient.id), label: `Back to ${patient.fullName}` }
+    : { href: getPatientsListUrl({ page: returnPage }), label: "Back to patients" };
+  const user = await getCurrentUser();
   // ?photo=failed: the patient was just registered, but the photo upload did not go through.
   const initialErrors =
     listParams.photo === "failed"
@@ -31,9 +37,9 @@ export async function EditPatientView({ params, searchParams }: EditPatientViewP
     <PatientForm
       action={updatePatientAction.bind(null, patient.id)}
       submitLabel="Save changes"
-      cancelHref={listUrl}
-      header={<PageHeader backLink={{ href: listUrl, label: "Back to patients" }} title="Edit patient" />}
-      footer={<PatientDangerZone patient={patient} returnPage={returnPage} />}
+      cancelHref={backLink.href}
+      header={<PageHeader backLink={backLink} title="Edit patient" />}
+      footer={can(user, "deletePatients") && <PatientDangerZone patient={patient} returnPage={returnPage} />}
       initialValues={{
         fullName: patient.fullName,
         nationalId: patient.nationalId,
@@ -48,6 +54,7 @@ export async function EditPatientView({ params, searchParams }: EditPatientViewP
       currentPhotoUrl={patient.photoUrl}
       patientId={patient.id}
       returnPage={returnPage}
+      returnTo={isFromProfile ? "profile" : undefined}
     />
   );
 }

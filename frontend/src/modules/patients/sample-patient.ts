@@ -1,4 +1,4 @@
-import { getPatientFigure } from "@/modules/patients/figure";
+import { getPersonFigure } from "@/lib/person-figure";
 import type { Patient } from "@/modules/patients/types";
 
 // Made-up records for the landing page, to show what staff see. They are labelled as samples
@@ -85,5 +85,5 @@ export const SAMPLE_RECORDS = [SAMPLE_PATIENTS[0], SAMPLE_PATIENTS[1], SAMPLE_PA
 export const SAMPLE_SEATS = SAMPLE_PATIENTS.slice(0, 5).map((patient) => ({
   id: patient.id,
   firstName: patient.fullName.split(" ")[0],
-  figure: getPatientFigure(patient),
+  figure: getPersonFigure(patient),
 }));

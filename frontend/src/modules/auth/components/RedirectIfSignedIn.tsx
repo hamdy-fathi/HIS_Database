@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
-import { getCurrentStaff } from "@/modules/auth/api";
+import { getCurrentUser } from "@/modules/auth/api";
+import { getHomePath } from "@/modules/auth/permissions";
 
-// Sends staff who are already signed in away from the login page.
+// Sends people who are already signed in from the login page to their own start page.
 // Reads the session cookie, so it must be rendered inside a <Suspense> boundary.
 export async function RedirectIfSignedIn() {
-  const staff = await getCurrentStaff();
-  if (staff) redirect("/patients");
+  const user = await getCurrentUser();
+  if (user) redirect(getHomePath(user));
   return null;
 }

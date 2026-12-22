@@ -1,0 +1,146 @@
+import { addDays, getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
+import { keepErrors, parseId, readOptionalText, readText } from "@/lib/form-data";
+import {
+  DAYS_OF_WEEK,
+  SESSION_STATUSES,
+  type DayOfWeek,
+  type ScheduleInput,
+  type SessionInput,
+  type SessionReadings,
+  type SessionStatus,
+} from "@/modules/dialysis/types";
+
+export type ScheduleField = "patientId" | "doctorId" | "days" | "startTime" | "durationMinutes" | "startDate" | "endDate";
+export type ScheduleFieldErrors = Partial<Record<ScheduleField, string>>;
+
+export const SESSION_LENGTHS = [180, 210, 240, 270, 300]; // minutes
+
+export function readScheduleForm(formData: FormData): { input: ScheduleInput; errors: ScheduleFieldErrors } {
+  const days = formData.getAll("days").map(String);
+  const startDate = readText(formData, "startDate");
+  const endDate = readOptionalText(formData, "endDate");
+  const input: ScheduleInput = {
+    patientId: parseId(readText(formData, "patientId")) ?? 0,
+    doctorId: parseId(readText(formData, "doctorId")) ?? 0,
+    days: DAYS_OF_WEEK.filter((day: DayOfWeek) => days.includes(day)),
+    startTime: readText(formData, "startTime"),
+    durationMinutes: Number(readText(formData, "durationMinutes")),
+    startDate,
+    endDate,
+  };
+  const errors = keepErrors<ScheduleField>({
+    patientId: input.patientId ? undefined : "Choose the patient.",
+    days: input.days.length > 0 ? undefined : "Choose at least one day.",
+    startTime: isRealTime(input.startTime) ? undefined : "Choose when the session starts.",
+    durationMinutes: SESSION_LENGTHS.includes(input.durationMinutes) ? undefined : "Choose how long a session takes.",
+    doctorId: input.doctorId ? undefined : "Choose the supervising doctor.",
+    startDate: !isRealIsoDate(startDate)
+      ? "Choose the first day."
+      : startDate < getHospitalDate(new Date())
+        ? "Choose today or a later date."
+        : undefined,
+    endDate: endDate && (!isRealIsoDate(endDate) || endDate < startDate) ? "The end date must be on or after the start date." : undefined,
+  });
+  return { input, errors };
+}
+
+export type SessionField = "status" | "machineId" | "startTime" | "endTime" | keyof SessionReadings;
+export type SessionFieldErrors = Partial<Record<SessionField, string>>;
+
+// Reads a number field; an empty one is null, and anything that isn't a number is NaN.
+function readNumber(formData: FormData, name: string): number | null {
+  const text = readText(formData, name).replace(",", ".");
+  return text ? Number(text) : null;
+}
+
+function checkWeight(weight: number | null): string | undefined {
+  if (weight === null) return "Enter the weight.";
+  if (!(weight >= 5 && weight <= 300)) return "Enter a weight between 5 and 300 kg.";
+}
+
+function checkPressure(value: number | null): string | undefined {
+  if (value === null) return "Enter the reading.";
+  if (!(Number.isInteger(value) && value >= 20 && value <= 300)) return "Enter a whole number between 20 and 300.";
+}
+
+function checkPressurePair(systolic: number | null, diastolic: number | null): string | undefined {
+  const isPair = systolic !== null && diastolic !== null && systolic > 0 && diastolic > 0;
+  return isPair && systolic <= diastolic ? "The upper reading must be higher than the lower one." : undefined;
+}
+
+// Only a completed session has readings; for the other statuses they are left empty.
+export function readSessionForm(formData: FormData, sessionDate: string): { input: SessionInput; errors: SessionFieldErrors } {
+  const status = readText(formData, "status") as SessionStatus;
+  const notes = readOptionalText(formData, "notes");
+  const machineId = parseId(readText(formData, "machineId"));
+
+  if (!SESSION_STATUSES.includes(status)) {
+    return { input: emptySession("scheduled", notes), errors: { status: "Choose what happened." } };
+  }
+  if ((status === "completed" || status === "missed") && sessionDate > getHospitalDate(new Date())) {
+    return { input: emptySession(status, notes), errors: { status: "This session has not happened yet. You can cancel it, or record it on the day." } };
+  }
+  if (status !== "completed") return { input: emptySession(status, notes), errors: {} };
+
+  const readings: SessionReadings = {
+    preWeightKg: readNumber(formData, "preWeightKg"),
+    postWeightKg: readNumber(formData, "postWeightKg"),
+    preBpSystolic: readNumber(formData, "preBpSystolic"),
+    preBpDiastolic: readNumber(formData, "preBpDiastolic"),
+    postBpSystolic: readNumber(formData, "postBpSystolic"),
+    postBpDiastolic: readNumber(formData, "postBpDiastolic"),
+    fluidRemovedMl: readNumber(formData, "fluidRemovedMl"),
+  };
+  const startTime = readText(formData, "startTime");
+  const endTime = readText(formData, "endTime");
+  const fluid = readings.fluidRemovedMl;
+  const errors = keepErrors<SessionField>({
+    machineId: machineId ? undefined : "Choose the machine.",
+    startTime: isRealTime(startTime) ? undefined : "Enter when it started.",
+    endTime: isRealTime(endTime) ? undefined : "Enter when it ended.",
+    preWeightKg: checkWeight(readings.preWeightKg),
+    preBpSystolic: checkPressure(readings.preBpSystolic) ?? checkPressurePair(readings.preBpSystolic, readings.preBpDiastolic),
+    preBpDiastolic: checkPressure(readings.preBpDiastolic),
+    postWeightKg: checkWeight(readings.postWeightKg),
+    postBpSystolic: checkPressure(readings.postBpSystolic) ?? checkPressurePair(readings.postBpSystolic, readings.postBpDiastolic),
+    postBpDiastolic: checkPressure(readings.postBpDiastolic),
+    fluidRemovedMl:
+      fluid === null
+        ? "Enter how much fluid was removed."
+        : Number.isInteger(fluid) && fluid >= 0 && fluid <= 10_000
+          ? undefined
+          : "Enter whole millilitres between 0 and 10,000.",
+  });
+
+  // A session that ends "before" it starts ran past midnight.
+  const hasTimes = isRealTime(startTime) && isRealTime(endTime);
+  const endDate = endTime <= startTime ? addDays(sessionDate, 1) : sessionDate;
+  return {
+    input: {
+      ...readings,
+      machineId,
+      status,
+      startedAt: hasTimes ? toTimestamp(sessionDate, startTime) : null,
+      endedAt: hasTimes ? toTimestamp(endDate, endTime) : null,
+      notes,
+    },
+    errors,
+  };
+}
+
+function emptySession(status: SessionStatus, notes: string | null): SessionInput {
+  return {
+    machineId: null,
+    status,
+    startedAt: null,
+    endedAt: null,
+    preWeightKg: null,
+    postWeightKg: null,
+    preBpSystolic: null,
+    preBpDiastolic: null,
+    postBpSystolic: null,
+    postBpDiastolic: null,
+    fluidRemovedMl: null,
+    notes,
+  };
+}

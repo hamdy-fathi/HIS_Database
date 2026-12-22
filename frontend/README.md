@@ -6,18 +6,28 @@ Hospital Information System frontend. Built with Next.js (App Router), Tailwind 
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000
+npm run dev     # http://localhost:3000, needs the backend (../backend) and NEXT_PUBLIC_API_URL
 ```
 
-## Demo login (mock data)
+## Show it without the backend (made-up data)
 
-There is no backend yet: data lives in the Next.js server's memory (`src/modules/*/mock-data.ts`).
+```bash
+npm run mock         # http://localhost:3100
+npm run mock:start   # the same as a production build: slower to start, faster pages. Best for a live demo
+```
 
-- Email: `staff@example.test`
-- Password: `password123`
+Everything works on made-up data, Phase 1 and Phase 2. The login page lists the four sign-ins:
 
-Patients you add, edit or delete, and the login session, **reset when the dev server restarts**.
-When the FastAPI backend is ready, only `src/modules/*/api.ts` changes.
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@his.example` | `demo1234` |
+| Doctor | `doctor@his.example` | `demo1234` |
+| Reception | `staff@his.example` | `demo1234` |
+| Patient | `patient@his.example` | `demo1234` |
+
+What you add, edit or delete **resets when you stop the server**. These accounts exist only in mock mode.
+On the real API (`npm run dev`) the Phase 2 screens stay hidden until their endpoints exist; how to
+connect one is in [`CLAUDE.md`](CLAUDE.md), under "Mock mode".
 
 ## Before you write code
 

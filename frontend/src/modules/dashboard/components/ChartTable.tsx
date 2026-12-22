@@ -1,0 +1,33 @@
+type ChartTableProps = {
+  caption: string;
+  columns: string[]; // the first one names the rows
+  rows: (string | number)[][];
+};
+
+// The same numbers as a table, for screen readers: a chart alone says nothing to them.
+export function ChartTable({ caption, columns, rows }: ChartTableProps) {
+  return (
+    <table className="sr-only">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          {columns.map((column) => (
+            <th key={column} scope="col">
+              {column}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([name, ...values]) => (
+          <tr key={name}>
+            <th scope="row">{name}</th>
+            {values.map((value, index) => (
+              <td key={columns[index + 1]}>{value}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

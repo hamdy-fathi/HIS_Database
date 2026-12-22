@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { Icon } from "@/components/ui/Icon";
-import { Toast } from "@/components/ui/Toast";
+import { StatusToast } from "@/components/ui/StatusToast";
 import type { PatientListStatus } from "@/modules/patients/list-url";
 
 type PatientsStatusBannerProps = {
@@ -19,21 +17,5 @@ function getMessage({ status, patientId, patientName }: Omit<PatientsStatusBanne
 
 // Tells staff what their last action did, right where they land.
 export function PatientsStatusBanner({ dismissHref, ...message }: PatientsStatusBannerProps) {
-  return (
-    <div role="status">
-      <Toast
-        action={
-          <Link
-            href={dismissHref}
-            aria-label="Dismiss message"
-            className="relative z-10 flex size-10 items-center justify-center rounded-[3px] text-on-sign hover:bg-door"
-          >
-            <Icon name="x" className="size-5" />
-          </Link>
-        }
-      >
-        {getMessage(message)}
-      </Toast>
-    </div>
-  );
+  return <StatusToast dismissHref={dismissHref}>{getMessage(message)}</StatusToast>;
 }

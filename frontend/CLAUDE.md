@@ -7,51 +7,73 @@ The project-wide rules in `../CLAUDE.md` always apply. This file adds the fronte
 
 ## Folder map
 
-Lines marked `(example)` don't exist yet — they show where new work goes.
-
 ```
 src/
 ├── app/                  ROUTES ONLY. Folders = URLs. Pages stay thin.
 │   ├── layout.tsx        Root layout (html, body, font, the script that applies light/dark before paint)
 │   ├── globals.css       Tailwind + light/dark colour tokens + motion (the only CSS file)
-│   ├── page.tsx          "/" → landing page (what HIS is + staff sign-in)
+│   ├── page.tsx          "/" → the public home page (tour, services, doctors, record, team, contact last)
+│   ├── not-found.tsx     An address that matches no page
 │   ├── icon.svg          The favicon: the kidney mark on brick
-│   ├── login/            Pages WITHOUT the app header go directly in app/
+│   ├── login/, register/ Pages WITHOUT the app header go directly in app/
+│   ├── mock-files/       Serves uploaded files in mock mode only (404 on the real API)
 │   └── (main)/           Pages WITH the app header ("(main)" is not part of the URL)
 │       ├── layout.tsx    App shell: the header of hanging signs + content area
-│       ├── loading.tsx   One loading state for every page inside the shell (also error.tsx, not-found.tsx)
+│       ├── loading.tsx   One loading state for every page inside the shell (also error, forbidden, not-found)
 │       ├── @scene/       Parallel route: a strip of room drawn into the header between the signs
-│       │                 (patients/page.tsx = the waiting room; patients/[...rest] and default.tsx = none)
-│       └── patients/     one folder per screen → /patients, /patients/new, /patients/[id]/edit
+│       │                 (patients = the waiting room, dialysis = the treatment room, default = none).
+│       │                 Never add a catch-all here: it makes /login and /register 404.
+│       │                 components/layout/HeaderScene.tsx decides on which pages it shows.
+│       └── patients/     one folder per screen → /patients, /patients/new, /patients/[id], …/edit, …/account
+│                         (also appointments, calendar, dialysis, operations, doctors, staff, inquiries,
+│                         dashboard, and the patient's own area: my-record, book-visit)
 │
 ├── components/           SHARED UI — knows nothing about hospital data
-│   ├── ui/               Building blocks: Button, Input, Select, FormField, ChoiceGroup, ErrorMessage, DataTable,
-│   │                     PageHeader, Icon, SubmitButton, PageSkeleton, StatePanel, ThemeSwitch, Toast, HangingSign,
-│   │                     NumberPlate, KidneyMark (the logo mark), Logo (mark + wordmark)
+│   ├── ui/               Building blocks. Forms: Button, Input, Select, Textarea, FormField, ChoiceGroup,
+│   │                     DateOfBirthField, PhotoField, FormErrorSummary, ErrorMessage, SubmitButton, FormActions.
+│   │                     Layout: PageColumns (main + side column), FormColumns (two equal halves), Carousel.
+│   │                     Pages: PageHeader, DataTable, RowLink, Pagination, SearchForm, ViewTabs, DetailList,
+│   │                     DetailGrid, Board, BoardSection, StatusTag, PersonPhoto, NumberPlate, StatePanel,
+│   │                     NoResultsPanel, NotFoundPanel, PageSkeleton.
+│   │                     Messages: Dialog, ConfirmButton, Notice, Toast, StatusToast (reads ?done=).
+│   │                     Identity: Icon, HangingSign, KidneyMark (the logo mark), Logo, ThemeSwitch
 │   ├── illustrations/    The drawing kit, SVG parts drawn inside an <svg>: Person, Chair, Doors, Plant,
-│   │                     ArchWindow, Desk, DepartmentSign, RoomWalls
-│   ├── layout/           App shell parts: AppHeader, AppNavigation, NavigationSigns
-│   └── landing/          The landing page at "/": LandingHeader, LandingTour + TourRoom and its four scenes
-│                         (EntranceScene, ReceptionScene, WaitingRoomScene, TreatmentScene), LandingRecord,
-│                         LandingBuilding, LandingTeam, LandingNight, LandingFooter
+│   │                     ArchWindow, Desk, DepartmentSign, RoomWalls, TreatmentBay
+│   ├── layout/           App shell parts: AppHeader, NavigationSigns, DirectoryMenu (the Menu on small
+│   │                     screens), HeaderScene
+│   └── landing/          The home page at "/": LandingHeader, LandingTour + TourRoom and its four scenes,
+│                         LandingServices, LandingDoctors, LandingContact, LandingRecord, LandingBuilding,
+│                         LandingTeam, LandingNight, LandingFooter
 │
-├── modules/              ONE FOLDER PER HIS MODULE (auth, patients, appointments, …)
-│   ├── auth/             Staff login, sessions, requireStaff()
-│   └── patients/
-│       ├── types.ts      Data shapes (Patient, PatientStatus)
-│       ├── api.ts        All data access for this module: calls the backend's /patients endpoints
-│       ├── actions.ts    Server Actions for forms, only if the module has forms
-│       ├── validation.ts Form validation, only if the module has forms
-│       ├── format.ts     Display helpers used only by this module (dates, ages)
-│       ├── list-url.ts   Builds/reads the list URL (?page=&updated=) so links return staff to where they were
-│       ├── record.ts     The eight details of a record and how complete one is (list, record board, landing chart)
-│       ├── figure.ts     How a patient is drawn (from ID and sex), so they always look the same
-│       ├── waiting-room.ts  The browser event that tells the waiting room a patient is leaving (delete)
-│       ├── sample-patient.ts  Made-up records for the landing page
-│       └── components/   UI that knows about patients (PatientsTable, RecordKidney, WaitingRoomStrip, …)
+├── modules/              ONE FOLDER PER HIS MODULE: auth, patients, patient-files, appointments (with the
+│   │                     calendar), dialysis, operations, doctors, staff, inquiries, dashboard
+│   ├── auth/             Sign-in, registration, sessions
+│   │   ├── permissions.ts  WHO MAY DO WHAT, in one table: requireAccess(), can(), isAvailable() all read it
+│   │   └── components/ProtectedPage.tsx  The lock around every page in (main)
+│   └── patients/         Every module has the same files; it has only the ones it needs:
+│       ├── types.ts      Data shapes (Patient, PatientInput)
+│       ├── api.ts        All data access for this module
+│       ├── actions.ts    Server Actions for forms
+│       ├── validation.ts Form validation
+│       ├── labels.ts     Words and icons for the statuses (in the modules that have statuses)
+│       ├── list-url.ts   Builds/reads the module's URLs, so links return people to where they were (or urls.ts)
+│       ├── history.ts    Only here: a patient's merged history (visits, sessions, operations, files)
+│       ├── record.ts     Only here: the eight details of a record and how complete one is
+│       ├── waiting-room.ts  Only here: the browser event that tells the waiting room a patient is leaving
+│       ├── sample-patient.ts  Only here: made-up records for the home page's record chart
+│       └── components/   UI that knows about patients (PatientsTable, RecordKidney, PatientHistory, …)
 │
-├── config/               App-wide settings (app name, navigation signs, theme storage key, team)
-├── lib/                  Small shared helpers used by 2+ modules (cn, initials, api-client: apiFetch + login cookies)
+├── mocks/                THE MADE-UP DATA, all of it. Used only by the modules' api.ts (see "Mock mode")
+│   ├── mode.ts           isMockMode: the one switch
+│   ├── tables.ts         Row types with the database's own names (snake_case, same enums)
+│   ├── seed*.ts          The people, visits, dialysis and operations, dated relative to today
+│   └── database.ts       Holds the rows in memory; throws when mock mode is off
+│
+├── config/               App-wide settings (app name, navigation signs, contact details, services, theme, team)
+├── lib/                  Small shared helpers used by 2+ modules: cn, dates (hospital time), form-data, initials,
+│                         person-figure (how a person is drawn), person-validation (also STAFF_AGE, DOCTOR_AGE),
+│                         photo, search (matchesWords, until the backend searches),
+│                         submit-without-reset, api-client (apiFetch + login cookies)
 └── proxy.ts              Runs before every request: swaps an expired access token for a new one
 ```
 
@@ -77,9 +99,12 @@ only when a second module needs it — and then delete the old copy.
 
 - A page does three things only: read the URL, call `api.ts`, render components.
 - No mock data, no fetch calls, no large JSX blocks inside a page.
+- Every page in `(main)` is a plain function (not `async`) that wraps its `…View` in
+  `<ProtectedPage permission="…">` and passes it the `params` / `searchParams` promises
+  (see `patients/page.tsx`). It checks the role and holds the loading state.
+- Hiding a link is not protection: each Server Action also calls `requireAccess("…")` first, and
+  links and buttons ask `can(user, "…")` with the same permission.
 - Cache Components and Partial Prefetching are on, so URL data and the clock need a Suspense boundary:
-  - A page that reads `params` / `searchParams` passes the promise to a `…View` component in its
-    module and renders it inside `<Suspense fallback={<PageSkeleton />}>` (see `patients/page.tsx`).
   - Reading today's date in a Server Component: `await io()` (from `next/cache`) first, inside a
     component wrapped in `<Suspense>` (see `PatientAge.tsx`).
 
@@ -100,11 +125,28 @@ only when a second module needs it — and then delete the old copy.
 - The endpoints, bodies and errors are in `backend/docs/api-endpoints.md`. Its URL is
   `NEXT_PUBLIC_API_URL` in `.env` (`http://localhost:8000`; open the app on `localhost`, not 127.0.0.1).
 
+## Mock mode
+
+`npm run mock` runs the whole app on made-up data, without the backend or a database. `npm run dev`
+always uses the real API: mock accounts do not exist there and the mock database refuses to open.
+
+- `api.ts` is the only place that touches the made-up data (other files may read `isMockMode`). Modules with a backend (auth, patients) start each
+  function with `if (isMockMode) return …` and keep the real call below it. The Phase 2 modules read the
+  mock tables directly, because they have no endpoints yet.
+- To connect a module: replace the bodies in its `api.ts` with `apiFetch` calls (the function names and
+  types stay, so no component changes), then set `hasApi: true` for it in `auth/permissions.ts`.
+  Until then its signs are hidden and its pages are "not found" on the real API.
+- After a change, actions call `revalidatePath("/", "layout")` and redirect with `?done=…`, which
+  `StatusToast` turns into the message.
+- Forms use `onSubmit={submitWithoutReset(formAction)}`, so a failed save keeps every field.
+
 ## Styling
 
 The design is "Rooms": the department drawn as a place. `DESIGN.md` describes it in full.
 
 - Tailwind classes only. `globals.css` is the only CSS file.
+- Page width comes from `page-column` in the app layout. Inside it a page uses the full width, `PageColumns`, or
+  `FormColumns`. Never put a `max-w-*` column on the left with nothing beside it (see "Page layout" in `DESIGN.md`).
 - Two colour modes, light and dark, from the same tokens: `globals.css` sets the light values in
   `@theme static` and the dark ones under `[data-theme="dark"]`. Use the token classes (`bg-page`,
   `text-ink`, `text-muted`, `bg-key`, `bg-zebra`, `bg-highlight`, `text-danger`, `bg-wall`, …), never
@@ -116,6 +158,9 @@ The design is "Rooms": the department drawn as a place. `DESIGN.md` describes it
   No colour changes partway through a heading or a wrapped line.
 - The logo is `KidneyMark` (a solid kidney with a doorway, one colour). A record is `RecordKidney`
   (eight parts and a count). Never mix the two.
+- Charts are Recharts, only in `modules/dashboard/components`. Shared props are in `chart-style.ts`, colours are the
+  `--color-chart-*` tokens, and each chart comes with a `ChartTable` for screen readers. `react-is` is in `package.json` only because
+  Recharts needs it: keep it on the same version as `react`.
 - Navigation is `HangingSign`s. Patient IDs sit on a brick `NumberPlate`. The `keyline` utility draws
   the line inside the edge of buttons, signs and plates; `hang` draws a sign's rods.
 - Motion: `animate-rise`, `animate-fade`, `animate-pop`, `animate-part` (a kidney part filling),
@@ -144,13 +189,15 @@ The design is "Rooms": the department drawn as a place. `DESIGN.md` describes it
 1. `modules/<name>/types.ts` — the data shape.
 2. `modules/<name>/api.ts` — the data access, calling the backend module of the same name.
 3. `modules/<name>/components/` — the module's tables/forms, built from `components/ui`.
-4. `app/(main)/<name>/page.tsx` — a thin page that uses the above.
-5. Add the link to `config/navigation.ts`.
+4. `app/(main)/<name>/page.tsx` — a thin page: `ProtectedPage` around the module's `…View`.
+5. Add its permissions to `modules/auth/permissions.ts` and its link to `config/navigation.ts`.
 
 ## Commands
 
 ```
-npm run dev     # start dev server → http://localhost:3000
+npm run dev     # start dev server → http://localhost:3000 (needs the backend)
+npm run mock    # made-up data, no backend → http://localhost:3100 (sign-ins are on the login page)
+npm run mock:start   # the same as a production build: use it for a live demo
 npm run build   # production build (also type-checks)
 npm run lint    # ESLint
 ```

@@ -9,6 +9,7 @@
    - wall / dado / rail / floor / desk: the painted rooms behind headers and scenes.
    - sign / sign-current / plate: hanging navigation signs, the current page, brick ID plates.
    - kidney / kidney-on / kidney-off: the record kidney and its recorded and missing parts.
+   - chart-*: the dashboard's series, picked so colour-blind people can tell them apart in both modes.
    Fixed illustration colours (door, chair, wood, skin, cloth…) are the same in both modes. */
 @theme static {
   --color-page: #ffffff;
@@ -46,6 +47,13 @@
   --color-kidney: #a8452f;
   --color-kidney-on: #f0b23c;
   --color-kidney-off: #f6e7dc;
+
+  --color-chart-visits: #2569a3;
+  --color-chart-sessions: #c9831a;
+  --color-chart-operations: #8a4fa0;
+  --color-chart-done: #3e7a57;
+  --color-chart-stopped: #7f8ca3;
+  --color-chart-problem: #c23a2b;
 
   --color-overlay: rgb(16 23 40 / 0.66);
   --color-shimmer: #e3edf2;
@@ -249,11 +257,30 @@
   --color-kidney: #b4553e;
   --color-kidney-off: #3b2e3a;
 
+  --color-chart-visits: #4a8fc7;
+  --color-chart-sessions: #c98f28;
+  --color-chart-operations: #a876ba;
+  --color-chart-done: #4f9a6d;
+  --color-chart-stopped: #7483a3;
+  --color-chart-problem: #e0685a;
+
   --color-overlay: rgb(5 8 16 / 0.72);
   --color-shimmer: #1c253d;
   --color-shimmer-light: #26314d;
 
   color-scheme: dark;
+}
+
+/* A laptop window with little height: the sign-in page closes up its gaps so it still fits (short:gap-3). */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 45rem));
+
+/* The app's one content column. The header's signs and every page sit in it, so their edges line up
+   at any width and nothing moves sideways from page to page. */
+@utility page-column {
+  width: 100%;
+  max-width: 1500px;
+  margin-inline: auto;
+  padding-inline: 3.4%;
 }
 
 /* The enamel-sign keyline: a thin line inside the edge of buttons, signs and plates. */

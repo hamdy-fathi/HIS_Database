@@ -11,9 +11,9 @@ export function PatientDangerZone({ patient, returnPage }: PatientDangerZoneProp
   return (
     <section
       aria-labelledby="delete-patient-title"
-      className="mt-10 flex animate-rise flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t-2 border-field-line pt-6"
+      className="mt-2 flex animate-rise flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t-2 border-field-line pt-6"
     >
-      <div className="flex max-w-xl flex-[1_1_22rem] flex-col gap-1">
+      <div className="flex max-w-3xl flex-[1_1_22rem] flex-col gap-1">
         <h2 id="delete-patient-title" className="font-display text-2xl font-bold text-ink">
           Delete patient
         </h2>

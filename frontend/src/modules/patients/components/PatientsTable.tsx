@@ -1,12 +1,12 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { NumberPlate } from "@/components/ui/NumberPlate";
-import { formatDate } from "@/modules/patients/format";
-import { getEditPatientUrl } from "@/modules/patients/list-url";
+import { formatDate } from "@/lib/dates";
+import { getEditPatientUrl, getPatientUrl } from "@/modules/patients/list-url";
 import { getRecordCompleteness } from "@/modules/patients/record";
 import { PatientAge } from "@/modules/patients/components/PatientAge";
-import { PatientPhoto } from "@/modules/patients/components/PatientPhoto";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { RowLink } from "@/components/ui/RowLink";
 import { PatientRowActions } from "@/modules/patients/components/PatientRowActions";
 import { RecordKidney } from "@/modules/patients/components/RecordKidney";
 import type { Patient } from "@/modules/patients/types";
@@ -16,27 +16,23 @@ type PatientsTableProps = {
   page: number; // the list page shown now, so edit and delete come back to it
   highlightedPatientId?: number | null; // the record that was just registered or saved
   arrivedPatientId?: number | null; // just registered: their ID plate drops into place
+  canDelete: boolean; // whether this person's role may delete records
   emptyState: React.ReactNode;
 };
 
 // One row per patient: photo, name, ID plate, date of birth, phone, national ID, and how complete
 // the record is. A click anywhere on the row opens the patient.
-export function PatientsTable({ patients, page, highlightedPatientId, arrivedPatientId, emptyState }: PatientsTableProps) {
+export function PatientsTable({ patients, page, highlightedPatientId, arrivedPatientId, canDelete, emptyState }: PatientsTableProps) {
   const columns: Column<Patient>[] = [
     {
       header: "Patient",
       cell: (patient) => (
         <div className="flex items-center gap-3.5">
-          <PatientPhoto photoUrl={patient.photoUrl} patientName={patient.fullName} />
+          <PersonPhoto photoUrl={patient.photoUrl} name={patient.fullName} />
           <div className="leading-tight">
-            {/* The link stretches over the whole row (after:inset-0), so a click anywhere opens the
-                patient, while it stays a real link: keyboard, middle-click and screen readers work. */}
-            <Link
-              href={getEditPatientUrl(patient.id, { page })}
-              className="font-semibold text-ink no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
-            >
+            <RowLink href={getPatientUrl(patient.id)}>
               {patient.fullName}
-            </Link>
+            </RowLink>
             <p className="text-base text-muted capitalize">{patient.sex}</p>
           </div>
         </div>
@@ -94,7 +90,9 @@ export function PatientsTable({ patients, page, highlightedPatientId, arrivedPat
       header: "Actions",
       hideHeader: true,
       className: "w-px text-right whitespace-nowrap",
-      cell: (patient) => <PatientRowActions patient={patient} editHref={getEditPatientUrl(patient.id, { page })} returnPage={page} />,
+      cell: (patient) => (
+        <PatientRowActions patient={patient} editHref={getEditPatientUrl(patient.id, { page })} returnPage={page} canDelete={canDelete} />
+      ),
     },
   ];
 

@@ -9,6 +9,7 @@ type PatientRowActionsProps = {
   patient: Patient;
   editHref: string;
   returnPage: number; // the list page to come back to after deleting
+  canDelete: boolean;
 };
 
 const actionClasses =
@@ -16,7 +17,7 @@ const actionClasses =
 
 // Edit and Delete at the end of a row, named for screen readers. relative z-10: they sit above
 // the row-wide link, so they do their own job instead of opening the patient.
-export function PatientRowActions({ patient, editHref, returnPage }: PatientRowActionsProps) {
+export function PatientRowActions({ patient, editHref, returnPage, canDelete }: PatientRowActionsProps) {
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -25,21 +26,25 @@ export function PatientRowActions({ patient, editHref, returnPage }: PatientRowA
       <Link href={editHref} aria-label={`Edit ${patient.fullName}`} className={`${actionClasses} text-ink hover:bg-ink hover:text-page`}>
         Edit
       </Link>
-      <button
-        ref={deleteButtonRef}
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        aria-label={`Delete ${patient.fullName}`}
-        className={`${actionClasses} text-danger hover:bg-danger-solid hover:text-on-danger`}
-      >
-        Delete
-      </button>
-      <DeletePatientDialog
-        dialogRef={dialogRef}
-        patient={patient}
-        returnPage={returnPage}
-        onClose={() => deleteButtonRef.current?.focus()}
-      />
+      {canDelete && (
+        <>
+          <button
+            ref={deleteButtonRef}
+            type="button"
+            onClick={() => dialogRef.current?.showModal()}
+            aria-label={`Delete ${patient.fullName}`}
+            className={`${actionClasses} text-danger hover:bg-danger-solid hover:text-on-danger`}
+          >
+            Delete
+          </button>
+          <DeletePatientDialog
+            dialogRef={dialogRef}
+            patient={patient}
+            returnPage={returnPage}
+            onClose={() => deleteButtonRef.current?.focus()}
+          />
+        </>
+      )}
     </div>
   );
 }

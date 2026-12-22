@@ -27,6 +27,15 @@ const iconPaths = {
   chevronLeft: <path d="M15 18l-6-6 6-6" />,
   chevronRight: <path d="M9 18l6-6-6-6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
+  cloud: <path d="M7 18.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.2 9 4.8 4.8 0 0 1 17 18.5z" />,
+  cloudCheck: <path d="M7 18.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.2 9 4.8 4.8 0 0 1 17 18.5zM9 13.5l2.2 2.2 3.8-4" />,
+  cloudOff: <path d="M7 18.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.2 9 4.8 4.8 0 0 1 17 18.5zM10 12l4 4M14 12l-4 4" />,
   database: (
     <>
       <ellipse cx="12" cy="6" rx="7" ry="3" />
@@ -47,6 +56,8 @@ const iconPaths = {
     </>
   ),
   eyeOff: <path d="M4 4l16 16M10.6 6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.9 3.6M6.5 7.6A16.4 16.4 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2" />,
+  drop: <path d="M12 3.5s6 6.3 6 10.7a6 6 0 0 1-12 0C6 9.8 12 3.5 12 3.5Z" />,
+  file: <path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5L14 3ZM13.5 3.5V8H18M9 12.5h6M9 16h4" />,
   help: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -73,6 +84,8 @@ const iconPaths = {
       <path d="M3.5 7l8.5 6 8.5-6" />
     </>
   ),
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  minus: <path d="M6 12h12" />,
   monitor: (
     <>
       <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -96,6 +109,7 @@ const iconPaths = {
       <path d="M20 20l-3.9-3.9" />
     </>
   ),
+  scalpel: <path d="M4 20l7-7M20.5 3.5 11 13l3 1.5c3-2.5 6-7 6.5-11Z" />,
   server: (
     <>
       <rect x="4" y="4" width="16" height="7" rx="2" />
