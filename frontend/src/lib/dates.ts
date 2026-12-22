@@ -112,6 +112,12 @@ export function toTimestamp(isoDate: string, time: string): string {
   return new Date(asIfUtc.getTime() - offset).toISOString();
 }
 
+// The API answers in hospital time ("…T09:00:00+02:00"); the app compares timestamps as text, so
+// every one is turned into UTC ("…T07:00:00.000Z"), the same form the mock data and the clock use.
+export function toUtc(timestamp: string): string {
+  return new Date(timestamp).toISOString();
+}
+
 export function addMinutes(timestamp: string, minutes: number): string {
   return new Date(new Date(timestamp).getTime() + minutes * MINUTE).toISOString();
 }

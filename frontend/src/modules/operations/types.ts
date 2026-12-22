@@ -25,3 +25,23 @@ export type OperationInput = {
   outcome: string | null;
   notes: string | null;
 };
+
+// The API's form: an operation is made from a doctor's operation decision, which names it.
+export type DecisionOperationInput = {
+  patientId: number;
+  decisionId: number;
+  scheduledAt: string; // timestamp
+};
+
+// The API's changes of a scheduled operation. A doctor of its team records how it ended
+// (completed: done; cancelled: not done) and adds doctors; reception and the admin move its time.
+export type OperationResultInput = {
+  status: Exclude<OperationStatus, "scheduled">;
+  outcome: string | null;
+  notes: string | null;
+};
+
+export type TeamMemberInput = {
+  doctorId: number;
+  role: string;
+};

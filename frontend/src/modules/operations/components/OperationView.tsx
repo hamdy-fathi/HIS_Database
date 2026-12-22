@@ -8,23 +8,30 @@ import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { StatusToast } from "@/components/ui/StatusToast";
 import { formatDateTime } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
+import { isMockMode } from "@/mocks/mode";
 import { getCurrentUser } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
 import { formatDoctorName } from "@/modules/doctors/types";
 import { getOperationById } from "@/modules/operations/api";
+import { getOperationChanges, type OperationChanges } from "@/modules/operations/changes";
 import { OperationStatusTag } from "@/modules/operations/components/OperationStatusTag";
 import type { OperationStatus } from "@/modules/operations/types";
-import { getOperationUrl } from "@/modules/operations/urls";
+import { getEditOperationUrl, getOperationUrl } from "@/modules/operations/urls";
 import { PatientIdentity } from "@/modules/patients/components/PatientIdentity";
+import { getPatientUrl } from "@/modules/patients/list-url";
 
 type OperationViewProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?done= after an action
+  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?patient= (the API finds it there) &done=
 };
 
 const DONE_MESSAGES: Record<string, string> = {
   added: "Operation added to the patient's history.",
   saved: "Changes saved.",
+  booked: "Operation booked. The doctor who decided it is on its team.",
+  recorded: "Operation recorded in the patient's history.",
+  team: "Doctor added to the team.",
+  moved: "Operation moved to the new time.",
 };
 
 const NO_OUTCOME: Record<OperationStatus, string> = {
@@ -33,26 +40,40 @@ const NO_OUTCOME: Record<OperationStatus, string> = {
   cancelled: "None. This operation was cancelled.",
 };
 
+// The API's edit page holds only what this person may do.
+function getChangeLabel({ canRecord, canMove }: OperationChanges): string {
+  if (canRecord) return "Record outcome or add doctor";
+  if (canMove) return "Change time";
+  return "Add doctor";
+}
+
 // One operation: the patient, the time, the team and what came of it.
 export async function OperationView({ params, searchParams }: OperationViewProps) {
-  const [{ id }, { done }] = await Promise.all([params, searchParams]);
+  const [{ id }, { patient, done }] = await Promise.all([params, searchParams]);
   const operationId = parseId(id);
-  const operation = operationId ? await getOperationById(operationId) : null;
+  const operation = operationId ? await getOperationById(operationId, parseId(patient)) : null;
   if (!operation) notFound();
 
   const user = await getCurrentUser();
+  const changes = getOperationChanges(user, operation, new Date().toISOString());
+  const canChange = changes.canRecord || changes.canAddDoctor || changes.canMove;
   const message = DONE_MESSAGES[String(done)];
+  const operationUrl = getOperationUrl(operation.id, operation.patient.id);
+  // The API has no list of operations: back to the patient instead.
+  const backLink = can(user, "viewOperations")
+    ? { href: "/operations", label: "Back to operations" }
+    : { href: getPatientUrl(operation.patient.id), label: `Back to ${operation.patient.fullName}` };
 
   return (
     <>
       <PageHeader
-        backLink={{ href: "/operations", label: "Back to operations" }}
+        backLink={backLink}
         title={operation.name}
         description={<OperationStatusTag operation={operation} />}
         actions={
-          can(user, "editOperations") && (
-            <Link href={`${getOperationUrl(operation.id)}/edit`} className={getButtonClasses()}>
-              {operation.status === "scheduled" ? "Edit or record outcome" : "Edit operation"}
+          canChange && (
+            <Link href={getEditOperationUrl(operation.id, operation.patient.id)} className={getButtonClasses()}>
+              {isMockMode ? (operation.status === "scheduled" ? "Edit or record outcome" : "Edit operation") : getChangeLabel(changes)}
             </Link>
           )
         }
@@ -85,7 +106,7 @@ export async function OperationView({ params, searchParams }: OperationViewProps
           {operation.outcome ?? <span className="text-muted">{NO_OUTCOME[operation.status]}</span>}
         </BoardSection>
       </Board>
-      {message && <StatusToast dismissHref={getOperationUrl(operation.id)}>{message}</StatusToast>}
+      {message && <StatusToast dismissHref={operationUrl}>{message}</StatusToast>}
     </>
   );
 }

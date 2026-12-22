@@ -1,14 +1,15 @@
 import { cache } from "react";
-import { formatDate, formatDuration, getHospitalDate, toTimestamp } from "@/lib/dates";
-import { API_URL, apiFetch, readApiError, toFormFieldErrors } from "@/lib/api-client";
+import { formatDate, formatDuration, getHospitalDate, toTimestamp, toUtc } from "@/lib/dates";
+import { API_URL, apiFetch, fetchEveryPage, readApiError, toFormFieldErrors } from "@/lib/api-client";
 import { getMockUser } from "@/mocks/auth";
 import { getMockDatabase, findUser } from "@/mocks/database";
 import { isMockMode } from "@/mocks/mode";
 import { deleteMockPatient, getAllMockPatients, saveMockPatient, saveMockPhoto, toMockPatient } from "@/mocks/patients";
+import type { Decision, DecisionType } from "@/modules/appointments/types";
 import { formatDoctorName } from "@/modules/doctors/types";
 import { getPatientFiles } from "@/modules/patient-files/api";
-import { FILE_KIND_LABELS, type FileKind, type PatientFile } from "@/modules/patient-files/types";
-import type { BloodType, HistoryEntry, Patient, PatientInput, PatientsPage, Sex } from "@/modules/patients/types";
+import { FILE_KIND_LABELS, type PatientFile } from "@/modules/patient-files/types";
+import type { BloodType, HistoryEntry, Patient, PatientInput, PatientOwner, PatientsPage, Sex } from "@/modules/patients/types";
 import { matchesPatientSearch } from "@/modules/patients/search";
 import type { PatientField, PatientFieldErrors } from "@/modules/patients/validation";
 
@@ -33,6 +34,7 @@ type AppointmentRead = {
   id: number;
   type: "consultation" | "follow_up";
   status: "booked" | "completed" | "cancelled";
+  doctor_id: number;
   doctor_name: string;
   scheduled_at: string;
   outcome: string | null;
@@ -42,6 +44,7 @@ type AppointmentRead = {
 
 type DoctorDecisionRead = {
   id: number;
+  doctor_id: number;
   doctor_name: string;
   decision_type: "dialysis" | "operation";
   sessions_per_week: number | null;
@@ -56,6 +59,7 @@ type DialysisSessionRead = {
   id: number;
   session_date: string;
   status: "scheduled" | "completed" | "missed" | "cancelled";
+  doctor_id: number;
   doctor_name: string;
   started_at: string | null;
   pre_weight_kg: string | null;
@@ -70,20 +74,13 @@ type DialysisSessionRead = {
 
 type OperationRead = {
   id: number;
+  decision_id: number;
   operation_name: string;
   scheduled_at: string;
   status: "scheduled" | "completed" | "cancelled";
   outcome: string | null;
   notes: string | null;
   team: { doctor_id: number; doctor_name: string; team_role: string }[];
-};
-
-type PatientFileRead = {
-  id: number;
-  file_kind: FileKind;
-  original_filename: string;
-  mime_type: string;
-  uploaded_at: string;
 };
 
 // API field name → form field name, to show the API's validation messages next to the right field.
@@ -135,20 +132,6 @@ export function toPatientFields(input: PatientInput) {
 
 function toPatientBody(input: PatientInput): string {
   return JSON.stringify(toPatientFields(input));
-}
-
-// Reads every page of a paged list ({ items, total }), the largest page at a time.
-async function fetchEveryPage<Item>(path: string): Promise<Item[]> {
-  const pageSize = 100; // the API's largest page
-  const separator = path.includes("?") ? "&" : "?";
-  const items: Item[] = [];
-  for (let page = 1; ; page++) {
-    const response = await apiFetch(`${path}${separator}page=${page}&page_size=${pageSize}`);
-    if (!response.ok) throw new Error((await readApiError(response)).message);
-    const body: { items: Item[]; total: number } = await response.json();
-    items.push(...body.items);
-    if (body.items.length === 0 || items.length >= body.total) return items;
-  }
 }
 
 // 422 → a message per field; 409 → the national ID is taken. Anything else is unexpected.
@@ -280,7 +263,7 @@ function toVisitEntry(row: AppointmentRead, today: string): HistoryEntry {
   return {
     id: row.id,
     kind: "visit",
-    timestamp: new Date(row.scheduled_at).toISOString(),
+    timestamp: toUtc(row.scheduled_at),
     showsTime: true,
     title: `${row.type === "follow_up" ? "Follow-up" : "Consultation"} with ${formatDoctorName({ fullName: row.doctor_name })}`,
     status: APPOINTMENT_STATUSES[row.status],
@@ -288,21 +271,24 @@ function toVisitEntry(row: AppointmentRead, today: string): HistoryEntry {
     outcome: row.outcome,
     facts: row.price_paid === null ? [] : [`Paid ${Number(row.price_paid).toLocaleString("en-GB")} EGP`],
     notes: row.notes,
+    doctorId: row.doctor_id,
   };
 }
 
 function toDecisionEntry(row: DoctorDecisionRead): HistoryEntry {
   const isDialysis = row.decision_type === "dialysis";
+  // The number is what reception asks for, to plan the dialysis sessions or book the operation.
   const facts = isDialysis
     ? [
+        `Decision number ${row.id}`,
         row.duration_minutes !== null && `${formatDuration(row.duration_minutes)} each`,
         row.end_date !== null && `until ${formatDate(row.end_date)}`,
       ]
-    : [];
+    : [`Decision number ${row.id}`];
   return {
     id: row.id,
     kind: "decision",
-    timestamp: new Date(row.created_at).toISOString(),
+    timestamp: toUtc(row.created_at),
     showsTime: false,
     title: isDialysis
       ? `Dialysis ${row.sessions_per_week} times a week, decided by ${formatDoctorName({ fullName: row.doctor_name })}`
@@ -326,7 +312,7 @@ function toSessionEntry(row: DialysisSessionRead, today: string): HistoryEntry {
     id: row.id,
     kind: "session",
     // Midday, so a session known only by its day stays on that day in every time zone.
-    timestamp: new Date(row.started_at ?? toTimestamp(row.session_date, "12:00")).toISOString(),
+    timestamp: toUtc(row.started_at ?? toTimestamp(row.session_date, "12:00")),
     showsTime: row.started_at !== null,
     title: `Dialysis session with ${formatDoctorName({ fullName: row.doctor_name })}`,
     status: SESSION_STATUSES[row.status],
@@ -341,7 +327,7 @@ function toOperationEntry(row: OperationRead, today: string): HistoryEntry {
   return {
     id: row.id,
     kind: "operation",
-    timestamp: new Date(row.scheduled_at).toISOString(),
+    timestamp: toUtc(row.scheduled_at),
     showsTime: true,
     title: row.operation_name,
     status: OPERATION_STATUSES[row.status],
@@ -388,36 +374,20 @@ export async function getMyRecord(): Promise<Patient> {
   return toPatient(await response.json());
 }
 
-// The signed-in patient's own files, newest first: GET /patients/me/files. Each downloads from
-// /patients/me/files/{id}, with the login cookie. cache(): the history and the file list share it.
-export const getMyFiles = cache(async (): Promise<PatientFile[]> => {
-  if (isMockMode) return getPatientFiles(await getMockPatientId());
+// The signed-in patient's own files, newest first: GET /patients/me/files.
+export async function getMyFiles(): Promise<PatientFile[]> {
+  return getPatientFiles(isMockMode ? await getMockPatientId() : "me");
+}
 
-  const files = await fetchEveryPage<PatientFileRead>("/patients/me/files");
-  return files
-    .map((file) => ({
-      id: file.id,
-      kind: file.file_kind,
-      filename: file.original_filename,
-      mimeType: file.mime_type,
-      uploadedAt: new Date(file.uploaded_at).toISOString(),
-      uploadedByName: null, // the API doesn't tell patients who uploaded a file
-      url: `${API_URL}/patients/me/files/${file.id}`,
-    }))
-    .sort((first, second) => second.uploadedAt.localeCompare(first.uploadedAt));
-});
-
-// The signed-in patient's own history, newest first: their visits, the doctors' decisions,
-// dialysis sessions, operations (with the team) and files, from GET /patients/me/... .
-export async function getMyHistory(): Promise<HistoryEntry[]> {
-  if (isMockMode) return getPatientHistory(await getMockPatientId());
-
+// A patient's history on the API, newest first: their visits, the doctors' decisions, dialysis
+// sessions, operations (with the team) and files, from GET /patients/{id | me}/... .
+async function fetchHistory(owner: PatientOwner): Promise<HistoryEntry[]> {
   const [visits, decisions, sessions, operations, files] = await Promise.all([
-    fetchEveryPage<AppointmentRead>("/patients/me/appointments"),
-    fetchEveryPage<DoctorDecisionRead>("/patients/me/decisions"),
-    fetchEveryPage<DialysisSessionRead>("/patients/me/dialysis-sessions"),
-    fetchEveryPage<OperationRead>("/patients/me/operations"),
-    getMyFiles(),
+    fetchEveryPage<AppointmentRead>(`/patients/${owner}/appointments`),
+    fetchEveryPage<DoctorDecisionRead>(`/patients/${owner}/decisions`),
+    fetchEveryPage<DialysisSessionRead>(`/patients/${owner}/dialysis-sessions`),
+    fetchEveryPage<OperationRead>(`/patients/${owner}/operations`),
+    getPatientFiles(owner),
   ]);
   const today = getHospitalDate(new Date());
   // Sessions cancelled ahead of time (the schedule ended) never happened, so they are not history.
@@ -432,18 +402,18 @@ export async function getMyHistory(): Promise<HistoryEntry[]> {
   ]);
 }
 
-// A patient's history for staff, newest first. The whole list; the profile decides what is coming up
-// and what is past. The API: their visits (GET /appointments?patient_id=; a doctor gets only the
-// visits with them). Mock mode also has the dialysis sessions, operations and files.
-export async function getPatientHistory(patientId: number): Promise<HistoryEntry[]> {
-  const today = getHospitalDate(new Date());
-  if (!isMockMode) {
-    const response = await apiFetch(`/appointments?patient_id=${patientId}`);
-    if (!response.ok) throw new Error((await readApiError(response)).message);
-    const visits: AppointmentRead[] = await response.json();
-    return sortNewestFirst(visits.map((row) => toVisitEntry(row, today)));
-  }
+// The signed-in patient's own history, newest first.
+export async function getMyHistory(): Promise<HistoryEntry[]> {
+  if (isMockMode) return getPatientHistory(await getMockPatientId());
+  return fetchHistory("me");
+}
 
+// A patient's history for staff, newest first. The whole list; the profile decides what is coming up
+// and what is past. Mock mode has no doctors' decisions.
+export async function getPatientHistory(patientId: number): Promise<HistoryEntry[]> {
+  if (!isMockMode) return fetchHistory(patientId);
+
+  const today = getHospitalDate(new Date());
   const database = getMockDatabase();
   const doctorName = (doctorId: number) => `Dr. ${findUser(doctorId).full_name}`;
   const isBeforeToday = (timestamp: string) => getHospitalDate(timestamp) < today;
@@ -460,6 +430,7 @@ export async function getPatientHistory(patientId: number): Promise<HistoryEntry
     outcome: row.outcome,
     facts: [],
     notes: row.notes,
+    doctorId: row.doctor_id,
   }));
 
   // Sessions cancelled ahead of time (the schedule ended) never happened, so they are not history.
@@ -519,4 +490,34 @@ export async function getPatientHistory(patientId: number): Promise<HistoryEntry
   return [...visits, ...sessions, ...operations, ...files].sort((first, second) =>
     second.timestamp.localeCompare(first.timestamp),
   );
+}
+
+// A patient's decisions of one kind that can still be planned, newest first, for reception to pick:
+// GET /patients/{id}/decisions. An operation decision that already has an operation (operations
+// carry decision_id), or a dialysis decision whose last day has passed, is left out. The API can't
+// tell which dialysis decisions already have a schedule: it refuses those when the form is sent.
+// The API only: mock mode has no decisions (its forms type the treatment in).
+export async function getOpenDecisions(patientId: number, type: DecisionType): Promise<Decision[]> {
+  if (isMockMode) return [];
+
+  const [rows, operations] = await Promise.all([
+    fetchEveryPage<DoctorDecisionRead>(`/patients/${patientId}/decisions`),
+    type === "operation" ? fetchEveryPage<OperationRead>(`/patients/${patientId}/operations`) : [],
+  ]);
+  const usedIds = new Set(operations.map((operation) => operation.decision_id));
+  const today = getHospitalDate(new Date());
+  return rows
+    .filter((row) => row.decision_type === type && !usedIds.has(row.id) && (row.end_date === null || row.end_date >= today))
+    .map((row) => ({
+      id: row.id,
+      type: row.decision_type,
+      doctorName: row.doctor_name,
+      decidedAt: toUtc(row.created_at),
+      sessionsPerWeek: row.sessions_per_week,
+      durationMinutes: row.duration_minutes,
+      endDate: row.end_date,
+      operationName: row.operation_name,
+      notes: row.notes,
+    }))
+    .sort((first, second) => second.decidedAt.localeCompare(first.decidedAt));
 }

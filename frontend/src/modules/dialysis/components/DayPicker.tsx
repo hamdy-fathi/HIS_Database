@@ -6,11 +6,12 @@ import { DAYS_OF_WEEK, type DayOfWeek } from "@/modules/dialysis/types";
 type DayPickerProps = {
   defaultDays: DayOfWeek[];
   error?: string;
+  hint?: string;
   className?: string;
 };
 
 // The weekdays of a schedule, as seven checkboxes that look like one strip of a calendar.
-export function DayPicker({ defaultDays, error, className }: DayPickerProps) {
+export function DayPicker({ defaultDays, error, hint = "Most patients come three days a week.", className }: DayPickerProps) {
   return (
     <fieldset className={cn("min-w-0", className)} aria-describedby={error ? "days-error" : "days-hint"}>
       <legend className="mb-1.5 font-semibold">Days</legend>
@@ -33,7 +34,7 @@ export function DayPicker({ defaultDays, error, className }: DayPickerProps) {
         ))}
       </div>
       <p id="days-hint" className="mt-1.5 text-base text-muted">
-        Most patients come three days a week.
+        {hint}
       </p>
       {error && <ErrorMessage id="days-error">{error}</ErrorMessage>}
     </fieldset>

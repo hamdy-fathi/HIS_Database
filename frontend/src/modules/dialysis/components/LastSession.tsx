@@ -22,7 +22,7 @@ export function LastSession({ session }: LastSessionProps) {
         <>
           <p className="mt-1 mb-3 text-muted">
             <Link
-              href={getSessionUrl(session.id)}
+              href={getSessionUrl(session.id, session.sessionDate)}
               className="inline-block py-1 font-semibold text-ink underline decoration-field-line hover:decoration-ink"
             >
               {formatWeekdayDate(session.sessionDate)}

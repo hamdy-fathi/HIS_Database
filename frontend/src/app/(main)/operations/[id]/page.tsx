@@ -11,7 +11,7 @@ type OperationPageProps = {
 
 export default function OperationPage({ params, searchParams }: OperationPageProps) {
   return (
-    <ProtectedPage permission="viewOperations">
+    <ProtectedPage permission="viewOperation">
       <OperationView params={params} searchParams={searchParams} />
     </ProtectedPage>
   );

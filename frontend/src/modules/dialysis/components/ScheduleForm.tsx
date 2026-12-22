@@ -7,12 +7,12 @@ import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { addMinutesToTime, formatDuration } from "@/lib/dates";
+import { formatDuration } from "@/lib/dates";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { createScheduleAction } from "@/modules/dialysis/actions";
 import { DayPicker } from "@/modules/dialysis/components/DayPicker";
 import type { DayOfWeek } from "@/modules/dialysis/types";
-import { SESSION_LENGTHS } from "@/modules/dialysis/validation";
+import { SESSION_LENGTHS, SESSION_START_TIMES } from "@/modules/dialysis/validation";
 import { formatDoctorName, type DoctorCard } from "@/modules/doctors/types";
 import { PatientPicker } from "@/modules/patients/components/PatientPicker";
 import type { PatientSummary } from "@/modules/patients/types";
@@ -35,8 +35,6 @@ const fieldLabels = {
   startDate: "First day",
   endDate: "Last day",
 };
-
-const START_TIMES = Array.from({ length: 27 }, (_, index) => addMinutesToTime("06:00", index * 30));
 
 export function ScheduleForm({ doctors, patient, doctorId, today, defaultDays, cancelHref }: ScheduleFormProps) {
   const [{ errors }, formAction, isPending] = useActionState(createScheduleAction, { errors: {} });
@@ -64,7 +62,7 @@ export function ScheduleForm({ doctors, patient, doctorId, today, defaultDays, c
           <DayPicker defaultDays={defaultDays} error={errors.days} className="sm:col-span-2" />
           <FormField name="startTime" label={fieldLabels.startTime} error={errors.startTime}>
             <Select name="startTime" defaultValue="08:00" required>
-              {START_TIMES.map((time) => (
+              {SESSION_START_TIMES.map((time) => (
                 <option key={time}>{time}</option>
               ))}
             </Select>

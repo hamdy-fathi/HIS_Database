@@ -8,11 +8,12 @@ import { FILE_KIND_LABELS, type PatientFile } from "@/modules/patient-files/type
 type PatientFilesProps = {
   patientId: number;
   files: PatientFile[]; // newest first
-  canEdit: boolean; // patients read their files; staff also add and delete them (mock mode only)
+  canUpload: boolean; // patients read their files; staff also add them
+  canDelete: boolean; // mock mode only: the API keeps every file
 };
 
 // Scans, reports and referrals, newest first. A file opens in a new tab, or downloads.
-export function PatientFiles({ patientId, files, canEdit }: PatientFilesProps) {
+export function PatientFiles({ patientId, files, canUpload, canDelete }: PatientFilesProps) {
   return (
     <section id="files" aria-labelledby="files-title" className="flex scroll-mt-6 flex-col gap-4">
       <h2 id="files-title" className="font-display text-3xl font-bold">
@@ -40,7 +41,7 @@ export function PatientFiles({ patientId, files, canEdit }: PatientFilesProps) {
                   {file.uploadedByName && `, by ${file.uploadedByName}`}
                 </p>
               </div>
-              {canEdit && (
+              {canDelete && (
                 <ConfirmButton
                   label="Delete"
                   ariaLabel={`Delete ${file.filename}`}
@@ -59,7 +60,7 @@ export function PatientFiles({ patientId, files, canEdit }: PatientFilesProps) {
           ))}
         </ul>
       )}
-      {canEdit && <FileUploadForm patientId={patientId} savedFilenames={files.map((file) => file.filename)} />}
+      {canUpload && <FileUploadForm patientId={patientId} savedFilenames={files.map((file) => file.filename)} />}
     </section>
   );
 }

@@ -17,7 +17,7 @@ export type UploadState = {
 // refreshes, and the form or the dialog says what happened.
 
 export async function uploadPatientFileAction(patientId: number, state: UploadState, formData: FormData): Promise<UploadState> {
-  await requireAccess("editPatientFiles");
+  await requireAccess("uploadPatientFiles");
 
   const file = readFile(formData, "file");
   const kind = readText(formData, "kind");
@@ -27,13 +27,14 @@ export async function uploadPatientFileAction(patientId: number, state: UploadSt
   }
   if (!(await getPatientById(patientId))) return { ...state, errors: { file: "This patient is no longer on file." } };
 
-  await uploadPatientFile(patientId, file, kind);
+  const problem = await uploadPatientFile(patientId, file, kind);
+  if (problem) return { ...state, errors: { file: problem } };
   revalidatePath("/", "layout");
   return { errors: {}, uploaded: { count: (state.uploaded?.count ?? 0) + 1, filename: file.name } };
 }
 
 export async function deletePatientFileAction(patientId: number, fileId: number): Promise<ConfirmState> {
-  await requireAccess("editPatientFiles");
+  await requireAccess("deletePatientFiles");
   await deletePatientFile(patientId, fileId);
   revalidatePath("/", "layout");
   return { error: null };

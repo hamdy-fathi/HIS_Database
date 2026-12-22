@@ -13,11 +13,17 @@ type PatientPickerProps = {
   chosen: PatientSummary | null; // already known, e.g. opened from the patient's profile
   isFixed?: boolean; // a follow-up or an edit: the patient can't be changed
   error?: string;
+  onChoose?: (patientId: number | null) => void; // e.g. to load what the form offers for this patient
 };
 
 // Finds the patient a form is about, by name or ID, and sends their ID as "patientId".
-export function PatientPicker({ chosen: initiallyChosen, isFixed = false, error }: PatientPickerProps) {
-  const [chosen, setChosen] = useState<PatientSummary | PatientSearchResult | null>(initiallyChosen);
+export function PatientPicker({ chosen: initiallyChosen, isFixed = false, error, onChoose }: PatientPickerProps) {
+  const [chosen, setChosenPatient] = useState<PatientSummary | PatientSearchResult | null>(initiallyChosen);
+
+  function setChosen(patient: PatientSummary | PatientSearchResult | null) {
+    setChosenPatient(patient);
+    onChoose?.(patient?.id ?? null);
+  }
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ patients: PatientSearchResult[]; total: number } | null>(null);
 

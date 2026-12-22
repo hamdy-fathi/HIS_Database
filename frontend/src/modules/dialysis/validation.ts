@@ -1,9 +1,10 @@
-import { addDays, getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
+import { addDays, addMinutesToTime, getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
 import { keepErrors, parseId, readOptionalText, readText } from "@/lib/form-data";
 import {
   DAYS_OF_WEEK,
   SESSION_STATUSES,
   type DayOfWeek,
+  type DecisionScheduleInput,
   type ScheduleInput,
   type SessionInput,
   type SessionReadings,
@@ -14,15 +15,27 @@ export type ScheduleField = "patientId" | "doctorId" | "days" | "startTime" | "d
 export type ScheduleFieldErrors = Partial<Record<ScheduleField, string>>;
 
 export const SESSION_LENGTHS = [180, 210, 240, 270, 300]; // minutes
+// 06:00 to 19:00, on the hour and the half hour, the only marks the API takes.
+export const SESSION_START_TIMES = Array.from({ length: 27 }, (_, index) => addMinutesToTime("06:00", index * 30));
+
+// The checked weekdays, Saturday first.
+function readDays(formData: FormData): DayOfWeek[] {
+  const days = formData.getAll("days").map(String);
+  return DAYS_OF_WEEK.filter((day: DayOfWeek) => days.includes(day));
+}
+
+function checkStartDate(startDate: string): string | undefined {
+  if (!isRealIsoDate(startDate)) return "Choose the first day.";
+  if (startDate < getHospitalDate(new Date())) return "Choose today or a later date.";
+}
 
 export function readScheduleForm(formData: FormData): { input: ScheduleInput; errors: ScheduleFieldErrors } {
-  const days = formData.getAll("days").map(String);
   const startDate = readText(formData, "startDate");
   const endDate = readOptionalText(formData, "endDate");
   const input: ScheduleInput = {
     patientId: parseId(readText(formData, "patientId")) ?? 0,
     doctorId: parseId(readText(formData, "doctorId")) ?? 0,
-    days: DAYS_OF_WEEK.filter((day: DayOfWeek) => days.includes(day)),
+    days: readDays(formData),
     startTime: readText(formData, "startTime"),
     durationMinutes: Number(readText(formData, "durationMinutes")),
     startDate,
@@ -34,12 +47,34 @@ export function readScheduleForm(formData: FormData): { input: ScheduleInput; er
     startTime: isRealTime(input.startTime) ? undefined : "Choose when the session starts.",
     durationMinutes: SESSION_LENGTHS.includes(input.durationMinutes) ? undefined : "Choose how long a session takes.",
     doctorId: input.doctorId ? undefined : "Choose the supervising doctor.",
-    startDate: !isRealIsoDate(startDate)
-      ? "Choose the first day."
-      : startDate < getHospitalDate(new Date())
-        ? "Choose today or a later date."
-        : undefined,
+    startDate: checkStartDate(startDate),
     endDate: endDate && (!isRealIsoDate(endDate) || endDate < startDate) ? "The end date must be on or after the start date." : undefined,
+  });
+  return { input, errors };
+}
+
+export type DecisionScheduleField = "patientId" | "decisionId" | "days" | "startTime" | "startDate";
+export type DecisionScheduleFieldErrors = Partial<Record<DecisionScheduleField, string>>;
+
+// The API's form: the number of days must match the decision's sessions a week, which only the API
+// knows, so it checks that one.
+export function readDecisionScheduleForm(formData: FormData): {
+  input: DecisionScheduleInput;
+  errors: DecisionScheduleFieldErrors;
+} {
+  const input: DecisionScheduleInput = {
+    patientId: parseId(readText(formData, "patientId")) ?? 0,
+    decisionId: parseId(readText(formData, "decisionId")) ?? 0,
+    days: readDays(formData),
+    startTime: readText(formData, "startTime"),
+    startDate: readText(formData, "startDate"),
+  };
+  const errors = keepErrors<DecisionScheduleField>({
+    patientId: input.patientId ? undefined : "Choose the patient.",
+    decisionId: input.decisionId ? undefined : "Choose the doctor's decision.",
+    days: input.days.length > 0 ? undefined : "Choose the days.",
+    startTime: SESSION_START_TIMES.includes(input.startTime) ? undefined : "Choose when the session starts.",
+    startDate: checkStartDate(input.startDate),
   });
   return { input, errors };
 }
@@ -69,7 +104,12 @@ function checkPressurePair(systolic: number | null, diastolic: number | null): s
 }
 
 // Only a completed session has readings; for the other statuses they are left empty.
-export function readSessionForm(formData: FormData, sessionDate: string): { input: SessionInput; errors: SessionFieldErrors } {
+// needsMachine: false on the API, which uses one machine for every session.
+export function readSessionForm(
+  formData: FormData,
+  sessionDate: string,
+  needsMachine: boolean,
+): { input: SessionInput; errors: SessionFieldErrors } {
   const status = readText(formData, "status") as SessionStatus;
   const notes = readOptionalText(formData, "notes");
   const machineId = parseId(readText(formData, "machineId"));
@@ -95,7 +135,7 @@ export function readSessionForm(formData: FormData, sessionDate: string): { inpu
   const endTime = readText(formData, "endTime");
   const fluid = readings.fluidRemovedMl;
   const errors = keepErrors<SessionField>({
-    machineId: machineId ? undefined : "Choose the machine.",
+    machineId: machineId || !needsMachine ? undefined : "Choose the machine.",
     startTime: isRealTime(startTime) ? undefined : "Enter when it started.",
     endTime: isRealTime(endTime) ? undefined : "Enter when it ended.",
     preWeightKg: checkWeight(readings.preWeightKg),
@@ -128,7 +168,8 @@ export function readSessionForm(formData: FormData, sessionDate: string): { inpu
   };
 }
 
-function emptySession(status: SessionStatus, notes: string | null): SessionInput {
+// A session marked missed or cancelled: no machine, times or readings.
+export function emptySession(status: SessionStatus, notes: string | null): SessionInput {
   return {
     machineId: null,
     status,

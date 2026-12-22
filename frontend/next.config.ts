@@ -12,10 +12,13 @@ const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true, // forbidden() → app/(main)/forbidden.tsx
     serverActions: {
-      // Photos and patient files can be up to 5 MB (the API's limit); the default 1 MB would reject them.
+      // Photos and patient files can be up to 10 MB (the API's limit); the default 1 MB would reject them.
       // The extra room covers the form's other fields and multipart overhead.
-      bodySizeLimit: "6mb",
+      bodySizeLimit: "11mb",
     },
+    // proxy.ts runs before every request and buffers its body, 10 MB by default: a 10 MB file with
+    // the form around it would arrive cut short.
+    proxyClientMaxBodySize: "11mb",
   },
   turbopack: {
     rules: {

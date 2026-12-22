@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import { HistoryRow } from "@/modules/patients/components/HistoryRow";
-import { groupByMonth, HISTORY_KINDS, splitHistory } from "@/modules/patients/history";
+import { groupByMonth, HISTORY_KINDS, splitHistory, type HistoryLinks } from "@/modules/patients/history";
 import type { HistoryEntry, HistoryKind } from "@/modules/patients/types";
 
 type PatientHistoryProps = {
   entries: HistoryEntry[]; // newest first
-  isLinked: boolean;
+  links: HistoryLinks | null; // null: the patient's own, read only
 };
 
 const COMING_SHOWN = 4; // the next week or so; a dialysis schedule plans a dozen sessions ahead
@@ -17,7 +17,7 @@ const PAST_SHOWN = 12;
 
 // Visits, dialysis sessions, operations and files in one dated list: what is planned next, then
 // what has happened, newest first.
-export function PatientHistory({ entries, isLinked }: PatientHistoryProps) {
+export function PatientHistory({ entries, links }: PatientHistoryProps) {
   const [kind, setKind] = useState<HistoryKind | null>(null);
   const [showsAllComing, setShowsAllComing] = useState(false);
   const [pastShown, setPastShown] = useState(PAST_SHOWN);
@@ -64,7 +64,7 @@ export function PatientHistory({ entries, isLinked }: PatientHistoryProps) {
           </h3>
           <ol>
             {shownComing.map((entry) => (
-              <HistoryRow key={`${entry.kind}-${entry.id}`} entry={entry} isLinked={isLinked} showMonth />
+              <HistoryRow key={`${entry.kind}-${entry.id}`} entry={entry} links={links} showMonth />
             ))}
           </ol>
           {coming.length > shownComing.length && (
@@ -80,7 +80,7 @@ export function PatientHistory({ entries, isLinked }: PatientHistoryProps) {
           <h3 className="mb-3 font-display text-2xl font-bold">{month}</h3>
           <ol>
             {monthEntries.map((entry) => (
-              <HistoryRow key={`${entry.kind}-${entry.id}`} entry={entry} isLinked={isLinked} />
+              <HistoryRow key={`${entry.kind}-${entry.id}`} entry={entry} links={links} />
             ))}
           </ol>
         </section>

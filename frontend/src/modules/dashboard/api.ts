@@ -20,29 +20,16 @@ function getRecentMonths(today: string): string[] {
   );
 }
 
-// The API has no count endpoint: a page of one item still says how many there are in all.
-async function countItems(path: string): Promise<number> {
-  const response = await apiFetch(path);
-  if (!response.ok) throw new Error((await readApiError(response)).message);
-  return ((await response.json()) as { total: number }).total;
+// Mock mode counts the patients and the new inquiries from the made-up data.
+function getMockCounts(): { patients: number; newInquiries: number } {
+  const database = getMockDatabase();
+  return {
+    patients: database.patients.length,
+    newInquiries: database.contact_inquiries.filter((inquiry) => inquiry.status === "new").length,
+  };
 }
 
-async function getCounts(): Promise<{ patients: number; newInquiries: number }> {
-  if (isMockMode) {
-    const database = getMockDatabase();
-    return {
-      patients: database.patients.length,
-      newInquiries: database.contact_inquiries.filter((inquiry) => inquiry.status === "new").length,
-    };
-  }
-  const [patients, newInquiries] = await Promise.all([
-    countItems("/patients?page_size=1"),
-    countItems("/contact-inquiries?status=new&page_size=1"),
-  ]);
-  return { patients, newInquiries };
-}
-
-// Dialysis and operations have no endpoints yet, so they are counted in mock mode only.
+// Mock mode counts dialysis and operations from the made-up data.
 function getMockTreatment(today: string): { figures: TreatmentFigures; days: Map<string, { sessions: number; operations: number }>; waiting: { sessions: number; operations: number } } {
   const database = getMockDatabase();
   const sessions = database.dialysis_sessions;
@@ -83,12 +70,64 @@ function countByDoctor(completed: Appointment[], doctors: Doctor[]): Dashboard["
   return [...rows.values()].sort((first, second) => second.count - first.count);
 }
 
-// Counted here from every visit (GET /appointments), the patients' and new inquiries' totals and
-// the doctors (GET /doctors), as the API has no statistics endpoint.
+// The API's dashboard (DashboardRead). Money is a decimal sent as text.
+type DashboardRead = {
+  today: string;
+  visits_today: number;
+  week_ahead: { date: string; visits: number; sessions: number; operations: number }[];
+  waiting: { visits_without_outcome: number; sessions_not_recorded: number; operations_not_recorded: number; new_inquiries: number };
+  totals: { patients: number; doctors: number };
+  appointments_by_status: Dashboard["appointmentsByStatus"];
+  completed_by_month: { month: string; count: number }[];
+  completed_by_doctor: { doctor_id: number; full_name: string; count: number }[];
+  fees: { this_month: string; last_month: string; all_time: string };
+  treatment: {
+    sessions_today: number;
+    active_schedules: number;
+    planned_operations: number;
+    recent_sessions: TreatmentFigures["recentSessions"];
+  };
+};
+
+function toDashboard(row: DashboardRead): Dashboard {
+  return {
+    today: row.today,
+    visitsToday: row.visits_today,
+    weekAhead: row.week_ahead,
+    waiting: {
+      visitsWithoutOutcome: row.waiting.visits_without_outcome,
+      sessionsNotRecorded: row.waiting.sessions_not_recorded,
+      operationsNotRecorded: row.waiting.operations_not_recorded,
+      newInquiries: row.waiting.new_inquiries,
+    },
+    totals: row.totals,
+    appointmentsByStatus: row.appointments_by_status,
+    completedByMonth: row.completed_by_month,
+    completedByDoctor: row.completed_by_doctor.map((doctor) => ({ doctorId: doctor.doctor_id, fullName: doctor.full_name, count: doctor.count })),
+    fees: { thisMonth: Number(row.fees.this_month), lastMonth: Number(row.fees.last_month), allTime: Number(row.fees.all_time) },
+    treatment: {
+      sessionsToday: row.treatment.sessions_today,
+      activeSchedules: row.treatment.active_schedules,
+      plannedOperations: row.treatment.planned_operations,
+      recentSessions: row.treatment.recent_sessions,
+    },
+  };
+}
+
+// The API counts every figure itself: GET /dashboard (DashboardRead in
+// backend/app/schemas/dashboard.py, the same names in snake_case). Mock mode counts them here from
+// every visit, the doctors and the made-up dialysis and operations.
 export async function getDashboard(): Promise<Dashboard> {
-  const [visits, counts, doctors] = await Promise.all([getAllAppointments(), getCounts(), getDoctors()]);
+  if (!isMockMode) {
+    const response = await apiFetch("/dashboard");
+    if (!response.ok) throw new Error((await readApiError(response)).message);
+    return toDashboard(await response.json());
+  }
+
+  const [visits, doctors] = await Promise.all([getAllAppointments(), getDoctors()]);
+  const counts = getMockCounts();
   const today = getHospitalDate(new Date());
-  const treatment = isMockMode ? getMockTreatment(today) : null;
+  const treatment = getMockTreatment(today);
 
   const dated = visits.map((visit) => ({ ...visit, date: getHospitalDate(visit.scheduledAt) }));
   const isOn = (date: string) => (visit: (typeof dated)[number]) => visit.date === date && visit.status !== "cancelled";
@@ -102,13 +141,13 @@ export async function getDashboard(): Promise<Dashboard> {
     weekAhead: Array.from({ length: DAYS_AHEAD }, (_, index) => addDays(today, index)).map((date) => ({
       date,
       visits: dated.filter(isOn(date)).length,
-      sessions: treatment?.days.get(date)?.sessions ?? 0,
-      operations: treatment?.days.get(date)?.operations ?? 0,
+      sessions: treatment.days.get(date)?.sessions ?? 0,
+      operations: treatment.days.get(date)?.operations ?? 0,
     })),
     waiting: {
       visitsWithoutOutcome: visits.filter((visit) => visit.isOverdue).length,
-      sessionsNotRecorded: treatment?.waiting.sessions ?? 0,
-      operationsNotRecorded: treatment?.waiting.operations ?? 0,
+      sessionsNotRecorded: treatment.waiting.sessions,
+      operationsNotRecorded: treatment.waiting.operations,
       newInquiries: counts.newInquiries,
     },
     totals: { patients: counts.patients, doctors: doctors.length },
@@ -124,6 +163,6 @@ export async function getDashboard(): Promise<Dashboard> {
       lastMonth: sumFees(completed.filter((visit) => visit.date.startsWith(months[MONTHS_SHOWN - 2]))),
       allTime: sumFees(completed),
     },
-    treatment: treatment?.figures ?? null,
+    treatment: treatment.figures,
   };
 }

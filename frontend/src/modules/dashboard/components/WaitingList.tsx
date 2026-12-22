@@ -5,11 +5,14 @@ import type { Dashboard } from "@/modules/dashboard/types";
 
 type WaitingListProps = {
   waiting: Dashboard["waiting"];
+  links: { sessions: boolean; operations: boolean }; // whether this person can open those lists
   className?: string;
 };
 
+const rowClasses = "flex min-h-14 flex-1 items-center gap-4 py-2 text-ink";
+
 // What nobody has finished yet, each leading to where it can be done. Nothing waiting is said plainly.
-export function WaitingList({ waiting, className }: WaitingListProps) {
+export function WaitingList({ waiting, links, className }: WaitingListProps) {
   const items = [
     {
       count: waiting.visitsWithoutOutcome,
@@ -21,13 +24,13 @@ export function WaitingList({ waiting, className }: WaitingListProps) {
       count: waiting.sessionsNotRecorded,
       one: "past dialysis session is not recorded",
       many: "past dialysis sessions are not recorded",
-      href: "/dialysis?view=past",
+      href: links.sessions ? "/dialysis?view=past" : null,
     },
     {
       count: waiting.operationsNotRecorded,
       one: "past operation is not recorded",
       many: "past operations are not recorded",
-      href: "/operations",
+      href: links.operations ? "/operations" : null,
     },
     { count: waiting.newInquiries, one: "inquiry has no answer yet", many: "inquiries have no answer yet", href: "/inquiries" },
   ].filter((item) => item.count > 0);
@@ -41,16 +44,27 @@ export function WaitingList({ waiting, className }: WaitingListProps) {
         </p>
       ) : (
         <ul className="flex flex-1 flex-col">
-          {items.map((item) => (
-            <li key={item.href} className="flex flex-1 border-t-2 border-field-line">
-              <Link href={item.href} className="flex min-h-14 flex-1 items-center gap-4 py-2 text-ink no-underline hover:underline">
+          {items.map((item) => {
+            const content = (
+              <>
                 <span className="grid h-9 min-w-11 place-items-center rounded-[3px] bg-sun px-2 font-display text-xl leading-none font-bold text-navy">
                   {item.count}
                 </span>
                 <span className="font-semibold">{item.count === 1 ? item.one : item.many}</span>
-              </Link>
-            </li>
-          ))}
+              </>
+            );
+            return (
+              <li key={item.one} className="flex flex-1 border-t-2 border-field-line">
+                {item.href ? (
+                  <Link href={item.href} className={`${rowClasses} no-underline hover:underline`}>
+                    {content}
+                  </Link>
+                ) : (
+                  <p className={rowClasses}>{content}</p>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </DashboardPanel>

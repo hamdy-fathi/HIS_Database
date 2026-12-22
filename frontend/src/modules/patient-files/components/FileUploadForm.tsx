@@ -33,7 +33,7 @@ export function FileUploadForm({ patientId, savedFilenames }: FileUploadFormProp
       noValidate
       className="flex flex-col gap-4 rounded-[4px] bg-zebra p-4"
     >
-      <FormField name="file" label="Add a file" hint="PDF or image, up to 5 MB" error={chosenProblem ?? errors.file}>
+      <FormField name="file" label="Add a file" hint="PDF or image, up to 10 MB" error={chosenProblem ?? errors.file}>
         <input
           type="file"
           name="file"

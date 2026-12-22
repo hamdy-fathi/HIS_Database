@@ -197,9 +197,11 @@ export async function addDecisionAction(
   const { values, errors, input } = readDecisionForm(formData, getHospitalDate(new Date()));
   if (Object.keys(errors).length > 0) return { errors, values };
 
-  const { error } = await addDecision(appointmentId, input);
-  if (error) return { errors: toFormErrors<keyof DecisionErrors>(error, "decisionType"), values };
-  finish(`${getAppointmentUrl(appointmentId)}?done=decided`);
+  const result = await addDecision(appointmentId, input);
+  if (result.error) return { errors: toFormErrors<keyof DecisionErrors>(result.error, "decisionType"), values };
+  // The decision's number is shown, because reception needs it to plan the sessions or book the operation.
+  const number = result.decisionId ? `&decision=${result.decisionId}&treatment=${input.decisionType}` : "";
+  finish(`${getAppointmentUrl(appointmentId)}?done=decided${number}`);
 }
 
 // The time pickers ask for a doctor's free times a week at a time, as the person browses.

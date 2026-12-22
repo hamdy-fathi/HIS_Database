@@ -11,7 +11,7 @@ type SchedulePageProps = {
 
 export default function SchedulePage({ params, searchParams }: SchedulePageProps) {
   return (
-    <ProtectedPage permission="viewDialysis">
+    <ProtectedPage permission="viewSchedules">
       <ScheduleView params={params} searchParams={searchParams} />
     </ProtectedPage>
   );

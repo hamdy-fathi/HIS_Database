@@ -18,5 +18,5 @@ export const SCHEDULE_DONE_MESSAGES: Record<string, string> = {
   "calendar-saved": "Calendar linked. Upcoming visits are being copied into it.",
   "calendar-removed": "Calendar unlinked. Its upcoming visits were taken out of it.",
   "profile-saved": "Profile saved.",
-  "photo-failed": "The doctor was saved, but the photo was refused. Choose a JPEG, PNG or WebP of 5 MB or less.",
+  "photo-failed": "The doctor was saved, but the photo was refused. Choose a JPEG, PNG or WebP of 10 MB or less.",
 };

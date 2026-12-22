@@ -32,6 +32,9 @@ export type PatientCard = Pick<Patient, "id" | "fullName" | "sex" | "photoUrl">;
 
 export type PatientSearchResult = Pick<Patient, "id" | "fullName" | "photoUrl">;
 
+// Whose record: a patient's id (staff), or "me", the signed-in patient (GET /patients/me/...).
+export type PatientOwner = number | "me";
+
 export type HistoryKind = "visit" | "decision" | "session" | "operation" | "file";
 
 // One line of a patient's dated history: a visit, a doctor's decision, a dialysis session, an operation or a file.
@@ -46,6 +49,7 @@ export type HistoryEntry = {
   outcome: string | null; // what came of it
   facts: string[]; // short measured details, e.g. "Fluid removed 2,400 ml"
   notes: string | null;
+  doctorId?: number; // a visit's doctor: a doctor opens only their own visits
 };
 
 export type PatientsPage = {

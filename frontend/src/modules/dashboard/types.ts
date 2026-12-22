@@ -6,7 +6,6 @@ export type Dashboard = {
   today: string;
   visitsToday: number; // booked and completed, not the cancelled ones
   // What is booked today and on the six days after it, cancelled ones left out.
-  // Sessions and operations are counted in mock mode only (the API has no endpoints for them yet).
   weekAhead: { date: string; visits: number; sessions: number; operations: number }[];
   // Things nobody has finished: each leads to the list where it can be done.
   waiting: { visitsWithoutOutcome: number; sessionsNotRecorded: number; operationsNotRecorded: number; newInquiries: number };
@@ -15,7 +14,7 @@ export type Dashboard = {
   completedByMonth: { month: string; count: number }[]; // "2026-12", oldest first, the current month last
   completedByDoctor: { doctorId: number; fullName: string; count: number }[]; // most first
   fees: { thisMonth: number; lastMonth: number; allTime: number }; // EGP paid for completed visits
-  treatment: TreatmentFigures | null; // dialysis and operations: mock mode only
+  treatment: TreatmentFigures; // dialysis and operations
 };
 
 export type TreatmentFigures = {

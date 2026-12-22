@@ -30,6 +30,16 @@ export type ScheduleInput = {
   endDate: string | null;
 };
 
+// A schedule made from a doctor's dialysis decision (the API). How long a session takes, the last
+// day and the supervising doctor come from the decision.
+export type DecisionScheduleInput = {
+  patientId: number;
+  decisionId: number;
+  days: DayOfWeek[];
+  startTime: string; // hospital time, on the hour or the half hour
+  startDate: string;
+};
+
 export type DialysisMachine = { id: number; model: string; stationNumber: number | null };
 
 // What is measured before and after the session. Null until it is recorded.
@@ -46,9 +56,9 @@ export type SessionReadings = {
 export type DialysisSession = SessionReadings & {
   id: number;
   scheduleId: number | null;
-  patient: PatientCard;
-  doctor: DoctorCard;
-  machine: DialysisMachine | null;
+  patient: PatientCard | null; // null: the patient's record was deleted (the API keeps the session)
+  doctor: Pick<DoctorCard, "id" | "fullName">;
+  machine: DialysisMachine | null; // always null on the API, which uses one machine for every session
   sessionDate: string;
   plannedTime: string; // from the schedule
   plannedMinutes: number;

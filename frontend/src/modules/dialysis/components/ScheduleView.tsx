@@ -47,7 +47,7 @@ export async function ScheduleView({ params, searchParams }: ScheduleViewProps) 
         description={<StatusTag tone={schedule.isActive ? "done" : "stopped"}>{schedule.isActive ? "Active" : "Ended"}</StatusTag>}
         actions={
           schedule.isActive &&
-          can(user, "planDialysis") && (
+          can(user, "endSchedules") && (
             <ConfirmButton
               label="End schedule"
               keepLabel="Keep schedule"

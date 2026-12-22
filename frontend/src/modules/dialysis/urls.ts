@@ -15,6 +15,16 @@ export function getScheduleUrl(scheduleId: number): string {
   return `/dialysis/schedules/${scheduleId}`;
 }
 
-export function getSessionUrl(sessionId: number): string {
-  return `/dialysis/sessions/${sessionId}`;
+// The API's day list: one hospital date. done: the message to show after an action.
+export function getDialysisDayUrl(date: string, done?: string): string {
+  return `/dialysis?date=${date}${done ? `&done=${done}` : ""}`;
+}
+
+// The API has no GET for one session, so its page finds it in its day's list: the URL carries the date.
+export function getSessionUrl(sessionId: number, sessionDate: string): string {
+  return `/dialysis/sessions/${sessionId}?date=${sessionDate}`;
+}
+
+export function getNewScheduleUrl(patientId: number): string {
+  return `/dialysis/schedules/new?patient=${patientId}`;
 }

@@ -8,9 +8,11 @@ import { SearchForm } from "@/components/ui/SearchForm";
 import { StatePanel } from "@/components/ui/StatePanel";
 import { ViewTabs } from "@/components/ui/ViewTabs";
 import { getHospitalDate, getWeekdayName } from "@/lib/dates";
+import { isMockMode } from "@/mocks/mode";
 import { getCurrentUser } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
 import { getSchedules, getSessions } from "@/modules/dialysis/api";
+import { DialysisDayView } from "@/modules/dialysis/components/DialysisDayView";
 import { SchedulesTable } from "@/modules/dialysis/components/SchedulesTable";
 import { SessionsTable } from "@/modules/dialysis/components/SessionsTable";
 import type { SessionPeriod } from "@/modules/dialysis/types";
@@ -18,7 +20,7 @@ import { getDialysisUrl, type DialysisView as ViewName } from "@/modules/dialysi
 import { parsePage, parseQuery } from "@/modules/patients/list-url";
 
 type DialysisViewProps = {
-  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?view= &q= &page=
+  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?view= &q= &page= (the API: ?date=)
 };
 
 const VIEWS: { view: ViewName; label: string }[] = [
@@ -38,9 +40,12 @@ const EMPTY_TITLES: Record<ViewName, string> = {
 };
 
 // The treatment room: today's sessions first, because that is what staff record; then the others,
-// and the schedules they come from.
+// and the schedules they come from. The API lists one day at a time and has no list of schedules,
+// so it shows the day view instead.
 export async function DialysisView({ searchParams }: DialysisViewProps) {
   const params = await searchParams;
+  if (!isMockMode) return <DialysisDayView params={params} />;
+
   const view = VIEWS.find((candidate) => candidate.view === params.view)?.view ?? "today";
   const query = parseQuery(params.q);
   const page = parsePage(params.page);

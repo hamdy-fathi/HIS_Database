@@ -4,13 +4,16 @@ import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { cn } from "@/lib/cn";
 import { addDays, formatDateTime, getHospitalDate } from "@/lib/dates";
 import { cancelAppointmentAction } from "@/modules/appointments/actions";
+import { MAX_BOOKING_DAYS_AHEAD } from "@/modules/appointments/api";
 import { DecisionForm } from "@/modules/appointments/components/DecisionForm";
 import { OutcomeForm } from "@/modules/appointments/components/OutcomeForm";
 import { getBookingUrl, getFollowUpUrl, getRescheduleUrl } from "@/modules/appointments/list-url";
 import type { Appointment } from "@/modules/appointments/types";
 import { getCurrentUser } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
+import { getNewScheduleUrl } from "@/modules/dialysis/urls";
 import { formatDoctorName } from "@/modules/doctors/types";
+import { getNewOperationUrl } from "@/modules/operations/urls";
 import { getPatientUrl } from "@/modules/patients/list-url";
 
 type AppointmentNextStepsProps = {
@@ -45,8 +48,13 @@ export async function AppointmentNextSteps({ appointment }: AppointmentNextSteps
               </Link>
             )}
             {patient && can(user, "planDialysis") && (
-              <Link href={`/dialysis/schedules/new?patient=${patient.id}`} className={quietLinkClasses}>
+              <Link href={getNewScheduleUrl(patient.id)} className={quietLinkClasses}>
                 Plan dialysis
+              </Link>
+            )}
+            {patient && can(user, "planOperations") && (
+              <Link href={getNewOperationUrl(patient.id)} className={quietLinkClasses}>
+                Plan operation
               </Link>
             )}
             {patient && can(user, "bookAppointments") && (
@@ -70,7 +78,7 @@ export async function AppointmentNextSteps({ appointment }: AppointmentNextSteps
               Dialysis or an operation for {patient.fullName}. The decision goes into the patient&apos;s history. Save one
               for each treatment you decide on.
             </p>
-            <DecisionForm appointmentId={appointment.id} tomorrow={addDays(today, 1)} />
+            <DecisionForm appointmentId={appointment.id} tomorrow={addDays(today, 1)} lastDay={addDays(today, MAX_BOOKING_DAYS_AHEAD)} />
           </section>
         )}
       </>

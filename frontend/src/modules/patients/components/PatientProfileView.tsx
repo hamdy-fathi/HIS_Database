@@ -8,11 +8,14 @@ import { getCurrentUser, getPatientLoginEmail } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
 import { getActiveSchedule } from "@/modules/dialysis/api";
 import { PatientScheduleSummary } from "@/modules/dialysis/components/PatientScheduleSummary";
+import { getNewScheduleUrl } from "@/modules/dialysis/urls";
+import { getNewOperationUrl } from "@/modules/operations/urls";
 import { getPatientFiles } from "@/modules/patient-files/api";
 import { PatientFiles } from "@/modules/patient-files/components/PatientFiles";
 import { getPatientById, getPatientHistory } from "@/modules/patients/api";
 import { PatientBoard } from "@/modules/patients/components/PatientBoard";
 import { PatientHistory } from "@/modules/patients/components/PatientHistory";
+import type { HistoryLinks } from "@/modules/patients/history";
 import { RecordColumns } from "@/modules/patients/components/RecordColumns";
 import { getEditPatientUrl, getPatientUrl, parsePatientId } from "@/modules/patients/list-url";
 
@@ -24,10 +27,11 @@ type PatientProfileViewProps = {
 const DONE_MESSAGES: Record<string, string> = {
   saved: "Changes saved.",
   login: "Login created. The patient can sign in with their email now.",
+  scheduled: "Dialysis schedule created, with every session until the decision's last day.",
 };
 
-// Everything about one patient: the record, and the visits beside it. In mock mode also the dialysis
-// schedule, operations, files and reception's patient login, which the API has no staff endpoints for.
+// Everything about one patient: the record, and their history and files beside it. In mock mode also
+// the dialysis schedule and reception's patient login, which the API has no staff endpoints for.
 // On the API a patient gets their own login on the sign-in page, so the board says so instead.
 export async function PatientProfileView({ params, searchParams }: PatientProfileViewProps) {
   const [{ id }, { done }] = await Promise.all([params, searchParams]);
@@ -39,10 +43,20 @@ export async function PatientProfileView({ params, searchParams }: PatientProfil
   const hasHistory = can(user, "viewAppointments");
   const [history, schedule, loginEmail, files] = await Promise.all([
     hasHistory ? getPatientHistory(patient.id) : [],
-    can(user, "viewDialysis") ? getActiveSchedule(patient.id) : null,
+    can(user, "viewSchedules") ? getActiveSchedule(patient.id) : null,
     can(user, "createPatientLogin") ? getPatientLoginEmail(patient.id) : null,
-    can(user, "editPatientFiles") ? getPatientFiles(patient.id) : null,
+    hasHistory ? getPatientFiles(patient.id) : null,
   ]);
+  // Only the entries whose page this person can open are links.
+  const historyLinks: HistoryLinks = {
+    patientId: patient.id,
+    kinds: [
+      can(user, "viewAppointments") && ("visit" as const),
+      can(user, "viewDialysis") && ("session" as const),
+      can(user, "viewOperation") && ("operation" as const),
+    ].filter((kind) => kind !== false),
+    onlyDoctorId: user?.role === "doctor" ? user.id : null,
+  };
   const message = DONE_MESSAGES[String(done)];
   const linkClasses = "font-semibold text-ink underline decoration-field-line hover:decoration-ink";
 
@@ -83,12 +97,12 @@ export async function PatientProfileView({ params, searchParams }: PatientProfil
               </Link>
             )}
             {can(user, "planDialysis") && !schedule && (
-              <Link href={`/dialysis/schedules/new?patient=${patient.id}`} className={getButtonClasses({ variant: "quiet" })}>
+              <Link href={getNewScheduleUrl(patient.id)} className={getButtonClasses({ variant: "quiet" })}>
                 Plan dialysis
               </Link>
             )}
-            {can(user, "editOperations") && (
-              <Link href={`/operations/new?patient=${patient.id}`} className={getButtonClasses({ variant: "quiet" })}>
+            {can(user, "planOperations") && (
+              <Link href={getNewOperationUrl(patient.id)} className={getButtonClasses({ variant: "quiet" })}>
                 Plan operation
               </Link>
             )}
@@ -98,9 +112,18 @@ export async function PatientProfileView({ params, searchParams }: PatientProfil
       {hasHistory ? (
         <RecordColumns
           board={board}
-          history={<PatientHistory entries={history} isLinked />}
+          history={<PatientHistory entries={history} links={historyLinks} />}
           historyLength={history.length}
-          files={files && <PatientFiles patientId={patient.id} files={files} canEdit />}
+          files={
+            files && (
+              <PatientFiles
+                patientId={patient.id}
+                files={files}
+                canUpload={can(user, "uploadPatientFiles")}
+                canDelete={can(user, "deletePatientFiles")}
+              />
+            )
+          }
         />
       ) : (
         board

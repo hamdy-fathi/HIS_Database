@@ -2,28 +2,48 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { toFormFieldErrors, type ApiRefusal } from "@/lib/api-client";
 import { requireAccess } from "@/modules/auth/api";
 import { getDoctors } from "@/modules/doctors/api";
-import { getOperationById, saveOperation } from "@/modules/operations/api";
+import {
+  addTeamMember,
+  createOperationFromDecision,
+  getOperationById,
+  recordOperationResult,
+  rescheduleOperation,
+  saveOperation,
+} from "@/modules/operations/api";
 import { getOperationUrl } from "@/modules/operations/urls";
-import { readOperationForm, type OperationFieldErrors } from "@/modules/operations/validation";
+import {
+  readDecisionOperationForm,
+  readOperationForm,
+  readOperationResultForm,
+  readRescheduleOperationForm,
+  readTeamMemberForm,
+  type DecisionOperationField,
+  type DecisionOperationFieldErrors,
+  type OperationFieldErrors,
+  type OperationResultFieldErrors,
+  type RescheduleOperationFieldErrors,
+  type TeamMemberFieldErrors,
+} from "@/modules/operations/validation";
 import { getPatientById } from "@/modules/patients/api";
 
 export type OperationState = { errors: OperationFieldErrors };
 
-// Bound to one operation on the edit page, or to null for a new one.
+// Mock mode: bound to one operation on the edit page, or to null for a new one.
 export async function saveOperationAction(
   operationId: number | null,
   _state: OperationState,
   formData: FormData,
 ): Promise<OperationState> {
-  await requireAccess("editOperations");
+  await requireAccess(operationId ? "editOperations" : "planOperations");
 
   const { input, errors } = readOperationForm(formData);
   if (Object.keys(errors).length > 0) return { errors };
 
   // The form can't change the patient of a saved operation, so the action doesn't either.
-  const saved = operationId ? await getOperationById(operationId) : null;
+  const saved = operationId ? await getOperationById(operationId, null) : null;
   if (operationId && !saved) return { errors: { name: "This operation no longer exists." } };
   if (saved) input.patientId = saved.patient.id;
 
@@ -35,5 +55,108 @@ export async function saveOperationAction(
 
   const id = await saveOperation(operationId, input);
   revalidatePath("/", "layout"); // the patient's history and the dashboard show it too
-  redirect(`${getOperationUrl(id)}?done=${operationId ? "saved" : "added"}`);
+  redirect(getOperationUrl(id, input.patientId, operationId ? "saved" : "added"));
+}
+
+export type DecisionOperationState = { errors: DecisionOperationFieldErrors };
+
+const DECISION_OPERATION_FIELDS: Record<string, DecisionOperationField> = {
+  patient_id: "patientId",
+  decision_id: "decisionId",
+  scheduled_at: "date",
+};
+
+// The API's refusals, next to the field they are about: the decision (404: not this patient's;
+// 409: not an operation decision, or it already has an operation), else the time.
+function toDecisionOperationErrors(error: ApiRefusal): DecisionOperationFieldErrors {
+  const errors = toFormFieldErrors(error.fieldErrors, DECISION_OPERATION_FIELDS);
+  if (Object.keys(errors).length > 0) return errors;
+  if (error.status === 404 || error.status === 409) return { decisionId: error.message };
+  return { date: error.message };
+}
+
+// The API: the operation is made from a doctor's operation decision; its page then says it is booked.
+export async function createOperationFromDecisionAction(
+  _state: DecisionOperationState,
+  formData: FormData,
+): Promise<DecisionOperationState> {
+  await requireAccess("planOperations");
+
+  const { input, errors } = readDecisionOperationForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const { operationId, error } = await createOperationFromDecision(input);
+  if (error) return { errors: toDecisionOperationErrors(error) };
+  revalidatePath("/", "layout");
+  redirect(getOperationUrl(operationId, input.patientId, "booked"));
+}
+
+// The API's changes of one operation. Each is bound to the operation and its patient (for the page to
+// return to). A refusal with no field of its own (403 not in the team, 404, 409 not scheduled any
+// more, or its time has / hasn't come) is shown on the form's first field.
+
+export type OperationResultState = { errors: OperationResultFieldErrors };
+
+export async function recordOperationResultAction(
+  operationId: number,
+  patientId: number,
+  _state: OperationResultState,
+  formData: FormData,
+): Promise<OperationResultState> {
+  await requireAccess("editOperations");
+
+  const { input, errors } = readOperationResultForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const error = await recordOperationResult(operationId, input);
+  if (error) {
+    const fieldErrors = toFormFieldErrors(error.fieldErrors, { outcome: "outcome", notes: "notes" } as const);
+    return { errors: Object.keys(fieldErrors).length > 0 ? fieldErrors : { status: error.message } };
+  }
+  revalidatePath("/", "layout");
+  redirect(getOperationUrl(operationId, patientId, "recorded"));
+}
+
+export type TeamMemberState = { errors: TeamMemberFieldErrors };
+
+export async function addTeamMemberAction(
+  operationId: number,
+  patientId: number,
+  _state: TeamMemberState,
+  formData: FormData,
+): Promise<TeamMemberState> {
+  await requireAccess("editOperations");
+
+  const { input, errors } = readTeamMemberForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const error = await addTeamMember(operationId, input);
+  if (error) {
+    const fieldErrors = toFormFieldErrors(error.fieldErrors, { doctor_id: "doctorId", team_role: "role" } as const);
+    return { errors: Object.keys(fieldErrors).length > 0 ? fieldErrors : { doctorId: error.message } };
+  }
+  revalidatePath("/", "layout");
+  redirect(getOperationUrl(operationId, patientId, "team"));
+}
+
+export type RescheduleOperationState = { errors: RescheduleOperationFieldErrors };
+
+export async function rescheduleOperationAction(
+  operationId: number,
+  patientId: number,
+  _state: RescheduleOperationState,
+  formData: FormData,
+): Promise<RescheduleOperationState> {
+  await requireAccess("editOperations");
+
+  const { scheduledAt, errors } = readRescheduleOperationForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const error = await rescheduleOperation(operationId, scheduledAt);
+  if (error) {
+    const fieldErrors = toFormFieldErrors(error.fieldErrors, { scheduled_at: "date" } as const);
+    return { errors: Object.keys(fieldErrors).length > 0 ? fieldErrors : { date: error.message } };
+  }
+  revalidatePath("/", "layout");
+  redirect(getOperationUrl(operationId, patientId, "moved"));
 }

@@ -10,7 +10,7 @@ type NewOperationPageProps = {
 
 export default function NewOperationPage({ searchParams }: NewOperationPageProps) {
   return (
-    <ProtectedPage permission="editOperations">
+    <ProtectedPage permission="planOperations">
       <NewOperationView searchParams={searchParams} />
     </ProtectedPage>
   );

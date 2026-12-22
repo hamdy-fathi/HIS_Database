@@ -49,3 +49,17 @@ export type DecisionType = "dialysis" | "operation";
 export type DecisionInput =
   | { decisionType: "dialysis"; sessionsPerWeek: number; durationMinutes: number; endDate: string; notes: string | null }
   | { decisionType: "operation"; operationName: string; notes: string | null };
+
+// A saved decision, as reception picks it to plan the treatment (GET /patients/{id}/decisions).
+// Dialysis has sessionsPerWeek, durationMinutes and endDate; an operation has operationName.
+export type Decision = {
+  id: number; // the decision's number
+  type: DecisionType;
+  doctorName: string;
+  decidedAt: string; // timestamp
+  sessionsPerWeek: number | null;
+  durationMinutes: number | null;
+  endDate: string | null; // the last day of dialysis
+  operationName: string | null;
+  notes: string | null;
+};

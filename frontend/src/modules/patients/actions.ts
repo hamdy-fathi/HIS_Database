@@ -2,8 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { Decision, DecisionType } from "@/modules/appointments/types";
 import { requireAccess } from "@/modules/auth/api";
-import { createPatient, deletePatient, getPatients, updatePatient, uploadPatientPhoto } from "@/modules/patients/api";
+import {
+  createPatient,
+  deletePatient,
+  getOpenDecisions,
+  getPatients,
+  updatePatient,
+  uploadPatientPhoto,
+} from "@/modules/patients/api";
 import {
   getEditPatientUrl,
   getPatientsListUrl,
@@ -107,4 +115,11 @@ export async function searchPatientsAction(query: string): Promise<{ patients: P
     patients: patients.slice(0, 6).map(({ id, fullName, photoUrl }) => ({ id, fullName, photoUrl })),
     total: totalPatients,
   };
+}
+
+// The decision picker asks for the chosen patient's decisions that can still be planned.
+export async function getOpenDecisionsAction(patientId: number, type: DecisionType): Promise<Decision[]> {
+  await requireAccess(type === "dialysis" ? "planDialysis" : "planOperations");
+  if (!Number.isInteger(patientId) || patientId <= 0) return [];
+  return getOpenDecisions(patientId, type);
 }

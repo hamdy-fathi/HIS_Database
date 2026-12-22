@@ -26,7 +26,7 @@ const columns: Column<Operation>[] = [
     header: "Operation",
     cell: (operation) => (
       <div className="leading-tight">
-        <RowLink href={getOperationUrl(operation.id)}>
+        <RowLink href={getOperationUrl(operation.id, operation.patient.id)}>
           {operation.name}
         </RowLink>
         <p className="text-base text-muted">

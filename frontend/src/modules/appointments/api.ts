@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { addDays, addMinutes, getHospitalDate, toTimestamp } from "@/lib/dates";
+import { addDays, addMinutes, getHospitalDate, toTimestamp, toUtc } from "@/lib/dates";
 import { apiFetch, readApiError } from "@/lib/api-client";
 import { getMockDatabase, getNextId } from "@/mocks/database";
 import { isMockMode } from "@/mocks/mode";
@@ -50,13 +50,8 @@ type VisitQuery = {
 
 // What a refused change says: the HTTP status, one sentence, and the API's field messages (422).
 export type VisitError = { status: number; message: string; fieldErrors: Record<string, string> };
-export type VisitResult = { visitId: number; error: null } | { visitId: null; error: VisitError };
-
-// The API answers in hospital time ("…T09:00:00+02:00"); the app compares timestamps as text, so
-// every one is turned into UTC ("…T07:00:00.000Z") here, the same form the mock data and the clock use.
-function toUtc(timestamp: string): string {
-  return new Date(timestamp).toISOString();
-}
+// decisionId: a saved decision's own number, which reception needs to plan its dialysis.
+export type VisitResult = { visitId: number; decisionId?: number; error: null } | { visitId: null; error: VisitError };
 
 function toAppointments(visits: AppointmentRead[]): Appointment[] {
   const today = getHospitalDate(new Date());
@@ -186,7 +181,7 @@ export async function getFreeDays(doctorId: number, firstDay: string, count: num
 
 // ---------- changes ----------
 
-// Every change answers with the visit (or, for a decision, with appointment_id): its ID is where to go next.
+// Every change answers with the visit, or with a decision and its appointment_id: the visit is where to go next.
 async function sendVisitRequest(path: string, method: "POST" | "PATCH", body?: object): Promise<VisitResult> {
   const response = await apiFetch(path, {
     method,
@@ -195,7 +190,8 @@ async function sendVisitRequest(path: string, method: "POST" | "PATCH", body?: o
   });
   if (!response.ok) return { visitId: null, error: { status: response.status, ...(await readApiError(response)) } };
   const saved: { id: number; appointment_id?: number } = await response.json();
-  return { visitId: saved.appointment_id ?? saved.id, error: null };
+  if (saved.appointment_id === undefined) return { visitId: saved.id, error: null };
+  return { visitId: saved.appointment_id, decisionId: saved.id, error: null };
 }
 
 // A consultation in one of the doctor's free times. patientId: reception names the patient;

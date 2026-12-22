@@ -6,12 +6,13 @@ export const metadata: Metadata = { title: "Dialysis session" };
 
 type SessionPageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default function SessionPage({ params }: SessionPageProps) {
+export default function SessionPage({ params, searchParams }: SessionPageProps) {
   return (
     <ProtectedPage permission="recordSessions">
-      <SessionView params={params} />
+      <SessionView params={params} searchParams={searchParams} />
     </ProtectedPage>
   );
 }

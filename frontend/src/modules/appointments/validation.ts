@@ -1,5 +1,6 @@
 import { addDays, isRealIsoDate } from "@/lib/dates";
 import { keepErrors, parseId, readOptionalText, readText } from "@/lib/form-data";
+import { MAX_BOOKING_DAYS_AHEAD } from "@/modules/appointments/api";
 import type { DecisionInput, DecisionType } from "@/modules/appointments/types";
 
 // The same limits as the API's schemas (backend/app/schemas/appointment.py and decision.py).
@@ -84,7 +85,7 @@ export type DecisionField = "decisionType" | "sessionsPerWeek" | "durationMinute
 export type DecisionErrors = Partial<Record<DecisionField, string>>;
 export type DecisionValues = Record<DecisionField, string>;
 
-// today: the hospital's date. The last day of dialysis must come after it.
+// today: the hospital's date. The last day of dialysis must come after it, at most a year ahead.
 export function readDecisionForm(formData: FormData, today: string) {
   const values: DecisionValues = {
     decisionType: readText(formData, "decisionType"),
@@ -112,7 +113,9 @@ export function readDecisionForm(formData: FormData, today: string) {
         ? "Choose the last day of dialysis."
         : values.endDate < addDays(today, 1)
           ? "Choose a day after today."
-          : undefined,
+          : values.endDate > addDays(today, MAX_BOOKING_DAYS_AHEAD)
+            ? `Choose a day at most ${MAX_BOOKING_DAYS_AHEAD} days from today.`
+            : undefined,
     operationName:
       isOperation && (values.operationName.length < 2 || values.operationName.length > 150)
         ? "Name the operation (2 to 150 characters)."

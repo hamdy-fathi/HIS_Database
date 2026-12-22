@@ -32,7 +32,7 @@ export async function OperationsListView({ searchParams }: OperationsListViewPro
       <PageHeader
         title="Operations"
         actions={
-          can(user, "editOperations") && (
+          can(user, "planOperations") && (
             <Link href="/operations/new" className={getButtonClasses()}>
               Add operation
             </Link>

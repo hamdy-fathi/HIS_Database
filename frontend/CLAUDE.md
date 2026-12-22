@@ -75,7 +75,7 @@ src/
 ├── lib/                  Small shared helpers used by 2+ modules: cn, dates (hospital time), form-data, initials,
 │                         person-figure (how a person is drawn), person-validation (also STAFF_AGE, DOCTOR_AGE),
 │                         photo, search (matchesWords, until the backend searches),
-│                         submit-without-reset, api-client (apiFetch + login cookies)
+│                         submit-without-reset, api-client (apiFetch, fetchEveryPage + login cookies)
 └── proxy.ts              Runs before every request: swaps an expired access token for a new one
 ```
 
@@ -137,8 +137,26 @@ always uses the real API: mock accounts do not exist there and the mock database
 - Every permission in `auth/permissions.ts` says where it works: `api` (the real backend) and `mock`
   (the made-up data). `isAvailable()` picks the one for this server, and `can()` / `requireAccess()`
   check it, so a screen whose data the server doesn't have has no sign and its page is "not found".
-  - On the real API nothing runs on made-up data. Dialysis, operations, staff file uploads, the staff
-    list / edit and reception-made patient logins have no endpoints yet: they are `api: false`, mock only.
+  An entry may add `apiRoles`: the roles the real API allows when they differ from the mock's, which
+  `isAllowed()` (and so `can()` / `requireAccess()`) uses on the real API.
+  - On the real API nothing runs on made-up data. The staff list / edit, reception-made patient logins
+    and deleting a patient file have no endpoints: they are `api: false`, mock only.
+  - A patient's profile is on the API: the whole history (visits, decisions, dialysis sessions,
+    operations, files from `/patients/{id}/...`), the files with their downloads, and uploads
+    (`uploadPatientFiles`, 10 MB like photos). A history entry links only where `can()` allows.
+  - Operations: booking one from a doctor's decision (`planOperations`) is on the API, then its page.
+    An operation's page and edit page find it among its patient's operations, so their URLs carry
+    `?patient=` (`viewOperation`, `editOperations`). The API's edit page has its own forms: a doctor of
+    the team records the result and adds doctors, reception and the admin move the time
+    (`operations/changes.ts`). Still mock only: the list (`viewOperations`), editing the name and
+    removing doctors (the mock's one edit form).
+  - The schedule and operation forms offer the chosen patient's open decisions (`DecisionPicker`).
+  - Dialysis is on the API: the day's sessions (`/dialysis?date=`), recording a session (complete,
+    missed, cancel; its URL carries `?date=` because the API has no GET for one session) with the
+    patient's last session beside it, making a schedule from a doctor's decision, and ending a schedule
+    from one of its sessions. Still mock only: the schedules list and a schedule's page
+    (`viewSchedules`), the upcoming / past tabs, the machines, and a patient's schedule on their profile.
+  - The dashboard reads `GET /dashboard` in one request; mock mode counts the same figures itself.
   - Screens only the API has (doctor decisions, weekly hours, calendar link, `my-profile`, claim a
     login, forgot password) are `mock: false`, or check `isMockMode` for small things.
 - To connect a mock-only screen: write the real call below the mock branch in its `api.ts`, then set

@@ -1,6 +1,14 @@
-import { getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
+import { addDays, getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
 import { keepErrors, parseId, readOptionalText, readText } from "@/lib/form-data";
-import { OPERATION_STATUSES, type OperationInput, type OperationStatus } from "@/modules/operations/types";
+import { MAX_BOOKING_DAYS_AHEAD } from "@/modules/appointments/api";
+import {
+  OPERATION_STATUSES,
+  type DecisionOperationInput,
+  type OperationInput,
+  type OperationResultInput,
+  type OperationStatus,
+  type TeamMemberInput,
+} from "@/modules/operations/types";
 
 export type OperationField = "patientId" | "name" | "date" | "time" | "team" | "status" | "outcome";
 export type OperationFieldErrors = Partial<Record<OperationField, string>>;
@@ -51,4 +59,98 @@ export function readOperationForm(formData: FormData): { input: OperationInput; 
     },
     errors,
   };
+}
+
+export type DecisionOperationField = "patientId" | "decisionId" | "date" | "time";
+export type DecisionOperationFieldErrors = Partial<Record<DecisionOperationField, string>>;
+
+// The API's time rules for an operation: in the future, at most a year ahead, any minute.
+function readOperationTime(formData: FormData): { scheduledAt: string; errors: { date?: string; time?: string } } {
+  const date = readText(formData, "date");
+  const time = readText(formData, "time");
+  const isRealMoment = isRealIsoDate(date) && isRealTime(time);
+  const scheduledAt = isRealMoment ? toTimestamp(date, time) : "";
+  const today = getHospitalDate(new Date());
+  const errors = {
+    date: !isRealIsoDate(date)
+      ? "Choose the date."
+      : date < today
+        ? "This date has passed. Choose today or a later date."
+        : date > addDays(today, MAX_BOOKING_DAYS_AHEAD)
+          ? `Choose a day at most ${MAX_BOOKING_DAYS_AHEAD} days from today.`
+          : undefined,
+    time: !isRealTime(time)
+      ? "Choose the start time."
+      : isRealMoment && scheduledAt <= new Date().toISOString()
+        ? "This time has passed. Choose a later one."
+        : undefined,
+  };
+  return { scheduledAt, errors };
+}
+
+// The API's form: the time for a doctor's operation decision.
+export function readDecisionOperationForm(formData: FormData): {
+  input: DecisionOperationInput;
+  errors: DecisionOperationFieldErrors;
+} {
+  const time = readOperationTime(formData);
+  const input: DecisionOperationInput = {
+    patientId: parseId(readText(formData, "patientId")) ?? 0,
+    decisionId: parseId(readText(formData, "decisionId")) ?? 0,
+    scheduledAt: time.scheduledAt,
+  };
+  const errors = keepErrors<DecisionOperationField>({
+    patientId: input.patientId ? undefined : "Choose the patient.",
+    decisionId: input.decisionId ? undefined : "Choose the doctor's decision.",
+    ...time.errors,
+  });
+  return { input, errors };
+}
+
+export type OperationResultField = "status" | "outcome" | "notes";
+export type OperationResultFieldErrors = Partial<Record<OperationResultField, string>>;
+
+// The API's "done / not done". Both texts are optional there; a completed one asks for the outcome,
+// as the mock form does, because the patient's history shows it.
+export function readOperationResultForm(formData: FormData): {
+  input: OperationResultInput;
+  errors: OperationResultFieldErrors;
+} {
+  const status = readText(formData, "status");
+  const outcome = readOptionalText(formData, "outcome");
+  const isResult = status === "completed" || status === "cancelled";
+  const errors = keepErrors<OperationResultField>({
+    status: isResult ? undefined : "Choose what happened.",
+    outcome: status === "completed" && !outcome ? "Write what came of the operation. The patient's history shows it." : undefined,
+  });
+  return {
+    input: { status: status === "completed" ? "completed" : "cancelled", outcome, notes: readOptionalText(formData, "notes") },
+    errors,
+  };
+}
+
+export type TeamMemberField = "doctorId" | "role";
+export type TeamMemberFieldErrors = Partial<Record<TeamMemberField, string>>;
+
+// The API's team role: 2 to 100 characters.
+export function readTeamMemberForm(formData: FormData): { input: TeamMemberInput; errors: TeamMemberFieldErrors } {
+  const doctorId = parseId(readText(formData, "doctorId"));
+  const role = readText(formData, "role");
+  const errors = keepErrors<TeamMemberField>({
+    doctorId: doctorId ? undefined : "Choose the doctor.",
+    role: role.length >= 2 ? undefined : "Write the doctor's role in the operation, e.g. Anaesthetist.",
+  });
+  return { input: { doctorId: doctorId ?? 0, role }, errors };
+}
+
+export type RescheduleOperationField = "date" | "time";
+export type RescheduleOperationFieldErrors = Partial<Record<RescheduleOperationField, string>>;
+
+// The API's move of an operation: the same time rules as booking one.
+export function readRescheduleOperationForm(formData: FormData): {
+  scheduledAt: string;
+  errors: RescheduleOperationFieldErrors;
+} {
+  const { scheduledAt, errors } = readOperationTime(formData);
+  return { scheduledAt, errors: keepErrors<RescheduleOperationField>(errors) };
 }

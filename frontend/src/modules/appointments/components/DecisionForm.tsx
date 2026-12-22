@@ -16,6 +16,7 @@ import type { DecisionType } from "@/modules/appointments/types";
 type DecisionFormProps = {
   appointmentId: number;
   tomorrow: string; // the earliest last day of dialysis
+  lastDay: string; // the latest: the API takes at most a year ahead
 };
 
 const fieldLabels = {
@@ -30,7 +31,7 @@ const fieldLabels = {
 const SESSIONS_PER_WEEK = [1, 2, 3, 4, 5, 6, 7];
 
 // Dialysis (how often, how long, until when) or an operation (which one), with notes.
-export function DecisionForm({ appointmentId, tomorrow }: DecisionFormProps) {
+export function DecisionForm({ appointmentId, tomorrow, lastDay }: DecisionFormProps) {
   const [{ errors, values }, formAction, isPending] = useActionState(addDecisionAction.bind(null, appointmentId), {
     errors: {},
     values: { decisionType: "dialysis", sessionsPerWeek: "3", durationMinutes: "240", endDate: "", operationName: "", notes: "" },
@@ -66,7 +67,7 @@ export function DecisionForm({ appointmentId, tomorrow }: DecisionFormProps) {
               <Input name="durationMinutes" type="number" min={1} max={1440} step={1} defaultValue={values.durationMinutes} />
             </FormField>
             <FormField name="endDate" label="Last day" error={errors.endDate} className="max-sm:col-span-2">
-              <Input name="endDate" type="date" min={tomorrow} defaultValue={values.endDate} />
+              <Input name="endDate" type="date" min={tomorrow} max={lastDay} defaultValue={values.endDate} />
             </FormField>
           </div>
         ) : (

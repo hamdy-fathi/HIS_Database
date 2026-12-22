@@ -54,9 +54,9 @@ export async function MyRecordView({ searchParams }: MyRecordViewProps) {
             </p>
           </PatientBoard>
         }
-        history={<PatientHistory entries={ownHistory} isLinked={false} />}
+        history={<PatientHistory entries={ownHistory} links={null} />}
         historyLength={ownHistory.length}
-        files={<PatientFiles patientId={patient.id} files={files} canEdit={false} />}
+        files={<PatientFiles patientId={patient.id} files={files} canUpload={false} canDelete={false} />}
       />
       {done === "registered" && (
         <StatusToast dismissHref="/my-record">You are registered. Your patient ID is {patient.id}.</StatusToast>

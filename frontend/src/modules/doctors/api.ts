@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { API_URL, apiFetch, readApiError, toFormFieldErrors } from "@/lib/api-client";
+import { API_URL, apiFetch, fetchEveryPage, readApiError, toFormFieldErrors } from "@/lib/api-client";
 import { findUser, getMockDatabase, getMockFileUrl } from "@/mocks/database";
 import { saveMockEmployee } from "@/mocks/employees";
 import { isMockMode } from "@/mocks/mode";
@@ -90,15 +90,7 @@ export const getDoctors = cache(async (): Promise<Doctor[]> => {
     const managersFirst = [...database.doctors].sort((first, second) => Number(second.is_manager) - Number(first.is_manager));
     return managersFirst.map((row) => toMockDoctor(row.user_id)!);
   }
-  const pageSize = 100; // the API's largest page
-  const doctors: Doctor[] = [];
-  for (let page = 1; ; page++) {
-    const response = await apiFetch(`/doctors?page=${page}&page_size=${pageSize}`);
-    if (!response.ok) await failWith(response);
-    const { items, total }: { items: DoctorPublicRead[]; total: number } = await response.json();
-    doctors.push(...items.map(toDoctor));
-    if (items.length === 0 || doctors.length >= total) return doctors;
-  }
+  return (await fetchEveryPage<DoctorPublicRead>("/doctors")).map(toDoctor);
 });
 
 export async function getDoctorById(doctorId: number): Promise<Doctor | null> {

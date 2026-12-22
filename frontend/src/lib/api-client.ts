@@ -82,3 +82,35 @@ export function toFormFieldErrors<Field extends string>(
   }
   return errors;
 }
+
+// Reads every page of a paged list ({ items, total }), the largest page at a time.
+export async function fetchEveryPage<Item>(path: string): Promise<Item[]> {
+  const pageSize = 100; // the API's largest page
+  const separator = path.includes("?") ? "&" : "?";
+  const items: Item[] = [];
+  for (let page = 1; ; page++) {
+    const response = await apiFetch(`${path}${separator}page=${page}&page_size=${pageSize}`);
+    if (!response.ok) throw new Error((await readApiError(response)).message);
+    const body: { items: Item[]; total: number } = await response.json();
+    items.push(...body.items);
+    if (body.items.length === 0 || items.length >= body.total) return items;
+  }
+}
+
+// What a refused change says: the HTTP status, one sentence, and the API's field messages (422).
+export type ApiRefusal = ApiError & { status: number };
+
+// Sends a change with an optional JSON body: the saved row it answers with, or why it was refused.
+export async function sendApiChange<Saved>(
+  path: string,
+  body?: object,
+  method: "POST" | "PATCH" = "POST",
+): Promise<{ saved: Saved; error: null } | { saved: null; error: ApiRefusal }> {
+  const response = await apiFetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) return { saved: null, error: { status: response.status, ...(await readApiError(response)) } };
+  return { saved: await response.json(), error: null };
+}

@@ -1,6 +1,8 @@
 import type { IconName } from "@/components/ui/Icon";
 import type { StatusTone } from "@/components/ui/StatusTag";
 import { formatMonth, getHospitalDate } from "@/lib/dates";
+import { getSessionUrl } from "@/modules/dialysis/urls";
+import { getOperationUrl } from "@/modules/operations/urls";
 import type { HistoryEntry, HistoryKind } from "@/modules/patients/types";
 
 // How a patient's history is named, grouped and linked on their profile and in their own area.
@@ -22,13 +24,23 @@ export function getHistoryStatus(entry: HistoryEntry): { label: string; tone: St
   return null; // a file or a decision has no status
 }
 
-// Where staff open an entry. A file is in the list further down the same page. A decision has no
-// page of its own (only patients see decisions in their history).
-export function getHistoryUrl({ kind, id }: HistoryEntry): string | null {
-  if (kind === "visit") return `/appointments/${id}`;
-  if (kind === "session") return `/dialysis/sessions/${id}`;
-  if (kind === "operation") return `/operations/${id}`;
+// What staff may open from a patient's history: the kinds whose page the signed-in person can see
+// (can() with each page's permission), and the patient, whom an operation's URL names.
+// null: the patient's own history, which is read only.
+// onlyDoctorId: the viewer is a doctor, and the API shows a doctor only their own visits.
+export type HistoryLinks = { patientId: number; kinds: HistoryKind[]; onlyDoctorId: number | null };
+
+// Where an entry opens. A file is in the list further down the same page. A decision has no page of
+// its own (reception picks it when planning the treatment).
+export function getHistoryUrl(entry: HistoryEntry, links: HistoryLinks | null): string | null {
+  const { kind, id } = entry;
   if (kind === "file") return "#files";
+  if (!links || !links.kinds.includes(kind)) return null;
+  if (kind === "visit") {
+    return links.onlyDoctorId === null || entry.doctorId === links.onlyDoctorId ? `/appointments/${id}` : null;
+  }
+  if (kind === "session") return getSessionUrl(id, getHospitalDate(entry.timestamp));
+  if (kind === "operation") return getOperationUrl(id, links.patientId);
   return null;
 }
 

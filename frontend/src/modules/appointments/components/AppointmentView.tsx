@@ -17,7 +17,7 @@ import { PatientIdentity } from "@/modules/patients/components/PatientIdentity";
 
 type AppointmentViewProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?done= after an action
+  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?done= after an action, &decision= &treatment= after a decision
 };
 
 const DONE_MESSAGES: Record<string, string> = {
@@ -31,7 +31,7 @@ const DONE_MESSAGES: Record<string, string> = {
 // One visit: who, when and with whom across the board, what came of it, and below it what can be
 // done next.
 export async function AppointmentView({ params, searchParams }: AppointmentViewProps) {
-  const [{ id }, { done }] = await Promise.all([params, searchParams]);
+  const [{ id }, { done, decision, treatment }] = await Promise.all([params, searchParams]);
   const appointmentId = parseId(id);
   const appointment = appointmentId ? await getAppointmentById(appointmentId) : null;
   if (!appointment) notFound();
@@ -41,7 +41,13 @@ export async function AppointmentView({ params, searchParams }: AppointmentViewP
     getFollowUps(appointment.id),
   ]);
   const linkClasses = "text-ink underline decoration-field-line hover:decoration-ink";
-  const message = DONE_MESSAGES[String(done)];
+  const decisionId = parseId(decision); // after a decision: its number, for reception
+  const message =
+    done === "decided" && decisionId
+      ? `Decision number ${decisionId} saved in the patient's history. Reception needs this number to ${
+          treatment === "operation" ? "book the operation" : "plan the dialysis sessions"
+        }.`
+      : DONE_MESSAGES[String(done)];
 
   return (
     <>

@@ -130,7 +130,7 @@ export function PhotoField({ personName, currentPhotoUrl, error, onPreviewChange
             )}
           </div>
           <p id="photo-hint" className="text-base text-muted">
-            {previewUrl ? "New photo, saved with the record." : "JPEG, PNG or WebP, up to 5 MB. A clear, front-facing photo works best."}
+            {previewUrl ? "New photo, saved with the record." : "JPEG, PNG or WebP, up to 10 MB. A clear, front-facing photo works best."}
           </p>
         </div>
       </div>

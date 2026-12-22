@@ -26,7 +26,7 @@ export function SessionsTable({ sessions, today, hidePatient = false, emptyState
         <div className="leading-tight">
           <p className="font-display text-xl font-bold">{session.plannedTime}</p>
           {hidePatient ? (
-            <RowLink href={getSessionUrl(session.id)}>
+            <RowLink href={getSessionUrl(session.id, session.sessionDate)}>
               {getDateLabel(session)}
             </RowLink>
           ) : (
@@ -37,14 +37,12 @@ export function SessionsTable({ sessions, today, hidePatient = false, emptyState
     },
     {
       header: "Patient",
-      cell: (session) => (
+      cell: ({ id, sessionDate, patient }) => (
         <div className="flex items-center gap-3.5">
-          <PersonPhoto photoUrl={session.patient.photoUrl} name={session.patient.fullName} className="max-sm:hidden" />
+          <PersonPhoto photoUrl={patient?.photoUrl ?? null} name={patient?.fullName ?? "Deleted"} className="max-sm:hidden" />
           <div className="leading-tight">
-            <RowLink href={getSessionUrl(session.id)}>
-              {session.patient.fullName}
-            </RowLink>
-            <p className="text-base text-muted">ID {session.patient.id}</p>
+            <RowLink href={getSessionUrl(id, sessionDate)}>{patient?.fullName ?? "Deleted patient record"}</RowLink>
+            {patient && <p className="text-base text-muted">ID {patient.id}</p>}
           </div>
         </div>
       ),

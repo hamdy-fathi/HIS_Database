@@ -8,6 +8,16 @@ export function getOperationsUrl(view: OperationsViewName = "planned", query = "
   return queryString ? `/operations?${queryString}` : "/operations";
 }
 
-export function getOperationUrl(operationId: number): string {
-  return `/operations/${operationId}`;
+// The API has no GET for one operation: its page finds it among its patient's operations, so the
+// URL carries the patient. done: the message to show after an action.
+export function getOperationUrl(operationId: number, patientId: number, done?: string): string {
+  return `/operations/${operationId}?patient=${patientId}${done ? `&done=${done}` : ""}`;
+}
+
+export function getEditOperationUrl(operationId: number, patientId: number): string {
+  return `/operations/${operationId}/edit?patient=${patientId}`;
+}
+
+export function getNewOperationUrl(patientId: number): string {
+  return `/operations/new?patient=${patientId}`;
 }

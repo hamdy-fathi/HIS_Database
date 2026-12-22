@@ -14,7 +14,7 @@ type TeamFieldsProps = {
   error?: string;
 };
 
-const COMMON_ROLES = ["Lead surgeon", "Assistant surgeon", "Anaesthetist", "Nephrologist"];
+export const COMMON_ROLES = ["Lead surgeon", "Assistant surgeon", "Anaesthetist", "Nephrologist"];
 
 // The doctors in an operation, each with their role. Every row sends one teamDoctorId and one
 // teamRole, in order. The last row can't be removed: an operation has at least one doctor.

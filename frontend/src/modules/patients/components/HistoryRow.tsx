@@ -2,20 +2,20 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { getHospitalDate, getHospitalTime, getWeekdayName } from "@/lib/dates";
-import { getHistoryStatus, getHistoryUrl, HISTORY_KINDS } from "@/modules/patients/history";
+import { getHistoryStatus, getHistoryUrl, HISTORY_KINDS, type HistoryLinks } from "@/modules/patients/history";
 import type { HistoryEntry } from "@/modules/patients/types";
 
 type HistoryRowProps = {
   entry: HistoryEntry;
-  isLinked: boolean; // staff open the visit, session or operation; patients only read it
+  links: HistoryLinks | null; // staff open the visit, session or operation; patients only read it
   showMonth?: boolean; // when the rows are not under a month's heading
 };
 
 // One line of the history: the day in large figures, then what it was and what came of it.
-export function HistoryRow({ entry, isLinked, showMonth = false }: HistoryRowProps) {
+export function HistoryRow({ entry, links, showMonth = false }: HistoryRowProps) {
   const date = getHospitalDate(entry.timestamp);
   const status = getHistoryStatus(entry);
-  const url = isLinked || entry.kind === "file" ? getHistoryUrl(entry) : null;
+  const url = getHistoryUrl(entry, links);
   const month = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
 
   return (
