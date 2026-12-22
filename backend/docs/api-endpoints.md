@@ -84,11 +84,18 @@ Sending the contact form needs no sign-in.
 | `POST` | `/patients/{id}/files` | admin, doctor, staff | 201 (upload a scan / report / referral) |
 | `GET` | `/patients/{id}/files?page=1&page_size=10` | admin, doctor, staff | 200 |
 | `GET` | `/patients/{id}/files/{file_id}` | admin, doctor, staff | 200 (download) |
+| `DELETE` | `/patients/{id}/files/{file_id}` | admin, doctor, staff | 204 (§16) |
+| `GET` | `/patients/{id}/dialysis-schedules?page=1&page_size=10` | admin, doctor, staff | 200 (the current schedule first) (§16) |
+| `GET` | `/patients/{id}/account` | admin, staff | 200 (the patient's login email, or `null`) (§16) |
+| `POST` | `/patients/{id}/account` | admin, staff | 201 (the desk gives a patient on file a login) (§16) |
 | `GET` | `/static/{file name}` | anyone (no sign-in) | 200 (public home-page files: logo, images) |
 | `GET` | `/patients/me` | patient | 200 (own profile) |
+| `PUT` | `/patients/me` | patient | 200 (own phone, address, emergency phone) (§11) |
 | `GET` | `/patients/me/photo` | patient | 200 (image) |
+| `PUT` | `/patients/me/photo` | patient | 200 (upload or replace own photo) (§11) |
 | `GET` | `/patients/me/appointments?page=1&page_size=10` | patient | 200 |
 | `GET` | `/patients/me/decisions?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/dialysis-schedules?page=1&page_size=10` | patient | 200 (the current schedule first) (§16) |
 | `GET` | `/patients/me/dialysis-sessions?page=1&page_size=10` | patient | 200 |
 | `GET` | `/patients/me/operations?page=1&page_size=10` | patient | 200 |
 | `GET` | `/patients/me/files?page=1&page_size=10` | patient | 200 |
@@ -110,6 +117,24 @@ Sending the contact form needs no sign-in.
 | `POST` | `/appointments` | patient, staff, admin | 201 |
 | `PATCH` | `/appointments/{id}/reschedule` | patient (own), doctor (own), staff, admin | 200 |
 | `POST` | `/appointments/{id}/cancel` | patient (own), doctor (own), staff, admin | 200 |
+| `POST` | `/appointments/{id}/complete` | doctor (own visit), admin | 200 (§16) |
+| `POST` | `/appointments/{id}/decisions` | doctor (own visit), admin | 201 (§16) |
+| `POST` | `/appointments/{id}/follow-ups` | doctor (own visit), admin | 201 (§16) |
+| `GET` | `/dialysis-schedules?patient_id=12&is_active=true` | admin, doctor, staff | 200 (§16) |
+| `GET` | `/dialysis-schedules/{id}` | admin, doctor, staff | 200 (with its sessions) (§16) |
+| `POST` | `/dialysis-schedules` | patient, staff, admin | 201 |
+| `POST` | `/dialysis-schedules/{id}/end` | supervising doctor, staff, admin | 200 |
+| `GET` | `/dialysis-sessions?date=2026-12-23` or `?from=&to=&patient_id=` | admin, doctor, staff | 200 (§16) |
+| `POST` | `/dialysis-sessions` | admin, doctor, staff | 201 (emergency session) |
+| `POST` | `/dialysis-sessions/{id}/complete` `/missed` `/cancel` | admin, doctor, staff | 200 |
+| `GET` | `/operations?patient_id=12&status=scheduled` | admin, doctor, staff | 200 (§16) |
+| `GET` | `/operations/{id}` | admin, doctor, staff | 200 (§16) |
+| `POST` | `/operations` | patient, staff, admin | 201 |
+| `PATCH` | `/operations/{id}` | team doctor, staff, admin | 200 (rename) (§16) |
+| `PATCH` | `/operations/{id}/reschedule` | patient, staff, admin | 200 |
+| `POST` | `/operations/{id}/team` | team doctor, admin | 200 |
+| `DELETE` | `/operations/{id}/team/{doctor_id}` | team doctor, admin | 200 (§16) |
+| `POST` | `/operations/{id}/complete` `/cancel` | team doctor, admin | 200 |
 | `POST` | `/contact-inquiries` | anyone (no sign-in) | 201 |
 | `GET` | `/contact-inquiries?page=1&page_size=10&status=new` | admin, staff | 200 |
 | `GET` | `/contact-inquiries/{id}` | admin, staff | 200 |
@@ -130,6 +155,8 @@ The admin may also call every endpoint above that names another role.
 | `GET` `POST` | `/doctors/{doctor_id}/availability` | admin | 200 / 201 |
 | `PUT` `DELETE` | `/doctors/{doctor_id}/availability/{hours_id}` | admin | 200 / 204 |
 | `POST` | `/staff` | admin | 201 |
+| `GET` | `/staff?page=1&page_size=10` | admin | 200 (admins and staff, admins first) (§16) |
+| `GET` `PUT` | `/staff/{staff_id}` | admin | 200 (full record / edit) (§16) |
 | `GET` | `/doctors/{doctor_id}/calendar` | admin | 200 |
 | `PUT` | `/doctors/{doctor_id}/calendar` | admin | 200 |
 | `DELETE` | `/doctors/{doctor_id}/calendar` | admin | 204 |
@@ -881,11 +908,29 @@ Every list: `?page=1&page_size=10` (`page` 1–1,000,000, `page_size` 1–100), 
 | `/patients/me` | the patient object (section 6); `photo_url` is `/patients/me/photo?v=…` |
 | `/patients/me/appointments` | `id, type, status, doctor_id, doctor_name, patient_id, patient_name, scheduled_at, ends_at, follow_up_of_id, outcome, notes, price_paid (EGP), booked_at` |
 | `/patients/me/decisions` | `id, appointment_id, doctor_id, doctor_name, decision_type, sessions_per_week, duration_minutes, end_date, operation_name, notes, created_at` |
+| `/patients/me/dialysis-schedules` | the schedule object (§16); **the active one first**, then the newest |
 | `/patients/me/dialysis-sessions` | `id, schedule_id, session_date, status, doctor_id, doctor_name, machine_id, started_at, ended_at, pre_weight_kg, post_weight_kg (kg), pre_bp_systolic, pre_bp_diastolic, post_bp_systolic, post_bp_diastolic (mmHg), fluid_removed_ml (mL), notes` |
 | `/patients/me/operations` | `id, decision_id, operation_name, scheduled_at, status, outcome, notes, team: [{doctor_id, doctor_name, team_role}]` |
 | `/patients/me/files` | `id, file_kind, original_filename, mime_type, uploaded_at` — download with `/patients/me/files/{id}` |
 
 `/patients/me/files/{id}` → **404** `File not found` if the file doesn't exist **or** belongs to someone else.
+
+### The patient edits their own details
+
+A patient changes **how to reach them** and their photo. Name, national ID, sex, birth date and blood type
+are hospital records: reception edits them (`PUT /patients/{id}`).
+
+`PUT /patients/me` — send all three again; an optional one left out (or `null`) is cleared:
+
+```json
+{ "phone": "01012345678", "address": "12 Nile St, Giza", "emergency_phone": "01277776666" }
+```
+
+**200** with the patient object. `phone` is required; any other field (`full_name`, `nid`, `blood_type`…)
+→ **422** `extra_forbidden`. No 409 is possible (nothing here is unique).
+
+`PUT /patients/me/photo` — multipart, field name `photo` (JPG, PNG or WebP, the same limits as section 6).
+**200** with the patient object; `photo_url` is `/patients/me/photo?v=…`. Another file type → **415**.
 
 ### `POST /auth/password-reset/request` then `POST /auth/password-reset/verify` — forgot the password (any role)
 
@@ -1167,3 +1212,145 @@ its doctor. Both answer **200** with the visit (same shape as above), and the do
 | **404** | `Appointment not found` (also a patient on another patient's visit) |
 | **409** | `This time is not free. Choose one of the doctor's free times.` |
 | **409** | `Only a booked visit can be changed` / `This visit has already started` |
+
+---
+
+## 16. Admin access, staff, dialysis schedules, operations, file delete, patient logins
+
+### The admin may do a doctor's work too
+
+`complete`, `decisions` and `follow-ups` on a visit, and `team`, `complete`, `cancel` on an operation, accept
+**the admin** as well as the doctor. A doctor may do them only on **their own** visit, or an operation whose team
+they are in (else **403**). Staff get **403**: these are a doctor's decisions. A booked visit can be completed
+**at any time**, also before its start (a patient seen early). A follow-up keeps the visit's doctor;
+`booked_by` is whoever booked it.
+
+The dialysis endpoints that said "doctor, staff" now say "admin, doctor, staff". The admin is the only one who must
+send `doctor_id` when booking an emergency session (as staff must). Without it: **422**.
+
+### Staff list and edit (admin)
+
+`GET /staff?page=1&page_size=10` returns a page of **admins and staff**, admins first, then by name. Doctors have
+their own list (`GET /doctors`).
+
+```json
+{ "items": [{ "id": 1, "role": "admin", "full_name": "Hospital Admin", "email": "admin@his.test", "phone": "01000000000" },
+            { "id": 7, "role": "staff", "full_name": "Sara Front", "email": "sara@his.test", "phone": "01001234569" }],
+  "total": 2, "page": 1, "page_size": 10 }
+```
+
+`GET /staff/{staff_id}` returns the full record, the same shape as `POST /staff` (with `salary`). `PUT
+/staff/{staff_id}` takes every field of `POST /staff` **except the password**: `full_name, nid, sex, birth_date,
+phone, email, salary`. It answers 200 with the record.
+
+| Fail | When |
+| --- | --- |
+| **404** `Staff member not found` | unknown id, **an admin's id** (admins have no staff record), a doctor's id |
+| **409** | the national ID or email belongs to someone else |
+| **422** | a field is wrong, or `password` was sent |
+
+### Dialysis schedules
+
+`GET /dialysis-schedules` lists schedules: **active first**, then the newest. Both filters are optional:
+`patient_id=12` and `is_active=true` (or `false`). A patient's current schedule is
+`?patient_id=12&is_active=true` (an empty list = none).
+
+```json
+[{ "id": 3, "decision_id": 9, "patient_id": 12, "patient_name": "Mariam Nabil", "doctor_id": 4,
+   "doctor_name": "Dina Adel", "days_of_week": ["saturday", "tuesday"], "start_time": "08:00:00",
+   "duration_minutes": 240, "start_date": "2026-12-23", "end_date": "2027-01-21", "is_active": true,
+   "created_at": "2026-12-22T09:15:00Z" }]
+```
+
+`GET /dialysis-schedules/{id}` returns the same object **plus `sessions`** (by date, same shape as the sessions
+below). So do `POST /dialysis-schedules` and `POST /dialysis-schedules/{id}/end`. Unknown id: **404**.
+
+`patient_name` is new on every schedule. It is `null` if the patient's record was deleted.
+
+### A patient chooses their dialysis days
+
+When a doctor orders dialysis (`POST /appointments/{id}/decisions` with `decision_type: "dialysis"`), the
+**patient** picks the days themselves. Reception can still do it for them (send `patient_id`).
+
+1. Open decisions: `GET /patients/me/decisions` (the dialysis ones whose `end_date` is today or later)
+   minus the ones already used by a schedule: `GET /patients/me/dialysis-schedules` (each has `decision_id`).
+2. Book: `POST /dialysis-schedules` **without** `patient_id` (the patient comes from the sign-in):
+
+```json
+{ "decision_id": 9, "days_of_week": ["saturday", "tuesday"], "start_time": "08:00", "start_date": "2026-12-26" }
+```
+
+**201** with the schedule and every session until the decision's `end_date`; the supervising doctor is the
+doctor who decided. Errors: `patient_id` sent by a patient → **422**; not as many days as
+`sessions_per_week` → **422**; the decision is already used → **409**; another patient's decision → **404**.
+
+3. Show it: `GET /patients/me/dialysis-schedules` (the first item, if `is_active`). The sessions are in
+   `GET /patients/me/dialysis-sessions`.
+
+An employee reads one patient's schedules with `GET /patients/{id}/dialysis-schedules` (unknown patient:
+**404**); a patient gets **403** there.
+
+### Dialysis sessions: one day, a range, one patient
+
+`GET /dialysis-sessions` takes any of these filters, all optional:
+
+| Filter | Example | Meaning |
+| --- | --- | --- |
+| `date` | `?date=2026-12-23` | one day: the nurses' day list (same as `from` = `to` = that day) |
+| `from`, `to` | `?from=2026-12-23&to=2027-01-22` | a range, both days included. Upcoming tab: `from` = tomorrow; past tab: `to` = yesterday |
+| `patient_id` | `?patient_id=12` | only that patient's sessions |
+
+Sorted by date, then start time. Each session: `id, schedule_id, patient_id, patient_name, session_date, status,
+doctor_id, doctor_name, machine_id, started_at, ended_at, pre_weight_kg, post_weight_kg, pre_bp_systolic,
+pre_bp_diastolic, post_bp_systolic, post_bp_diastolic, fluid_removed_ml, notes`. `to` before `from`: **422**
+`'to' must be the same day as 'from' or later`.
+
+### Operations: list, one, rename, remove a team doctor
+
+`GET /operations` lists operations, soonest first. Filters: `patient_id=12`, and `status` (repeat it:
+`&status=scheduled&status=completed`). Each operation: `id, decision_id, patient_id, patient_name, operation_name,
+scheduled_at, status, outcome, notes, team: [{doctor_id, doctor_name, team_role}]`. Planned tab:
+`?status=scheduled`. Past tab: `?status=completed&status=cancelled`.
+
+`GET /operations/{id}` returns one operation (404 if unknown), so the page no longer needs `?patient=`.
+
+`PATCH /operations/{id}` with `{ "operation_name": "AV fistula creation, left arm" }` renames it (2–150 characters).
+Allowed for staff, the admin, and the doctors of its team.
+
+`DELETE /operations/{id}/team/{doctor_id}` removes a doctor from the team. Allowed for a doctor of the team and the
+admin. It answers 200 with the operation.
+
+| Fail | `message` |
+| --- | --- |
+| **403** | a doctor who is not in the team (rename, remove), or staff (remove) |
+| **404** | `This doctor is not in the team` |
+| **409** | `An operation needs at least one doctor: add another before removing this one` |
+| **409** | the operation is already done or not done (rename, remove) |
+
+### Delete a patient file
+
+`DELETE /patients/{patient_id}/files/{file_id}` (admin, doctor, staff) answers **204**. The file is removed from
+the list and from the disk. If the file is unknown, or belongs to another patient: **404** `File not found`.
+
+Files (`POST /patients/{id}/files`, `GET /patients/{id}/files`) now also have `uploaded_by_id` and
+`uploaded_by_name`. Both are `null` if that employee's account was deleted.
+
+### The desk gives a patient a login (admin, staff)
+
+For a patient on file who is at the desk, so no phone code is needed.
+
+`GET /patients/{patient_id}/account` returns `{ "email": "mariam@example.com" }`, or `{ "email": null }` if the
+patient has no login yet.
+
+`POST /patients/{patient_id}/account` with `{ "email": "mariam@example.com", "password": "password123" }` answers
+**201** `{ "email": "mariam@example.com" }`. The patient can then sign in with `POST /auth/login`. The email is
+stored trimmed and in lower case.
+
+| Fail | When |
+| --- | --- |
+| **403** | a doctor or a patient calling it |
+| **404** `Patient not found` | unknown id, or the id isn't a patient's |
+| **409** `This patient already has a login` | the patient already has one |
+| **409** | the email is already used by another login |
+| **422** | the email isn't valid, or the password is under 8 characters |
+

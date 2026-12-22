@@ -10,7 +10,7 @@ Date-times need a time zone (e.g. 2027-03-01T09:00:00+02:00). start_time is hosp
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from fastapi import Query
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -31,7 +31,8 @@ Weight = Annotated[Decimal, Field(gt=0, max_digits=5, decimal_places=2)]
 BloodPressure = Annotated[int, Field(gt=0, le=300)]
 
 # ?date=2027-03-01 of the nurses' day list. Hospital date, at most 365 days ahead.
-SessionsDay = Annotated[BookingDay, Query(alias="date")]
+# ?date=2026-12-23: one hospital date (the nurses' day list). The same as ?from=X&to=X.
+SessionsDay = Annotated[date | None, Query(alias="date")]
 
 
 def _not_in_the_past(day: date) -> date:
@@ -121,9 +122,12 @@ class DialysisSessionComplete(BaseModel):
 
 
 class DialysisScheduleRead(BaseModel):
+    """A schedule, as listed. DialysisScheduleWithSessionsRead adds its sessions."""
+
     id: int
     decision_id: int
     patient_id: int | None  # None = the patient's record was deleted; the schedule stays
+    patient_name: str | None
     doctor_id: int  # the supervising doctor (the doctor of the decision)
     doctor_name: str
     days_of_week: list[DayOfWeek]  # Monday first
@@ -133,23 +137,37 @@ class DialysisScheduleRead(BaseModel):
     end_date: date | None
     is_active: bool  # false = ended early
     created_at: datetime
+
+    @classmethod
+    def from_schedule(cls, schedule: DialysisSchedule) -> Self:
+        return cls(**_schedule_fields(schedule))
+
+
+class DialysisScheduleWithSessionsRead(DialysisScheduleRead):
     sessions: list[DialysisSessionRead]  # by date
 
     @classmethod
-    def from_schedule(cls, schedule: DialysisSchedule, sessions: Sequence[DialysisSession]) -> Self:
-        days = sorted((day.day_of_week for day in schedule.days), key=lambda day: day.number)
+    def with_sessions(cls, schedule: DialysisSchedule, sessions: Sequence[DialysisSession]) -> Self:
         return cls(
-            id=schedule.id,
-            decision_id=schedule.decision_id,
-            patient_id=schedule.patient_id,
-            doctor_id=schedule.doctor_id,
-            doctor_name=schedule.doctor.user.full_name,
-            days_of_week=days,
-            start_time=schedule.start_time,
-            duration_minutes=schedule.duration_minutes,
-            start_date=schedule.start_date,
-            end_date=schedule.end_date,
-            is_active=schedule.is_active,
-            created_at=schedule.created_at,
+            **_schedule_fields(schedule),
             sessions=[DialysisSessionRead.from_session(session) for session in sessions],
         )
+
+
+def _schedule_fields(schedule: DialysisSchedule) -> dict[str, Any]:
+    days = sorted((day.day_of_week for day in schedule.days), key=lambda day: day.number)
+    return {
+        "id": schedule.id,
+        "decision_id": schedule.decision_id,
+        "patient_id": schedule.patient_id,
+        "patient_name": schedule.patient.user.full_name if schedule.patient else None,
+        "doctor_id": schedule.doctor_id,
+        "doctor_name": schedule.doctor.user.full_name,
+        "days_of_week": days,
+        "start_time": schedule.start_time,
+        "duration_minutes": schedule.duration_minutes,
+        "start_date": schedule.start_date,
+        "end_date": schedule.end_date,
+        "is_active": schedule.is_active,
+        "created_at": schedule.created_at,
+    }

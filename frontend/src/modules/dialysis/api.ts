@@ -7,24 +7,24 @@ import { isMockMode } from "@/mocks/mode";
 import type { DialysisScheduleRow, DialysisSessionRow } from "@/mocks/tables";
 import {
   DAYS_OF_WEEK,
-  type DecisionScheduleInput,
   type DialysisMachine,
   type DialysisSchedule,
   type DialysisSession,
+  type ScheduleDaysInput,
   type ScheduleInput,
   type SessionInput,
-  type SessionPeriod,
+  type SessionListFilters,
   type SessionsPage,
 } from "@/modules/dialysis/types";
 import type { DoctorCard } from "@/modules/doctors/types";
-import { getPatientById } from "@/modules/patients/api";
+import { getMyRecord, getPatientCards } from "@/modules/patients/api";
 import { matchesPatientSearch } from "@/modules/patients/search";
-import type { PatientCard } from "@/modules/patients/types";
+import type { PatientCard, PatientOwner } from "@/modules/patients/types";
 
-// On the API: every session on one day, making a schedule from a doctor's decision, ending it, and
-// recording a session, and one patient's sessions (their last one). It has no list or GET of
-// schedules, no GET of one session and no machines: those functions are mock mode only, and their
-// screens are hidden on the API (auth/permissions.ts).
+// On the API: sessions by day or date range, the schedules (the list, one, a patient's current one,
+// a schedule's sessions), making a schedule from a doctor's decision, ending it, and recording a
+// session. It has no GET of one session and no machines: those functions are mock mode only, and
+// their screens are hidden on the API (auth/permissions.ts).
 
 // The API's session (DialysisSessionRead in backend/app/schemas/patient_history.py).
 type DialysisSessionRead = {
@@ -48,6 +48,24 @@ type DialysisSessionRead = {
   fluid_removed_ml: number | null;
   notes: string | null;
 };
+
+// The API's schedule (DialysisScheduleRead in backend/app/schemas/dialysis.py).
+type DialysisScheduleRead = {
+  id: number;
+  patient_id: number | null; // null: the patient's record was deleted
+  patient_name: string | null;
+  doctor_id: number;
+  doctor_name: string;
+  days_of_week: DialysisSchedule["days"];
+  start_time: string; // hospital time, "08:00:00"
+  duration_minutes: number;
+  start_date: string;
+  end_date: string;
+  is_active: boolean;
+};
+
+// GET /dialysis-schedules/{id}: the schedule with its sessions, by date.
+type DialysisScheduleWithSessionsRead = DialysisScheduleRead & { sessions: DialysisSessionRead[] };
 
 const SESSIONS_PER_PAGE = 12;
 export const PLANNED_DAYS = 28; // a new schedule's sessions are made four weeks ahead
@@ -115,28 +133,102 @@ function sortByTime(sessions: DialysisSession[]): DialysisSession[] {
   );
 }
 
-// Active schedules first. query: the patient's name or ID. Phase 2: GET /dialysis/schedules?q=.
+// One page of a list. A page past the end shows the last one.
+function getPage<Item>(items: Item[], page: number) {
+  const totalPages = Math.max(1, Math.ceil(items.length / SESSIONS_PER_PAGE));
+  const validPage = Math.min(page, totalPages);
+  const start = (validPage - 1) * SESSIONS_PER_PAGE;
+  return { items: items.slice(start, start + SESSIONS_PER_PAGE), page: validPage, totalPages, total: items.length, firstIndex: start + 1 };
+}
+
+// ---------- schedules ----------
+
+// cache(): the dialysis page asks for every schedule (to count the active ones) and the searched ones.
+const fetchSchedules = cache(async (path: string): Promise<DialysisScheduleRead[]> => {
+  const response = await apiFetch(path);
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return response.json();
+});
+
+// cache(): a schedule's page asks for the schedule and then for its sessions: one request.
+const fetchSchedule = cache(async (scheduleId: number): Promise<DialysisScheduleWithSessionsRead | null> => {
+  const response = await apiFetch(`/dialysis-schedules/${scheduleId}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return response.json();
+});
+
+function toApiSchedule(row: DialysisScheduleRead, patient: PatientCard): DialysisSchedule {
+  return {
+    id: row.id,
+    patient,
+    doctor: { id: row.doctor_id, fullName: row.doctor_name },
+    days: DAYS_OF_WEEK.filter((day) => row.days_of_week.includes(day)),
+    startTime: row.start_time.slice(0, 5),
+    durationMinutes: row.duration_minutes,
+    startDate: row.start_date,
+    endDate: row.end_date,
+    isActive: row.is_active,
+  };
+}
+
+// The schedule screens are about the patient, so a schedule whose patient's record was deleted is left out.
+async function toApiSchedules(rows: DialysisScheduleRead[]): Promise<DialysisSchedule[]> {
+  const patients = await getPatientCards(rows.flatMap((row) => (row.patient_id === null ? [] : [row.patient_id])));
+  return rows.flatMap((row) => {
+    const patient = row.patient_id === null ? undefined : patients.get(row.patient_id);
+    return patient ? [toApiSchedule(row, patient)] : [];
+  });
+}
+
+// Active schedules first, then the newest. query: the patient's name or ID.
 export async function getSchedules(query = ""): Promise<DialysisSchedule[]> {
+  if (!isMockMode) {
+    const rows = await fetchSchedules("/dialysis-schedules");
+    // The API doesn't search yet: match the name each row carries, before fetching the patients' cards.
+    return toApiSchedules(
+      rows.filter((row) => row.patient_id !== null && matchesPatientSearch({ id: row.patient_id, fullName: row.patient_name ?? "" }, query)),
+    );
+  }
   return getMockDatabase()
     .dialysis_schedules.filter((row) => matchesPatientSearch(getPatient(row.patient_id), query))
     .map(toSchedule)
     .sort((first, second) => Number(second.isActive) - Number(first.isActive) || second.id - first.id);
 }
 
-// Phase 2: GET /dialysis/schedules/{id}.
 export async function getScheduleById(scheduleId: number): Promise<DialysisSchedule | null> {
+  if (!isMockMode) {
+    const schedule = await fetchSchedule(scheduleId);
+    return schedule ? ((await toApiSchedules([schedule]))[0] ?? null) : null;
+  }
   const row = getMockDatabase().dialysis_schedules.find((candidate) => candidate.id === scheduleId);
   return row ? toSchedule(row) : null;
 }
 
-// The schedule a patient is on now, or null. Phase 2: GET /dialysis/schedules?patient_id=&is_active=true.
-export async function getActiveSchedule(patientId: number): Promise<DialysisSchedule | null> {
-  const row = getMockDatabase().dialysis_schedules.find((candidate) => candidate.patient_id === patientId && candidate.is_active);
+// The schedule a patient is on now, or null: GET /patients/{id}/dialysis-schedules, or
+// /patients/me/... for the signed-in patient. Mock mode reads a patient by their id.
+export async function getActiveSchedule(owner: PatientOwner): Promise<DialysisSchedule | null> {
+  if (!isMockMode) {
+    const active = (await fetchEveryPage<DialysisScheduleRead>(`/patients/${owner}/dialysis-schedules`)).find((row) => row.is_active);
+    if (!active) return null;
+    if (owner !== "me") return (await toApiSchedules([active]))[0] ?? null;
+    // A patient can't open /patients/{id}, so their card comes from their own record.
+    const { id, fullName, sex, photoUrl } = await getMyRecord();
+    return toApiSchedule(active, { id, fullName, sex, photoUrl });
+  }
+  const row = getMockDatabase().dialysis_schedules.find((candidate) => candidate.patient_id === owner && candidate.is_active);
   return row ? toSchedule(row) : null;
 }
 
-// Phase 2: GET /dialysis/schedules/{id}/sessions.
+// By date.
 export async function getScheduleSessions(scheduleId: number): Promise<DialysisSession[]> {
+  if (!isMockMode) {
+    const schedule = await fetchSchedule(scheduleId);
+    if (!schedule) return [];
+    const patients = await getPatientCards(schedule.patient_id === null ? [] : [schedule.patient_id]);
+    const today = getHospitalDate(new Date());
+    return schedule.sessions.map((session) => toApiSession(session, patients, today));
+  }
   return sortByTime(
     getMockDatabase()
       .dialysis_sessions.filter((row) => row.schedule_id === scheduleId)
@@ -144,42 +236,45 @@ export async function getScheduleSessions(scheduleId: number): Promise<DialysisS
   );
 }
 
-type SessionFilters = { period: SessionPeriod; query?: string; page: number }; // query: the patient's name or ID
+// ---------- sessions ----------
 
-// Today and upcoming soonest first, past latest first. Phase 2: GET /dialysis/sessions?period=&q=&page=.
-export async function getSessions({ period, query = "", page }: SessionFilters): Promise<SessionsPage> {
+// Every session unless the filters narrow it: the latest day first, each day's by start time.
+export async function getSessions({ from, to, status, query, page }: SessionListFilters & { page: number }): Promise<SessionsPage> {
   const today = getHospitalDate(new Date());
+  if (!isMockMode) {
+    const range = new URLSearchParams();
+    if (from) range.set("from", from);
+    if (to) range.set("to", to);
+    const response = await apiFetch(`/dialysis-sessions?${range}`);
+    if (!response.ok) throw new Error((await readApiError(response)).message);
+    const rows: DialysisSessionRead[] = await response.json(); // by date and start time
+    // The API filters by day only: the status, and the search on the name each row carries, are here.
+    const found = rows.filter(
+      (row) =>
+        (!status || row.status === status) &&
+        (!query || (row.patient_id !== null && matchesPatientSearch({ id: row.patient_id, fullName: row.patient_name ?? "" }, query))),
+    );
+    // A stable sort: within a day the API's start-time order stays.
+    found.sort((first, second) => second.session_date.localeCompare(first.session_date));
+    const { items, ...pageInfo } = getPage(found, page);
+    // Only this page's patients are fetched (for their photos).
+    const patients = await getPatientCards(items.flatMap((row) => (row.patient_id === null ? [] : [row.patient_id])));
+    return { sessions: items.map((row) => toApiSession(row, patients, today)), ...pageInfo };
+  }
+
   const sessions = sortByTime(
     getMockDatabase()
-      .dialysis_sessions.filter((row) =>
-        period === "today" ? row.session_date === today : period === "past" ? row.session_date < today : row.session_date > today,
+      .dialysis_sessions.filter(
+        (row) =>
+          (!from || row.session_date >= from) &&
+          (!to || row.session_date <= to) &&
+          (!status || row.status === status) &&
+          matchesPatientSearch(getPatient(row.patient_id), query),
       )
-      .filter((row) => matchesPatientSearch(getPatient(row.patient_id), query))
       .map(toSession),
-  );
-  if (period === "past") sessions.reverse();
-
-  const totalPages = Math.max(1, Math.ceil(sessions.length / SESSIONS_PER_PAGE));
-  const validPage = Math.min(page, totalPages);
-  const start = (validPage - 1) * SESSIONS_PER_PAGE;
-  return {
-    sessions: sessions.slice(start, start + SESSIONS_PER_PAGE),
-    page: validPage,
-    totalPages,
-    total: sessions.length,
-    firstIndex: start + 1,
-  };
-}
-
-// The day list names the patient only. Their photo, and their sex for how the treatment room draws
-// them, come from each record.
-async function getPatientCards(patientIds: number[]): Promise<Map<number, PatientCard>> {
-  const patients = await Promise.all([...new Set(patientIds)].map(getPatientById));
-  return new Map(
-    patients
-      .filter((patient) => patient !== null)
-      .map((patient) => [patient.id, { id: patient.id, fullName: patient.fullName, sex: patient.sex, photoUrl: patient.photoUrl }]),
-  );
+  ).sort((first, second) => second.sessionDate.localeCompare(first.sessionDate));
+  const { items, ...pageInfo } = getPage(sessions, page);
+  return { sessions: items, ...pageInfo };
 }
 
 function toApiSession(row: DialysisSessionRead, patients: Map<number, PatientCard>, today: string): DialysisSession {
@@ -291,20 +386,24 @@ export async function createSchedule(input: ScheduleInput): Promise<number> {
 
 // Reception or the admin picks the days of a doctor's dialysis decision; the API makes every session
 // until the decision's last day: POST /dialysis-schedules. Answers with the first session's date.
+// patientId null: the signed-in patient's own decision (the API takes the patient from the sign-in,
+// and refuses a patient_id from a patient).
 export async function createScheduleFromDecision(
-  input: DecisionScheduleInput,
-): Promise<{ firstDate: string; error: null } | { firstDate: null; error: ApiRefusal }> {
+  decisionId: number,
+  patientId: number | null,
+  input: ScheduleDaysInput,
+): Promise<{ scheduleId: number; error: null } | { scheduleId: null; error: ApiRefusal }> {
   if (isMockMode) throw new Error("Schedules from a decision need the real API."); // mock mode uses createSchedule
 
-  const { saved, error } = await sendApiChange<{ sessions: DialysisSessionRead[] }>("/dialysis-schedules", {
-    decision_id: input.decisionId,
-    patient_id: input.patientId,
+  const { saved, error } = await sendApiChange<{ id: number }>("/dialysis-schedules", {
+    decision_id: decisionId,
+    patient_id: patientId ?? undefined,
     days_of_week: input.days,
     start_time: input.startTime,
     start_date: input.startDate,
   });
-  if (error) return { firstDate: null, error };
-  return { firstDate: saved.sessions[0]?.session_date ?? input.startDate, error: null };
+  if (error) return { scheduleId: null, error };
+  return { scheduleId: saved.id, error: null };
 }
 
 // Ends a schedule today and cancels the sessions still to come. Today's session stays, so it can

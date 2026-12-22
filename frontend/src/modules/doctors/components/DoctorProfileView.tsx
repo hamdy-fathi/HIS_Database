@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getButtonClasses } from "@/components/ui/Button";
@@ -39,6 +40,7 @@ export async function DoctorProfileView({ params, searchParams }: DoctorProfileV
 
   const user = await getCurrentUser();
   const filters: AppointmentFilters = { period: "upcoming", status: "booked", doctorId: doctor.id, query: "" };
+  await io(); // today belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
   const [availability, visits] = await Promise.all([
     getFreeDays(doctor.id, today, FREE_DAYS_SHOWN),

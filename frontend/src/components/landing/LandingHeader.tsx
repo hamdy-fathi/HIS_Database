@@ -6,11 +6,12 @@ import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
 type LandingHeaderProps = {
   sections: { label: string; href: string }[]; // the parts of the page, e.g. { label: "Doctors", href: "#doctors" }
   canRegister: boolean;
+  signIn: React.ReactNode; // the brick sign on the right: sign in, or back in for people already signed in
 };
 
 // The home page's signs, hanging over the first room of the tour. Narrow screens get the
 // directory board instead, like the pages inside.
-export function LandingHeader({ sections, canRegister }: LandingHeaderProps) {
+export function LandingHeader({ sections, canRegister, signIn }: LandingHeaderProps) {
   return (
     <header className="absolute inset-x-0 top-0 z-20 flex items-start gap-3 px-[3.4%] sm:gap-4">
       <nav aria-label="Main" className="flex items-start gap-4">
@@ -29,9 +30,7 @@ export function LandingHeader({ sections, canRegister }: LandingHeaderProps) {
           items={canRegister ? [...sections, { label: "Register as a patient", href: "/register" }] : sections}
           className="lg:hidden"
         />
-        <HangingSign href="/login" tone="exit" size="small" className="mt-5">
-          Sign in
-        </HangingSign>
+        {signIn}
       </div>
     </header>
   );

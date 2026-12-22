@@ -22,7 +22,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import ColumnElement, Select, exists, select, text, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import DIALYSIS_MACHINE_ID, HOSPITAL_TIMEZONE
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
@@ -58,14 +58,14 @@ WRONG_NUMBER_OF_DAYS = "Pick exactly {count} days: the doctor ordered {count} se
 STARTS_AFTER_END = "start_date must be on or before the decision's end_date ({end_date})"
 NO_SESSION_DATES = "No session falls between start_date and end_date on these days"
 SCHEDULE_NOT_FOUND = "Dialysis schedule not found"
-NOT_YOUR_SCHEDULE = "Only the supervising doctor or staff can end this schedule"
+NOT_YOUR_SCHEDULE = "Only the supervising doctor, staff or the admin can end this schedule"
 SCHEDULE_ALREADY_ENDED = "This schedule has already ended"
 SESSION_NOT_FOUND = "Dialysis session not found"
 ONLY_SCHEDULED_CAN_CHANGE = "Only a scheduled session can be changed"
 SESSION_NOT_STARTED = "This session has not started yet"
 SESSION_ALREADY_STARTED = "This session has already started: mark it missed or record it"
 REAL_START_NOT_ON_SESSION_DATE = "started_at must be on the session's date ({session_date})"
-DOCTOR_ID_REQUIRED = "doctor_id is required when staff book an emergency session"
+DOCTOR_ID_REQUIRED = "doctor_id is required when staff or the admin book an emergency session"
 DOCTOR_ID_NOT_ALLOWED = "A doctor supervises the emergency session himself: leave doctor_id out"
 
 
@@ -194,7 +194,7 @@ def end_schedule(db: Session, schedule_id: int, caller: AccessTokenPayload) -> D
     if schedule is None:
         raise NotFoundError(SCHEDULE_NOT_FOUND)
     if caller.role == UserRole.DOCTOR and schedule.doctor_id != caller.user_id:
-        raise ForbiddenError(NOT_YOUR_SCHEDULE)  # staff: any schedule
+        raise ForbiddenError(NOT_YOUR_SCHEDULE)  # staff and the admin: any schedule
     if not schedule.is_active:
         raise ConflictError(SCHEDULE_ALREADY_ENDED)
     schedule.is_active = False
@@ -261,7 +261,7 @@ def book_emergency_session(
 
 
 def _supervising_doctor(doctor_id: int | None, caller: AccessTokenPayload) -> int:
-    """A doctor supervises it himself (id from the token); staff name the doctor."""
+    """A doctor supervises it himself (id from the token); staff and the admin name the doctor."""
     if caller.role == UserRole.DOCTOR:
         if doctor_id is not None:
             raise UnprocessableError(DOCTOR_ID_NOT_ALLOWED)
@@ -350,16 +350,72 @@ def _check_has_started(session: DialysisSession) -> None:
 # ---------- reading sessions ----------
 
 
-def list_sessions_on(db: Session, day: date) -> Sequence[DialysisSession]:
-    """Every session on that hospital date, by start time: the nurses' day list."""
-    statement = _sessions_with_names().where(DialysisSession.session_date == day)
-    return db.scalars(statement.order_by(DialysisSession.started_at, DialysisSession.id)).all()
+def list_sessions(
+    db: Session,
+    first_day: date | None = None,
+    last_day: date | None = None,
+    patient_id: int | None = None,
+) -> Sequence[DialysisSession]:
+    """Sessions by date and start time. first_day = last_day: the nurses' day list.
+
+    Every filter is optional (hospital dates, both days included).
+    """
+    appointment_service.check_day_range(first_day, last_day)
+    statement = _sessions_with_names()
+    if first_day is not None:
+        statement = statement.where(DialysisSession.session_date >= first_day)
+    if last_day is not None:
+        statement = statement.where(DialysisSession.session_date <= last_day)
+    if patient_id is not None:
+        statement = statement.where(DialysisSession.patient_id == patient_id)
+    order = (DialysisSession.session_date, DialysisSession.started_at, DialysisSession.id)
+    return db.scalars(statement.order_by(*order)).all()
 
 
 def list_schedule_sessions(db: Session, schedule_id: int) -> Sequence[DialysisSession]:
     """The sessions of one schedule, by date."""
     statement = _sessions_with_names().where(DialysisSession.schedule_id == schedule_id)
     return db.scalars(statement.order_by(DialysisSession.session_date)).all()
+
+
+# ---------- schedules: the list and one schedule ----------
+
+
+def list_schedules(
+    db: Session, patient_id: int | None = None, is_active: bool | None = None
+) -> Sequence[DialysisSchedule]:
+    """Active schedules first, then the newest. Both filters are optional."""
+    statement = select_schedules()
+    if patient_id is not None:
+        statement = statement.where(DialysisSchedule.patient_id == patient_id)
+    if is_active is not None:
+        statement = statement.where(DialysisSchedule.is_active == is_active)
+    return db.scalars(statement).all()
+
+
+def get_schedule(db: Session, schedule_id: int) -> DialysisSchedule:
+    schedule = db.scalar(select_schedules().where(DialysisSchedule.id == schedule_id))
+    if schedule is None:
+        raise NotFoundError(SCHEDULE_NOT_FOUND)
+    return schedule
+
+
+def select_schedules() -> Select[tuple[DialysisSchedule]]:
+    """Schedules + their days and the doctor's and the patient's names: active first, then the
+    newest. Shared with patient_history_service (one patient's schedules)."""
+    return (
+        select(DialysisSchedule)
+        .options(
+            selectinload(DialysisSchedule.days),
+            joinedload(DialysisSchedule.doctor).joinedload(Doctor.user),
+            joinedload(DialysisSchedule.patient).joinedload(Patient.user),
+        )
+        .order_by(
+            DialysisSchedule.is_active.desc(),
+            DialysisSchedule.start_date.desc(),
+            DialysisSchedule.id.desc(),
+        )
+    )
 
 
 def _sessions_with_names() -> Select[tuple[DialysisSession]]:

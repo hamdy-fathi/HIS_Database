@@ -4,7 +4,6 @@ Responses reuse AppointmentRead from app/schemas/patient_history.py (one shape f
 Times must carry a time zone (e.g. 2027-03-01T09:00:00+02:00), so they are never ambiguous.
 """
 
-from datetime import date
 from typing import Annotated
 
 from fastapi import Query
@@ -17,10 +16,7 @@ from app.schemas.employee import Money
 Notes = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 Outcome = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
 
-# Filters of every visit list: ?from=2026-12-21&to=2026-12-27&status=booked&status=completed
-# Hospital (Cairo) dates, both days included. Each one is optional: left out = no limit.
-VisitsFrom = Annotated[date | None, Query(alias="from")]
-VisitsTo = Annotated[date | None, Query(alias="to")]
+# ?status=booked&status=completed on the visit lists. Left out = every status.
 VisitStatuses = Annotated[list[AppointmentStatus] | None, Query(alias="status")]
 
 

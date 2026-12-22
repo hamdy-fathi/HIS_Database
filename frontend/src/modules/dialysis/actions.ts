@@ -6,7 +6,6 @@ import type { ConfirmState } from "@/components/ui/ConfirmButton";
 import { toFormFieldErrors, type ApiRefusal } from "@/lib/api-client";
 import { isMockMode } from "@/mocks/mode";
 import { requireAccess } from "@/modules/auth/api";
-import { can } from "@/modules/auth/permissions";
 import {
   createSchedule,
   createScheduleFromDecision,
@@ -16,10 +15,11 @@ import {
   getSessionById,
   recordSession,
 } from "@/modules/dialysis/api";
-import { getDialysisDayUrl, getScheduleUrl, getSessionUrl } from "@/modules/dialysis/urls";
+import { getScheduleUrl, getSessionsUrl, getSessionUrl } from "@/modules/dialysis/urls";
 import {
   emptySession,
   readDecisionScheduleForm,
+  readScheduleDaysForm,
   readScheduleForm,
   readSessionForm,
   type DecisionScheduleField,
@@ -30,7 +30,6 @@ import {
 } from "@/modules/dialysis/validation";
 import { getDoctorById } from "@/modules/doctors/api";
 import { getPatientById } from "@/modules/patients/api";
-import { getPatientUrl } from "@/modules/patients/list-url";
 
 // Sessions show on the dialysis page, the patient's profile and the dashboard, so each change
 // refreshes every screen.
@@ -89,29 +88,46 @@ export async function createScheduleFromDecisionAction(
   _state: DecisionScheduleState,
   formData: FormData,
 ): Promise<DecisionScheduleState> {
-  const user = await requireAccess("planDialysis");
+  await requireAccess("planDialysis");
 
   const { input, errors } = readDecisionScheduleForm(formData);
   if (Object.keys(errors).length > 0) return { errors };
 
-  const { firstDate, error } = await createScheduleFromDecision(input);
+  const { scheduleId, error } = await createScheduleFromDecision(input.decisionId, input.patientId, input);
   if (error) return { errors: toDecisionScheduleErrors(error) };
-  // The admin makes schedules but doesn't work on the ward, so goes back to the patient.
-  finish(can(user, "viewDialysis") ? getDialysisDayUrl(firstDate, "scheduled") : `${getPatientUrl(input.patientId)}?done=scheduled`);
+  finish(`${getScheduleUrl(scheduleId)}?done=created`);
 }
 
-// Mock mode: from the schedule's own page.
+// The patient chooses the days of their own dialysis decision, bound to it. The API takes the patient
+// from the sign-in.
+export async function createOwnScheduleAction(
+  decisionId: number,
+  _state: DecisionScheduleState,
+  formData: FormData,
+): Promise<DecisionScheduleState> {
+  await requireAccess("planOwnDialysis");
+
+  const { input, errors } = readScheduleDaysForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const { error } = await createScheduleFromDecision(decisionId, null, input);
+  if (error) return { errors: toDecisionScheduleErrors(error) };
+  finish("/my-record?done=dialysis");
+}
+
+// From the schedule's own page.
 export async function endScheduleAction(scheduleId: number): Promise<ConfirmState> {
   await requireAccess("endSchedules");
 
   const schedule = await getScheduleById(scheduleId);
   if (!schedule?.isActive) return { error: "This schedule has already ended." };
 
-  await endSchedule(scheduleId);
+  const error = await endSchedule(scheduleId); // the API: e.g. another doctor's schedule
+  if (error) return { error: error.message };
   finish(`${getScheduleUrl(scheduleId)}?done=ended`);
 }
 
-// The API has no schedule page, so a schedule is ended from one of its sessions.
+// The API's session page can end the session's schedule too.
 export async function endScheduleFromSessionAction(
   scheduleId: number,
   sessionId: number,
@@ -158,7 +174,7 @@ export async function recordSessionAction(
     const fieldErrors = toFormFieldErrors(error.fieldErrors, SESSION_FIELDS);
     return { errors: Object.keys(fieldErrors).length > 0 ? fieldErrors : { status: Object.values(error.fieldErrors)[0] ?? error.message } };
   }
-  if (!isMockMode) finish(getDialysisDayUrl(session.sessionDate, "recorded"));
+  if (!isMockMode) finish(`${getSessionsUrl()}?done=recorded`);
   finish(session.scheduleId ? `${getScheduleUrl(session.scheduleId)}?done=recorded` : "/dialysis");
 }
 
@@ -172,5 +188,5 @@ export async function closeSessionAction(
 
   const error = await recordSession(sessionId, emptySession(status, null));
   if (error) return { error: error.message };
-  finish(getDialysisDayUrl(sessionDate, status));
+  finish(`${getSessionsUrl()}?done=${status}`);
 }

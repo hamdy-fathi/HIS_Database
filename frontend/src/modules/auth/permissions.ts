@@ -11,41 +11,42 @@ const PERMISSIONS = {
   viewPatients: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
   editPatients: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
   deletePatients: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
-  createPatientLogin: { roles: ["admin", "staff"], api: false, mock: true }, // the API: the patient claims it
+  createPatientLogin: { roles: ["admin", "staff"], api: true, mock: true }, // the patient at the desk (no phone code)
   viewOwnRecord: { roles: ["patient"], api: true, mock: true },
+  editOwnRecord: { roles: ["patient"], api: true, mock: true }, // their phone, address, emergency phone and photo
   bookOwnVisit: { roles: ["patient"], api: true, mock: true }, // a consultation, in a free time only
 
   viewAppointments: { roles: ["admin", "doctor", "staff"], api: true, mock: true }, // a doctor: their own
   bookAppointments: { roles: ["admin", "staff"], api: true, mock: true }, // doctors book follow-ups
   changeAppointments: { roles: ["admin", "doctor", "staff"], api: true, mock: true }, // reschedule, cancel
-  completeAppointments: { roles: ["doctor"], api: true, mock: true }, // complete, follow-up: own visits
-  decideTreatment: { roles: ["doctor"], api: true, mock: false }, // a dialysis or operation decision
+  completeAppointments: { roles: ["admin", "doctor"], api: true, mock: true }, // complete, follow-up: a doctor's own visits, the admin's any
+  decideTreatment: { roles: ["admin", "doctor"], api: true, mock: false }, // a dialysis or operation decision
 
-  // The API: the ward's doctors and nurses (staff) see and record sessions, not the admin; reception
-  // and the admin make a schedule from a doctor's decision; the doctor (their own) or staff end one.
-  viewDialysis: { roles: ["admin", "doctor", "staff"], apiRoles: ["doctor", "staff"], api: true, mock: true },
-  viewSchedules: { roles: ["admin", "doctor", "staff"], api: false, mock: true }, // the API has no list or GET of schedules
+  // The API: the ward's doctors and nurses (staff) and the admin see and record sessions; reception
+  // and the admin make a schedule from a doctor's decision; the doctor (their own), staff or the admin end one.
+  viewDialysis: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
+  viewSchedules: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
   planDialysis: { roles: ["admin", "doctor"], apiRoles: ["admin", "staff"], api: true, mock: true },
-  endSchedules: { roles: ["admin", "doctor"], apiRoles: ["doctor", "staff"], api: true, mock: true },
-  recordSessions: { roles: ["admin", "doctor", "staff"], apiRoles: ["doctor", "staff"], api: true, mock: true },
+  planOwnDialysis: { roles: ["patient"], api: true, mock: false }, // the days of their doctor's dialysis decision
+  endSchedules: { roles: ["admin", "doctor"], apiRoles: ["admin", "doctor", "staff"], api: true, mock: true },
+  recordSessions: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
 
-  // The API has no list of operations: an operation's page reads it from its patient's operations
-  // (its URL carries ?patient=). Reception and the admin book one from a doctor's decision and move
-  // its time; a doctor of its team adds doctors and records the outcome. Editing the name and
-  // removing doctors stay mock only (the edit page shows the API's own forms there).
-  viewOperations: { roles: ["admin", "doctor", "staff"], api: false, mock: true }, // the list
+  // The API: reception and the admin book one from a doctor's decision and move its time; a doctor
+  // of its team and the admin change the team and record the outcome; they and reception rename it.
+  // Its edit page shows a form for each (operations/changes.ts).
+  viewOperations: { roles: ["admin", "doctor", "staff"], api: true, mock: true }, // the list
   viewOperation: { roles: ["admin", "doctor", "staff"], api: true, mock: true }, // one operation's page
   planOperations: { roles: ["admin", "doctor"], apiRoles: ["admin", "staff"], api: true, mock: true },
   editOperations: { roles: ["admin", "doctor"], apiRoles: ["admin", "doctor", "staff"], api: true, mock: true },
 
   uploadPatientFiles: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
-  deletePatientFiles: { roles: ["admin", "doctor", "staff"], api: false, mock: true }, // the API keeps every file
+  deletePatientFiles: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
 
   viewDoctors: { roles: ["admin", "doctor", "staff", "patient"], api: true, mock: true },
   editOwnDoctorProfile: { roles: ["doctor"], api: true, mock: false }, // /doctors/me: phone, bio, photo, hours, calendar
   manageAccounts: { roles: ["admin"], api: true, mock: true }, // add / edit doctors, add staff
   manageDoctorSchedules: { roles: ["admin"], api: true, mock: false }, // a doctor's weekly hours and calendar
-  viewStaffList: { roles: ["admin"], api: false, mock: true }, // the API can add staff, not list or edit them
+  viewStaffList: { roles: ["admin"], api: true, mock: true }, // the list and the edit form
   handleInquiries: { roles: ["admin", "staff"], api: true, mock: true },
   viewDashboard: { roles: ["admin"], api: true, mock: true },
 } satisfies Record<string, { roles: UserRole[]; apiRoles?: UserRole[]; api: boolean; mock: boolean }>;

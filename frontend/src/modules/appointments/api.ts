@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { cache } from "react";
 import { addDays, addMinutes, getHospitalDate, toTimestamp, toUtc } from "@/lib/dates";
 import { apiFetch, readApiError } from "@/lib/api-client";
@@ -156,6 +157,7 @@ export async function getDoctorAppointments(doctorId: number, from: string, to: 
 
 // The signed-in patient's booked visits from now on, soonest first.
 export async function getUpcomingVisits(): Promise<Appointment[]> {
+  await io(); // "now" belongs to this request, not to a prerender
   const now = new Date().toISOString();
   const visits = await listVisits({ from: getHospitalDate(now), statuses: ["booked"] });
   return visits.filter((visit) => visit.endsAt > now);
@@ -372,7 +374,6 @@ function completeMockVisit(appointmentId: number, input: Parameters<typeof compl
   const row = getMockDatabase().appointments.find((candidate) => candidate.id === appointmentId);
   if (!row) return refuse(404, "Appointment not found");
   if (row.status !== "booked") return refuse(409, "Only a booked visit can be completed");
-  if (row.scheduled_at > new Date().toISOString()) return refuse(409, "This visit has not started yet");
   Object.assign(row, { status: "completed", outcome: input.outcome, price_paid: input.pricePaid, notes: input.notes ?? row.notes });
   return { visitId: row.id, error: null };
 }

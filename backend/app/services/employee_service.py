@@ -1,4 +1,4 @@
-"""Employee accounts (doctors and staff): create them. Doctors: list, view, edit, photo.
+"""Employee accounts (doctors and staff): create, list, view and edit them; doctors' photos.
 
 The route already checked the caller's role. Knows nothing about HTTP.
 Each employee is saved in ONE transaction: users + auth_accounts + doctors/staff, all or none.
@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session, contains_eager, joinedload
 
 from app.core.errors import NotFoundError
 from app.core.security import hash_password
@@ -23,12 +23,15 @@ from app.schemas.employee import (
     DoctorProfileUpdate,
     DoctorUpdate,
     EmployeeCreate,
+    EmployeeUpdate,
     StaffCreate,
+    StaffUpdate,
 )
 from app.services import person_service
 
 DOCTOR_NOT_FOUND = "Doctor not found"
 NO_DOCTOR_PHOTO = "This doctor has no photo"
+STAFF_NOT_FOUND = "Staff member not found"
 
 
 def create_doctor(db: Session, data: DoctorCreate) -> User:
@@ -65,8 +68,7 @@ def get_doctor(db: Session, doctor_id: int) -> Doctor:
 def update_doctor(db: Session, doctor_id: int, data: DoctorUpdate) -> User:
     """The admin edits everything but the password. Taken national ID or email -> 409."""
     user = get_doctor(db, doctor_id).user
-    person_service.copy_person_fields(user, data)
-    user.auth_account.email = data.email  # already stripped + lower-cased by the schema
+    _copy_employee_fields(user, data)
     user.doctor.salary = data.salary
     user.doctor.specialty = data.specialty
     user.doctor.bio = data.bio
@@ -91,6 +93,42 @@ def set_doctor_photo(db: Session, doctor_id: int, file: BinaryIO) -> User:
 
 def get_doctor_photo_path(db: Session, doctor_id: int) -> Path:
     return person_service.photo_file(get_doctor(db, doctor_id).user, NO_DOCTOR_PHOTO)
+
+
+def list_staff_members(db: Session, page: int, page_size: int) -> tuple[list[User], int]:
+    """One page of admins and staff: admins first, then by name. Doctors have their own list."""
+    statement = (
+        select(User)
+        .options(joinedload(User.auth_account))  # for the email, in the same query
+        .where(User.role.in_((UserRole.ADMIN, UserRole.STAFF)))
+        # "admin" < "staff" alphabetically: admins come first.
+        .order_by(User.role, User.full_name, User.id)
+    )
+    return paginate(db, statement, page, page_size)
+
+
+def get_staff(db: Session, staff_id: int) -> User:
+    """A staff member's users row, or 404. Admins have no staff row (no salary): 404 too."""
+    staff = db.get(Staff, staff_id)
+    if staff is None:
+        raise NotFoundError(STAFF_NOT_FOUND)
+    return staff.user
+
+
+def update_staff(db: Session, staff_id: int, data: StaffUpdate) -> User:
+    """The admin edits everything but the password. Taken national ID or email -> 409."""
+    user = get_staff(db, staff_id)
+    _copy_employee_fields(user, data)
+    user.staff.salary = data.salary
+    commit_or_raise_conflict(db)
+    return user
+
+
+def _copy_employee_fields(user: User, data: EmployeeUpdate) -> None:
+    """The fields every employee has: the users columns + the login email (not the salary,
+    which lives on the doctors / staff row)."""
+    person_service.copy_person_fields(user, data)
+    user.auth_account.email = data.email  # already stripped + lower-cased by the schema
 
 
 def _new_employee(data: EmployeeCreate, role: UserRole) -> User:

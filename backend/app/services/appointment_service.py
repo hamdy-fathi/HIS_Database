@@ -34,12 +34,11 @@ APPOINTMENT_NOT_FOUND = "Appointment not found"
 PATIENT_NOT_FOUND = "Patient not found"
 PATIENT_ID_REQUIRED = "patient_id is required when an employee books for a patient"
 PATIENT_ID_NOT_ALLOWED = "A patient books for themselves: leave patient_id out"
-NOT_YOUR_VISIT = "Only the doctor of this visit can do this"
+NOT_YOUR_VISIT = "Only the doctor of this visit (or the admin) can do this"
 CANNOT_CHANGE_VISIT = "You can't change this visit"
 ONLY_BOOKED_CAN_CHANGE = "Only a booked visit can be changed"
 ONLY_BOOKED_CAN_COMPLETE = "Only a booked visit can be completed"
 ALREADY_STARTED = "This visit has already started"
-NOT_STARTED_YET = "This visit has not started yet"
 FOLLOW_UP_NEEDS_COMPLETED = "A follow-up needs a completed visit"
 PATIENT_DELETED = "The patient of this visit was deleted"
 RANGE_BACKWARDS = "'to' must be the same day as 'from' or later"
@@ -60,8 +59,7 @@ def list_visits(
     Whatever filters they send, a patient sees only their own visits and a doctor only the
     visits with them. Staff and the admin see every visit.
     """
-    if first_day is not None and last_day is not None and last_day < first_day:
-        raise UnprocessableError(RANGE_BACKWARDS)
+    check_day_range(first_day, last_day)
     if caller.role == UserRole.PATIENT:
         patient_id = caller.user_id
     elif caller.role == UserRole.DOCTOR:
@@ -110,21 +108,22 @@ def book_consultation(
 
 
 def book_follow_up(
-    db: Session, doctor_id: int, earlier_visit_id: int, data: FollowUpCreate
+    db: Session, caller: AccessTokenPayload, earlier_visit_id: int, data: FollowUpCreate
 ) -> Appointment:
-    """G7: the doctor books it with himself, after one of HIS completed visits of the patient."""
+    """G7: with the doctor of the earlier visit, after it was completed. Booked by that doctor,
+    or by the admin for them."""
     earlier_visit = get_appointment(db, earlier_visit_id)
-    check_is_visit_doctor(earlier_visit, doctor_id)
+    check_is_visit_doctor(earlier_visit, caller)
     if earlier_visit.status != AppointmentStatus.COMPLETED:
         raise ConflictError(FOLLOW_UP_NEEDS_COMPLETED)
     if earlier_visit.patient_id is None:
         raise ConflictError(PATIENT_DELETED)
     follow_up = Appointment(
         patient_id=earlier_visit.patient_id,
-        doctor_id=doctor_id,
+        doctor_id=earlier_visit.doctor_id,
         type=AppointmentType.FOLLOW_UP,
         follow_up_of_id=earlier_visit.id,
-        booked_by_id=doctor_id,
+        booked_by_id=caller.user_id,
         notes=data.notes,
     )
     return _book(db, follow_up, data.scheduled_at)
@@ -207,15 +206,16 @@ def cancel_patients_future_visits(db: Session, patient_id: int) -> Sequence[Appo
 
 
 def complete(
-    db: Session, appointment_id: int, data: AppointmentComplete, doctor_id: int
+    db: Session, appointment_id: int, data: AppointmentComplete, caller: AccessTokenPayload
 ) -> Appointment:
-    """The visit's doctor writes the outcome, once the visit has started."""
+    """The visit's doctor (or the admin) writes the outcome.
+
+    Any time, also before its start: a patient may be seen early, and a demo needs no waiting.
+    """
     appointment = get_appointment(db, appointment_id, lock=True)
-    check_is_visit_doctor(appointment, doctor_id)
+    check_is_visit_doctor(appointment, caller)
     if appointment.status != AppointmentStatus.BOOKED:
         raise ConflictError(ONLY_BOOKED_CAN_COMPLETE)
-    if appointment.scheduled_at > datetime.now(HOSPITAL_TIMEZONE):
-        raise ConflictError(NOT_STARTED_YET)
     appointment.status = AppointmentStatus.COMPLETED
     appointment.outcome = data.outcome
     appointment.price_paid = data.price_paid
@@ -249,7 +249,13 @@ def _check_can_change(appointment: Appointment, caller: AccessTokenPayload) -> N
         raise ForbiddenError(CANNOT_CHANGE_VISIT)
 
 
-# ---------- shared with decision_service ----------
+# ---------- shared with other services ----------
+
+
+def check_day_range(first_day: date | None, last_day: date | None) -> None:
+    """A ?from=&to= range: 422 if 'to' comes before 'from' (each may be left out)."""
+    if first_day is not None and last_day is not None and last_day < first_day:
+        raise UnprocessableError(RANGE_BACKWARDS)
 
 
 def get_appointment(db: Session, appointment_id: int, lock: bool = False) -> Appointment:
@@ -264,6 +270,9 @@ def get_appointment(db: Session, appointment_id: int, lock: bool = False) -> App
     return appointment
 
 
-def check_is_visit_doctor(appointment: Appointment, doctor_id: int) -> None:
-    if appointment.doctor_id != doctor_id:
+def check_is_visit_doctor(appointment: Appointment, caller: AccessTokenPayload) -> None:
+    """The visit's own doctor, or the admin (who may do anything a doctor may)."""
+    if caller.role == UserRole.ADMIN:
+        return
+    if appointment.doctor_id != caller.user_id:
         raise ForbiddenError(NOT_YOUR_VISIT)

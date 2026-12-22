@@ -104,6 +104,9 @@ only when a second module needs it — and then delete the old copy.
 - Every page in `(main)` is a plain function (not `async`) that wraps its `…View` in
   `<ProtectedPage permission="…">` and passes it the `params` / `searchParams` promises
   (see `patients/page.tsx`). It checks the role and holds the loading state.
+- A list opens on ALL its data. Filters and tabs (dates, status, search, "Planned") only narrow it when
+  someone picks them; an "All" tab comes first. A link may open a list pre-filtered when it says so
+  (the dashboard's "Dialysis today").
 - Hiding a link is not protection: each Server Action also calls `requireAccess("…")` first, and
   links and buttons ask `can(user, "…")` with the same permission.
 - Cache Components and Partial Prefetching are on, so URL data and the clock need a Suspense boundary:
@@ -140,25 +143,28 @@ always uses the real API: mock accounts do not exist there and the mock database
   An entry may add `apiRoles`: the roles the real API allows when they differ from the mock's, which
   `isAllowed()` (and so `can()` / `requireAccess()`) uses on the real API.
   - On the real API nothing runs on made-up data. The staff list / edit, reception-made patient logins
-    and deleting a patient file have no endpoints: they are `api: false`, mock only.
+    (`/patients/{id}/account`) and deleting a patient file are on the API too.
   - A patient's profile is on the API: the whole history (visits, decisions, dialysis sessions,
     operations, files from `/patients/{id}/...`), the files with their downloads, and uploads
     (`uploadPatientFiles`, 10 MB like photos). A history entry links only where `can()` allows.
-  - Operations: booking one from a doctor's decision (`planOperations`) is on the API, then its page.
-    An operation's page and edit page find it among its patient's operations, so their URLs carry
-    `?patient=` (`viewOperation`, `editOperations`). The API's edit page has its own forms: a doctor of
-    the team records the result and adds doctors, reception and the admin move the time
-    (`operations/changes.ts`). Still mock only: the list (`viewOperations`), editing the name and
-    removing doctors (the mock's one edit form).
+  - Operations are on the API: the list, one operation (`GET /operations/{id}`; the old `?patient=` in
+    its URLs is no longer read), and booking one from a doctor's decision. The API's edit page has a
+    form for each change (`operations/changes.ts`): a doctor of the team and the admin record the result
+    and add or remove doctors; they and reception rename it; reception and the admin move the time.
+    Mock mode edits everything in one form.
   - The schedule and operation forms offer the chosen patient's open decisions (`DecisionPicker`).
-  - Dialysis is on the API: the day's sessions (`/dialysis?date=`), recording a session (complete,
-    missed, cancel; its URL carries `?date=` because the API has no GET for one session) with the
-    patient's last session beside it, making a schedule from a doctor's decision, and ending a schedule
-    from one of its sessions. Still mock only: the schedules list and a schedule's page
-    (`viewSchedules`), the upcoming / past tabs, the machines, and a patient's schedule on their profile.
+  - Dialysis is on the API: every session (`/dialysis`, filtered by `?from= &to= &status= &q=`), the
+    schedules list and a schedule's page; recording a session (complete, missed, cancel; its URL carries
+    `?date=` because the API has no GET for one session) with the patient's last session beside it;
+    making a schedule from a doctor's decision, and ending one.
+    The patient chooses the days of their own dialysis decision (`/my-record/dialysis`), and My record
+    shows their schedule (`/patients/me/dialysis-schedules`). Still mock only: the machines.
+  - The admin may do anything a doctor may: complete a visit, book its follow-up, decide on treatment,
+    record dialysis sessions and run an operation's team, on any visit or operation.
   - The dashboard reads `GET /dashboard` in one request; mock mode counts the same figures itself.
   - Screens only the API has (doctor decisions, weekly hours, calendar link, `my-profile`, claim a
-    login, forgot password) are `mock: false`, or check `isMockMode` for small things.
+    login, forgot password, the patient's dialysis days) are `mock: false`, or check `isMockMode` for
+    small things.
 - To connect a mock-only screen: write the real call below the mock branch in its `api.ts`, then set
   `api: true` for its permission.
 - After a change, actions call `revalidatePath("/", "layout")` and redirect with `?done=…`, which

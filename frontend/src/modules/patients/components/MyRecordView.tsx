@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { getButtonClasses } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusToast } from "@/components/ui/StatusToast";
 import { contactDetails } from "@/config/contact";
@@ -8,10 +10,11 @@ import { OwnVisits } from "@/modules/appointments/components/OwnVisits";
 import { requireAccess } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
 import { getActiveSchedule } from "@/modules/dialysis/api";
+import { ChooseDialysisDays } from "@/modules/dialysis/components/ChooseDialysisDays";
 import { PatientScheduleSummary } from "@/modules/dialysis/components/PatientScheduleSummary";
 import { formatDoctorName } from "@/modules/doctors/types";
 import { PatientFiles } from "@/modules/patient-files/components/PatientFiles";
-import { getMyFiles, getMyHistory, getMyRecord } from "@/modules/patients/api";
+import { getMyFiles, getMyHistory, getMyRecord, getOpenDecisions } from "@/modules/patients/api";
 import { PatientBoard } from "@/modules/patients/components/PatientBoard";
 import { PatientHistory } from "@/modules/patients/components/PatientHistory";
 import { RecordColumns } from "@/modules/patients/components/RecordColumns";
@@ -21,17 +24,18 @@ type MyRecordViewProps = {
 };
 
 // A patient's own area. Whose record it shows comes from the session, never from the address,
-// so there is no ID to change into somebody else's. The dialysis schedule is mock mode only: on the
-// API the doctor's decisions and the sessions themselves are in the history.
+// so there is no ID to change into somebody else's. A dialysis the doctor ordered asks the patient
+// to choose its days; once chosen, the schedule shows here and each session is in the history.
 export async function MyRecordView({ searchParams }: MyRecordViewProps) {
   const user = await requireAccess("viewOwnRecord");
-  const [{ done, visit }, patient, history, files, schedule, visits] = await Promise.all([
+  const [{ done, visit }, patient, history, files, schedule, visits, openDialysis] = await Promise.all([
     searchParams,
     getMyRecord(),
     getMyHistory(),
     getMyFiles(),
-    isMockMode ? getActiveSchedule(user.id) : null,
+    getActiveSchedule(isMockMode ? user.id : "me"),
     getUpcomingVisits(),
+    can(user, "planOwnDialysis") ? getOpenDecisions("me", "dialysis") : [],
   ]);
 
   // Notes are written by staff for staff. They are removed here, on the server, so they never
@@ -42,14 +46,24 @@ export async function MyRecordView({ searchParams }: MyRecordViewProps) {
 
   return (
     <>
-      <PageHeader title={patient.fullName} />
+      <PageHeader
+        title={patient.fullName}
+        actions={
+          can(user, "editOwnRecord") && (
+            <Link href="/my-record/edit" className={getButtonClasses({ variant: "quiet" })}>
+              Edit my details
+            </Link>
+          )
+        }
+      />
       {can(user, "bookOwnVisit") && <OwnVisits visits={visits} />}
       <RecordColumns
         board={
           <PatientBoard patient={patient}>
             {schedule && <PatientScheduleSummary schedule={schedule} />}
+            {openDialysis[0] && <ChooseDialysisDays decision={openDialysis[0]} />}
             <p className="border-t-2 border-field-line pt-5 text-base">
-              To correct a detail, call reception on{" "}
+              To correct your name, national ID or blood type, call reception on{" "}
               <span className="font-semibold whitespace-nowrap">{contactDetails.phone}</span>.
             </p>
           </PatientBoard>
@@ -75,6 +89,10 @@ export async function MyRecordView({ searchParams }: MyRecordViewProps) {
         </StatusToast>
       )}
       {done === "cancelled" && <StatusToast dismissHref="/my-record">Visit cancelled.</StatusToast>}
+      {done === "details" && <StatusToast dismissHref="/my-record">Your details are saved.</StatusToast>}
+      {done === "dialysis" && (
+        <StatusToast dismissHref="/my-record">Your dialysis sessions are booked. Each one is in your history.</StatusToast>
+      )}
     </>
   );
 }

@@ -12,7 +12,7 @@ import { endScheduleAction } from "@/modules/dialysis/actions";
 import { getScheduleById, getScheduleSessions } from "@/modules/dialysis/api";
 import { ScheduleDetails } from "@/modules/dialysis/components/ScheduleDetails";
 import { SessionsTable } from "@/modules/dialysis/components/SessionsTable";
-import { getDialysisUrl, getScheduleUrl } from "@/modules/dialysis/urls";
+import { getSchedulesUrl, getScheduleUrl } from "@/modules/dialysis/urls";
 import { PatientIdentity } from "@/modules/patients/components/PatientIdentity";
 
 type ScheduleViewProps = {
@@ -21,7 +21,7 @@ type ScheduleViewProps = {
 };
 
 const DONE_MESSAGES: Record<string, string> = {
-  created: "Schedule created, with its sessions for the next four weeks.",
+  created: "Schedule created. Its sessions are below.",
   ended: "Schedule ended. The sessions still to come were cancelled.",
   recorded: "Session saved.",
 };
@@ -42,7 +42,7 @@ export async function ScheduleView({ params, searchParams }: ScheduleViewProps) 
   return (
     <>
       <PageHeader
-        backLink={{ href: getDialysisUrl("schedules"), label: "Back to schedules" }}
+        backLink={{ href: getSchedulesUrl(), label: "Back to schedules" }}
         title="Dialysis schedule"
         description={<StatusTag tone={schedule.isActive ? "done" : "stopped"}>{schedule.isActive ? "Active" : "Ended"}</StatusTag>}
         actions={

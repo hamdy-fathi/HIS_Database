@@ -14,6 +14,7 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
 from app.api.deps import DbSession, EmployeeUser
+from app.schemas.dialysis import DialysisScheduleRead
 from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize, make_page
 from app.schemas.patient_history import (
     AppointmentRead,
@@ -51,6 +52,22 @@ def list_patient_decisions(
     patient_service.get_patient(db, patient_id)
     decisions, total = patient_history_service.list_decisions(db, patient_id, page, page_size)
     return make_page(decisions, total, page, page_size, DoctorDecisionRead.from_decision)
+
+
+@router.get("/dialysis-schedules")
+def list_patient_dialysis_schedules(
+    patient_id: int,
+    db: DbSession,
+    _employee: EmployeeUser,
+    page: PageNumber = 1,
+    page_size: PageSize = DEFAULT_PAGE_SIZE,
+) -> Page[DialysisScheduleRead]:
+    """The current schedule first, then the older ones."""
+    patient_service.get_patient(db, patient_id)
+    schedules, total = patient_history_service.list_dialysis_schedules(
+        db, patient_id, page, page_size
+    )
+    return make_page(schedules, total, page, page_size, DialysisScheduleRead.from_schedule)
 
 
 @router.get("/dialysis-sessions")

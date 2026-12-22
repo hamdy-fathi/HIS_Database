@@ -71,4 +71,6 @@ app.include_router(operations.router)
 app.include_router(contact_inquiries.router)
 
 # Public files for the visitor home page (T8). No sign-in: never put patient data here.
+# Git keeps no empty folders, so a fresh clone has no static/: create it, or the app won't start.
+settings.static_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")

@@ -13,25 +13,32 @@ type InquiriesViewProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>; // ?status= &page=
 };
 
-const EMPTY_TITLES: Record<InquiryStatus, string> = {
+const EMPTY_TITLES: Record<InquiryStatus | "all", string> = {
+  all: "No inquiries yet",
   new: "No new inquiries",
   in_progress: "Nothing in progress",
   resolved: "Nothing resolved yet",
 };
 
-// Questions sent from the home page, one status per tab, newest first. The new ones open first,
-// because someone is waiting.
+// Questions sent from the home page, newest first: all of them, or one status per tab.
 export async function InquiriesView({ searchParams }: InquiriesViewProps) {
   const params = await searchParams;
-  const status = INQUIRY_STATUSES.find((name) => name === params.status) ?? "new";
-  const [result, counts] = await Promise.all([getInquiries({ status, page: parseId(params.page) ?? 1 }), getInquiryCounts()]);
+  const status = INQUIRY_STATUSES.find((name) => name === params.status) ?? "all";
+  const [result, counts] = await Promise.all([
+    getInquiries({ status: status === "all" ? null : status, page: parseId(params.page) ?? 1 }),
+    getInquiryCounts(),
+  ]);
+  const allCount = INQUIRY_STATUSES.reduce((sum, name) => sum + counts[name], 0);
 
   return (
     <>
       <PageHeader title="Inquiries" description="Questions sent from the home page." />
       <ViewTabs
         label="Inquiries"
-        views={INQUIRY_STATUSES.map((name) => ({ label: INQUIRY_STATUS_LABELS[name], href: getInquiriesUrl(name), count: counts[name] }))}
+        views={[
+          { label: "All", href: getInquiriesUrl("all"), count: allCount },
+          ...INQUIRY_STATUSES.map((name) => ({ label: INQUIRY_STATUS_LABELS[name], href: getInquiriesUrl(name), count: counts[name] })),
+        ]}
         currentHref={getInquiriesUrl(status)}
       />
       <InquiriesTable

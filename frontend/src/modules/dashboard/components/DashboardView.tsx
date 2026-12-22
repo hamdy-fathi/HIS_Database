@@ -16,6 +16,8 @@ import { WaitingList } from "@/modules/dashboard/components/WaitingList";
 import { WeekAheadChart } from "@/modules/dashboard/components/WeekAheadChart";
 import type { Dashboard } from "@/modules/dashboard/types";
 import { SESSION_STATUS_LABELS, SESSION_STATUS_TONES } from "@/modules/dialysis/labels";
+import { getSessionsUrl } from "@/modules/dialysis/urls";
+import { getOperationsUrl } from "@/modules/operations/urls";
 
 const VISIT_STATUSES = ["completed", "booked", "cancelled"] as const;
 const SESSION_RESULTS = ["completed", "missed", "cancelled"] as const;
@@ -23,13 +25,25 @@ const SESSION_RESULTS = ["completed", "missed", "cancelled"] as const;
 const wideClasses = "lg:col-span-2";
 const emptyClasses = "grid min-h-44 flex-1 place-content-center rounded-[4px] bg-zebra px-5 text-center text-muted";
 
-// The four signs across the top. A sign opens the list it counts when this person can see it (the
-// API's admin has no dialysis day list, and the API no list of operations).
-function getKeyFigures({ visitsToday, totals, treatment }: Dashboard, links: { sessions: boolean; operations: boolean }) {
+// The four signs across the top. A sign opens the list it counts, filtered to what it counts, when
+// this person can see that list.
+function getKeyFigures({ today, visitsToday, totals, treatment }: Dashboard, links: { sessions: boolean; operations: boolean }) {
   return [
     { label: "Visits today", value: visitsToday, detail: "Booked and completed", href: "/appointments?period=today", icon: "calendar" as const },
-    { label: "Dialysis today", value: treatment.sessionsToday, detail: "Sessions in the treatment room", href: links.sessions ? "/dialysis" : null, icon: "drop" as const },
-    { label: "Operations planned", value: treatment.plannedOperations, detail: "From today on", href: links.operations ? "/operations" : null, icon: "clock" as const },
+    {
+      label: "Dialysis today",
+      value: treatment.sessionsToday,
+      detail: "Sessions in the treatment room",
+      href: links.sessions ? getSessionsUrl({ from: today, to: today }) : null,
+      icon: "drop" as const,
+    },
+    {
+      label: "Operations planned",
+      value: treatment.plannedOperations,
+      detail: "From today on",
+      href: links.operations ? getOperationsUrl("planned") : null,
+      icon: "clock" as const,
+    },
     { label: "Patients on file", value: totals.patients, detail: `${treatment.activeSchedules} on a dialysis schedule`, href: "/patients", icon: "idCard" as const },
   ];
 }
@@ -58,7 +72,7 @@ export async function DashboardView() {
               <p className={emptyClasses}>Nothing is booked for these days yet.</p>
             )}
           </DashboardPanel>
-          <WaitingList waiting={waiting} links={links} />
+          <WaitingList waiting={waiting} links={links} today={today} />
 
           <DashboardPanel
             title="Completed visits by month"

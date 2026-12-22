@@ -7,7 +7,7 @@ import {
   validateSex,
 } from "@/lib/person-validation";
 import { validatePhoto } from "@/lib/photo";
-import { BLOOD_TYPES, type BloodType, type PatientInput, type Sex } from "@/modules/patients/types";
+import { BLOOD_TYPES, type BloodType, type OwnDetailsInput, type PatientInput, type Sex } from "@/modules/patients/types";
 
 export type PatientField =
   | "fullName"
@@ -84,6 +84,26 @@ export function readPatientDetails(formData: FormData): { values: PatientInput; 
   };
   const errors = Object.fromEntries(DETAIL_FIELDS.map((field) => [field, checkPatientField(field, values)]));
   return { values, errors: keepErrors<PatientField>(errors) };
+}
+
+export type OwnDetailsField = keyof OwnDetailsInput | "photo";
+export type OwnDetailsFieldErrors = Partial<Record<OwnDetailsField, string>>;
+
+// Reads the patient's own form: how to reach them, and their photo.
+export function readOwnDetailsForm(formData: FormData): { values: OwnDetailsInput; photo: File | null; errors: OwnDetailsFieldErrors } {
+  const values: OwnDetailsInput = {
+    phone: readText(formData, "phone"),
+    address: readOptionalText(formData, "address"),
+    emergencyPhone: readOptionalText(formData, "emergencyPhone"),
+  };
+  const photo = readFile(formData, "photo");
+  const errors = keepErrors<OwnDetailsField>({
+    phone: validatePhone(values.phone, true),
+    emergencyPhone: validatePhone(values.emergencyPhone, false),
+    address: validateAddress(values.address),
+    photo: validatePhoto(photo),
+  });
+  return { values, photo, errors };
 }
 
 // Reads the staff's register / edit form and checks every field.

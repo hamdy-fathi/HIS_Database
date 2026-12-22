@@ -33,9 +33,8 @@ export default function MainLayout({ children, scene }: MainLayoutProps) {
           </Suspense>
         }
       />
-      {/* relative: keeps absolutely positioned screen-reader labels inside the page.
-          has-[…]: with a toast up, the page scrolls far enough to bring its last button clear of it. */}
-      <main className="page-column relative flex-1 pt-7 pb-16 has-[[role=status]]:pb-28">{children}</main>
+      {/* relative: keeps absolutely positioned screen-reader labels inside the page. */}
+      <main className="page-column relative flex-1 pt-7 pb-16">{children}</main>
     </div>
   );
 }

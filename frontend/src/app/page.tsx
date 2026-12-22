@@ -25,12 +25,6 @@ import { ContactForm } from "@/modules/contact-inquiries/components/ContactForm"
 import { RecordChart } from "@/modules/patients/components/RecordChart";
 import { SAMPLE_RECORDS, SAMPLE_SEATS } from "@/modules/patients/sample-patient";
 
-const signInLink = (
-  <Link href="/login" className={getButtonClasses({ size: "large" })}>
-    Sign in
-  </Link>
-);
-
 // The public front page: a walk through the department, what it does and who works there; then how
 // HIS keeps records, how it is built and who built it; and last, how to reach the department.
 // Registration, doctors and the contact form each show only where this server has their data.
@@ -49,7 +43,7 @@ export default function HomePage() {
 
   return (
     <div className="relative">
-      <LandingHeader sections={sections} canRegister={canRegister} />
+      <LandingHeader sections={sections} canRegister={canRegister} signIn={<SignInLink look="sign" className="mt-5" />} />
       <main>
         <LandingTour>
           <TourRoom wall="var(--color-wall)" focus={985} title="Kidney care, all on one floor" titleAs="h1" scene={<EntranceScene />}>
@@ -103,14 +97,7 @@ export default function HomePage() {
         <LandingBuilding />
         <LandingTeam />
         <LandingContact form={canWrite && <ContactForm />} />
-        <LandingNight
-          signIn={
-            // Until the session is checked, show the sign-in link; people already signed in then get a way back in.
-            <Suspense fallback={signInLink}>
-              <SignInLink />
-            </Suspense>
-          }
-        />
+        <LandingNight signIn={<SignInLink look="button" />} />
       </main>
       <LandingFooter />
     </div>

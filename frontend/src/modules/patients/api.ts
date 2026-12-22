@@ -9,9 +9,19 @@ import type { Decision, DecisionType } from "@/modules/appointments/types";
 import { formatDoctorName } from "@/modules/doctors/types";
 import { getPatientFiles } from "@/modules/patient-files/api";
 import { FILE_KIND_LABELS, type PatientFile } from "@/modules/patient-files/types";
-import type { BloodType, HistoryEntry, Patient, PatientInput, PatientOwner, PatientsPage, Sex } from "@/modules/patients/types";
+import type {
+  BloodType,
+  HistoryEntry,
+  OwnDetailsInput,
+  Patient,
+  PatientCard,
+  PatientInput,
+  PatientOwner,
+  PatientsPage,
+  Sex,
+} from "@/modules/patients/types";
 import { matchesPatientSearch } from "@/modules/patients/search";
-import type { PatientField, PatientFieldErrors } from "@/modules/patients/validation";
+import type { OwnDetailsFieldErrors, PatientField, PatientFieldErrors } from "@/modules/patients/validation";
 
 export const PATIENTS_PER_PAGE = 10; // one waiting room: ten chairs, and about one screen of rows
 
@@ -199,6 +209,17 @@ export async function getPatientById(patientId: number): Promise<Patient | null>
   return toPatient(await response.json());
 }
 
+// The cards of several patients, by id (once each). For lists whose rows name the patient only:
+// the photo, and the sex (how a patient is drawn), come from each record. A deleted record is left out.
+export async function getPatientCards(patientIds: number[]): Promise<Map<number, PatientCard>> {
+  const patients = await Promise.all([...new Set(patientIds)].map(getPatientById));
+  return new Map(
+    patients
+      .filter((patient) => patient !== null)
+      .map((patient) => [patient.id, { id: patient.id, fullName: patient.fullName, sex: patient.sex, photoUrl: patient.photoUrl }]),
+  );
+}
+
 export async function createPatient(input: PatientInput): Promise<PatientSaveResult> {
   if (isMockMode) return saveMockPatient(null, input);
 
@@ -224,16 +245,33 @@ export async function updatePatient(patientId: number, input: PatientInput): Pro
   return { patient: toPatient(await response.json()), errors: null };
 }
 
-// Uploads or replaces the photo. Returns the problem to show, or null when it worked.
-export async function uploadPatientPhoto(patientId: number, photo: File): Promise<string | null> {
+// The signed-in patient changes how to reach them: PUT /patients/me. Sends all three: an optional
+// one left empty is cleared. Returns a message per field, or null when it worked.
+export async function updateMyDetails(input: OwnDetailsInput): Promise<OwnDetailsFieldErrors | null> {
+  if (isMockMode) return saveMockPatient(await getMockPatientId(), { ...(await getMyRecord()), ...input }).errors;
+
+  const response = await apiFetch("/patients/me", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: input.phone, address: input.address, emergency_phone: input.emergencyPhone }),
+  });
+  if (response.ok) return null;
+  const { message, fieldErrors } = await readApiError(response);
+  if (response.status !== 422) throw new Error(message);
+  return toFormFieldErrors(fieldErrors, { phone: "phone", address: "address", emergency_phone: "emergencyPhone" } as const);
+}
+
+// Uploads or replaces the photo: staff for a patient, or "me", the signed-in patient.
+// Returns the problem to show, or null when it worked.
+export async function uploadPatientPhoto(owner: PatientOwner, photo: File): Promise<string | null> {
   if (isMockMode) {
-    await saveMockPhoto(patientId, photo);
+    await saveMockPhoto(owner === "me" ? await getMockPatientId() : owner, photo);
     return null;
   }
 
   const formData = new FormData();
   formData.append("photo", photo);
-  const response = await apiFetch(`/patients/${patientId}/photo`, { method: "PUT", body: formData });
+  const response = await apiFetch(`/patients/${owner}/photo`, { method: "PUT", body: formData });
   if (response.ok) return null;
   return (await readApiError(response)).message;
 }
@@ -492,19 +530,18 @@ export async function getPatientHistory(patientId: number): Promise<HistoryEntry
   );
 }
 
-// A patient's decisions of one kind that can still be planned, newest first, for reception to pick:
-// GET /patients/{id}/decisions. An operation decision that already has an operation (operations
-// carry decision_id), or a dialysis decision whose last day has passed, is left out. The API can't
-// tell which dialysis decisions already have a schedule: it refuses those when the form is sent.
-// The API only: mock mode has no decisions (its forms type the treatment in).
-export async function getOpenDecisions(patientId: number, type: DecisionType): Promise<Decision[]> {
+// A patient's decisions of one kind that can still be planned, newest first: for reception to pick
+// (a patient's id), or for the patient to choose their dialysis days ("me"). A decision that already
+// has its schedule or operation (both carry decision_id), or a dialysis decision whose last day has
+// passed, is left out. The API only: mock mode has no decisions (its forms type the treatment in).
+export async function getOpenDecisions(owner: PatientOwner, type: DecisionType): Promise<Decision[]> {
   if (isMockMode) return [];
 
-  const [rows, operations] = await Promise.all([
-    fetchEveryPage<DoctorDecisionRead>(`/patients/${patientId}/decisions`),
-    type === "operation" ? fetchEveryPage<OperationRead>(`/patients/${patientId}/operations`) : [],
+  const [rows, planned] = await Promise.all([
+    fetchEveryPage<DoctorDecisionRead>(`/patients/${owner}/decisions`),
+    fetchEveryPage<{ decision_id: number }>(`/patients/${owner}/${type === "dialysis" ? "dialysis-schedules" : "operations"}`),
   ]);
-  const usedIds = new Set(operations.map((operation) => operation.decision_id));
+  const usedIds = new Set(planned.map((row) => row.decision_id));
   const today = getHospitalDate(new Date());
   return rows
     .filter((row) => row.decision_type === type && !usedIds.has(row.id) && (row.end_date === null || row.end_date >= today))

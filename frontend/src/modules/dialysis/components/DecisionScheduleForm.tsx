@@ -4,16 +4,12 @@ import { useActionState, useState } from "react";
 import { FormActions } from "@/components/ui/FormActions";
 import { FormColumns } from "@/components/ui/FormColumns";
 import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
-import { FormField } from "@/components/ui/FormField";
-import { Input } from "@/components/ui/Input";
 import { Notice } from "@/components/ui/Notice";
-import { Select } from "@/components/ui/Select";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { DecisionPicker } from "@/modules/appointments/components/DecisionPicker";
 import { createScheduleFromDecisionAction } from "@/modules/dialysis/actions";
-import { DayPicker } from "@/modules/dialysis/components/DayPicker";
+import { SCHEDULE_DAYS_LABELS, ScheduleDaysFields } from "@/modules/dialysis/components/ScheduleDaysFields";
 import type { DayOfWeek } from "@/modules/dialysis/types";
-import { SESSION_START_TIMES } from "@/modules/dialysis/validation";
 import { PatientPicker } from "@/modules/patients/components/PatientPicker";
 import type { PatientSummary } from "@/modules/patients/types";
 
@@ -26,13 +22,7 @@ type DecisionScheduleFormProps = {
   cancelHref: string;
 };
 
-const fieldLabels = {
-  patientId: "Patient",
-  decisionId: "Doctor's decision",
-  days: "Days",
-  startTime: "Start time",
-  startDate: "First day",
-};
+const fieldLabels = { patientId: "Patient", decisionId: "Doctor's decision", ...SCHEDULE_DAYS_LABELS };
 
 // The API's schedule: the days and time for a doctor's dialysis decision. The decision already says
 // how long each session takes, until when, and which doctor supervises them.
@@ -54,22 +44,13 @@ export function DecisionScheduleForm({ patient, decisionId, today, lastDay, defa
           </Notice>
         </div>
         <div className="grid content-start gap-x-6 gap-y-5 sm:grid-cols-2">
-          <DayPicker
+          <ScheduleDaysFields
             defaultDays={defaultDays}
-            hint="As many days as the doctor ordered sessions a week."
-            error={errors.days}
-            className="sm:col-span-2"
+            today={today}
+            lastDay={lastDay}
+            daysHint="As many days as the doctor ordered sessions a week."
+            errors={errors}
           />
-          <FormField name="startTime" label={fieldLabels.startTime} error={errors.startTime}>
-            <Select name="startTime" defaultValue="08:00" required>
-              {SESSION_START_TIMES.map((time) => (
-                <option key={time}>{time}</option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField name="startDate" label={fieldLabels.startDate} error={errors.startDate}>
-            <Input name="startDate" type="date" min={today} max={lastDay} defaultValue={today} required />
-          </FormField>
           <FormActions submitLabel="Create schedule" pendingLabel="Creating…" isPending={isPending} cancelHref={cancelHref} className="pt-2 sm:col-span-2" />
         </div>
       </FormColumns>

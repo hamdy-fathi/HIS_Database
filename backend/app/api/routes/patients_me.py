@@ -1,4 +1,5 @@
-"""HTTP endpoints for /patients/me: a signed-in patient reads their OWN record. Read-only.
+"""HTTP endpoints for /patients/me: a signed-in patient reads their OWN record, and keeps their
+contact details and photo up to date (the rest is reception's: PUT /patients/{id}).
 
 The patient's id always comes from the access token (PatientUser), never from the URL,
 so a patient can never reach another patient's data.
@@ -6,12 +7,13 @@ Registered in main.py BEFORE the /patients router: else "/patients/me" would mat
 "/patients/{patient_id}" there and fail with 422 ("me" is not a number).
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, UploadFile
 from fastapi.responses import FileResponse
 
 from app.api.deps import DbSession, PatientUser
+from app.schemas.dialysis import DialysisScheduleRead
 from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize, make_page
-from app.schemas.patient import PatientRead
+from app.schemas.patient import PatientProfileUpdate, PatientRead
 from app.schemas.patient_history import (
     AppointmentRead,
     DialysisSessionRead,
@@ -31,6 +33,22 @@ def get_my_profile(db: DbSession, patient: PatientUser) -> PatientRead:
     return PatientRead.from_user(
         patient_service.get_patient(db, patient.user_id), photo_path=MY_PHOTO_PATH
     )
+
+
+@router.put("")
+def update_my_profile(
+    data: PatientProfileUpdate, db: DbSession, patient: PatientUser
+) -> PatientRead:
+    """Phone, address and emergency phone. Any other field (e.g. "full_name") -> 422."""
+    updated = patient_service.update_own_profile(db, patient.user_id, data)
+    return PatientRead.from_user(updated, photo_path=MY_PHOTO_PATH)
+
+
+@router.put("/photo")
+def upload_my_photo(photo: UploadFile, db: DbSession, patient: PatientUser) -> PatientRead:
+    """Upload or replace the photo (multipart form, field name "photo")."""
+    updated = patient_service.set_patient_photo(db, patient.user_id, photo.file)
+    return PatientRead.from_user(updated, photo_path=MY_PHOTO_PATH)
 
 
 @router.get("/photo")
@@ -60,6 +78,20 @@ def list_my_decisions(
 ) -> Page[DoctorDecisionRead]:
     decisions, total = patient_history_service.list_decisions(db, patient.user_id, page, page_size)
     return make_page(decisions, total, page, page_size, DoctorDecisionRead.from_decision)
+
+
+@router.get("/dialysis-schedules")
+def list_my_dialysis_schedules(
+    db: DbSession,
+    patient: PatientUser,
+    page: PageNumber = 1,
+    page_size: PageSize = DEFAULT_PAGE_SIZE,
+) -> Page[DialysisScheduleRead]:
+    """The current schedule first. A new one: POST /dialysis-schedules from a dialysis decision."""
+    schedules, total = patient_history_service.list_dialysis_schedules(
+        db, patient.user_id, page, page_size
+    )
+    return make_page(schedules, total, page, page_size, DialysisScheduleRead.from_schedule)
 
 
 @router.get("/dialysis-sessions")

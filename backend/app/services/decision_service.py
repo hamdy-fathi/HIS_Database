@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
+from app.core.security import AccessTokenPayload
 from app.models.appointment import Appointment, AppointmentStatus
 from app.models.doctor_decision import DoctorDecision
 from app.schemas.decision import DialysisDecisionCreate, OperationDecisionCreate
@@ -20,13 +21,13 @@ DECISION_NOT_FOUND = "Decision not found for this patient"
 
 def create_decision(
     db: Session,
-    doctor_id: int,
+    caller: AccessTokenPayload,
     appointment_id: int,
     data: DialysisDecisionCreate | OperationDecisionCreate,
 ) -> DoctorDecision:
     """No lock: a completed visit never changes status again, so the check can't go stale."""
     visit = appointment_service.get_appointment(db, appointment_id)
-    appointment_service.check_is_visit_doctor(visit, doctor_id)
+    appointment_service.check_is_visit_doctor(visit, caller)  # its doctor, or the admin
     if visit.status != AppointmentStatus.COMPLETED:
         raise ConflictError(VISIT_NOT_COMPLETED)
     if visit.patient_id is None:

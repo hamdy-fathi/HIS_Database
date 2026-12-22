@@ -143,6 +143,14 @@ export function readTeamMemberForm(formData: FormData): { input: TeamMemberInput
   return { input: { doctorId: doctorId ?? 0, role }, errors };
 }
 
+export type RenameOperationFieldErrors = Partial<Record<"name", string>>;
+
+// The API's operation name: 2 to 150 characters (the input stops at 150).
+export function readRenameOperationForm(formData: FormData): { name: string; errors: RenameOperationFieldErrors } {
+  const name = readText(formData, "name");
+  return { name, errors: keepErrors<"name">({ name: name.length >= 2 ? undefined : "Write the name of the operation." }) };
+}
+
 export type RescheduleOperationField = "date" | "time";
 export type RescheduleOperationFieldErrors = Partial<Record<RescheduleOperationField, string>>;
 

@@ -2,7 +2,7 @@
 
 from typing import Annotated, Self
 
-from pydantic import StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.models.patient import BloodType
 from app.models.user import User
@@ -24,6 +24,20 @@ class PatientCreate(UserCreate):
 
 class PatientUpdate(PatientCreate):
     """The edit form sends every field again, with the same rules as registration."""
+
+
+class PatientProfileUpdate(BaseModel):
+    """What a patient may change about themselves: how to reach them. Every field is sent again;
+    an optional one left out is cleared.
+
+    Name, national ID, sex, birth date and blood type are hospital records: reception edits them.
+    """
+
+    model_config = ConfigDict(extra="forbid")  # e.g. "blood_type" -> 422
+
+    phone: Phone
+    address: Address | None = None
+    emergency_phone: Phone | None = None
 
 
 # ---------- output ----------

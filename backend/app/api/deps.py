@@ -50,17 +50,17 @@ PatientUser = Annotated[AccessTokenPayload, Depends(require_roles(UserRole.PATIE
 
 DoctorUser = Annotated[AccessTokenPayload, Depends(require_roles(UserRole.DOCTOR))]
 
+# A doctor's work on a visit or an operation (complete it, decide, follow-up, the team's side).
+# The admin may do anything a doctor may, on any visit; a doctor only on their own (the service).
+DoctorOrAdminUser = Annotated[
+    AccessTokenPayload, Depends(require_roles(UserRole.DOCTOR, UserRole.ADMIN))
+]
+
 # Who books a consultation: the patient for themselves, or the front desk for a patient.
 # Doctors don't book consultations (they book follow-ups, a separate endpoint).
 BookingUser = Annotated[
     AccessTokenPayload,
     Depends(require_roles(UserRole.PATIENT, UserRole.STAFF, UserRole.ADMIN)),
-]
-
-# Dialysis ward work: record a session, mark it missed / cancelled, emergency sessions,
-# end a schedule, the day list. Doctors and nurses (staff); the admin doesn't treat patients.
-DoctorOrStaffUser = Annotated[
-    AccessTokenPayload, Depends(require_roles(UserRole.DOCTOR, UserRole.STAFF))
 ]
 
 # Front-desk work, such as answering contact form messages. Doctors don't do it.

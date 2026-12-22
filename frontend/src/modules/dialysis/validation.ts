@@ -1,10 +1,11 @@
-import { addDays, addMinutesToTime, getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
+import { addDays, addMinutesToTime, getHospitalDate, getWeekdayName, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
 import { keepErrors, parseId, readOptionalText, readText } from "@/lib/form-data";
 import {
   DAYS_OF_WEEK,
   SESSION_STATUSES,
   type DayOfWeek,
   type DecisionScheduleInput,
+  type ScheduleDaysInput,
   type ScheduleInput,
   type SessionInput,
   type SessionReadings,
@@ -53,30 +54,57 @@ export function readScheduleForm(formData: FormData): { input: ScheduleInput; er
   return { input, errors };
 }
 
-export type DecisionScheduleField = "patientId" | "decisionId" | "days" | "startTime" | "startDate";
+export type DecisionScheduleField = "patientId" | "decisionId" | ScheduleDaysField;
 export type DecisionScheduleFieldErrors = Partial<Record<DecisionScheduleField, string>>;
 
-// The API's form: the number of days must match the decision's sessions a week, which only the API
+export type ScheduleDaysField = "days" | "startTime" | "startDate";
+export type ScheduleDaysFieldErrors = Partial<Record<ScheduleDaysField, string>>;
+
+// The days, start time and first day of a schedule from a doctor's decision: the staff's form and the
+// patient's own. The number of days must match the decision's sessions a week, which only the API
 // knows, so it checks that one.
-export function readDecisionScheduleForm(formData: FormData): {
-  input: DecisionScheduleInput;
-  errors: DecisionScheduleFieldErrors;
-} {
-  const input: DecisionScheduleInput = {
-    patientId: parseId(readText(formData, "patientId")) ?? 0,
-    decisionId: parseId(readText(formData, "decisionId")) ?? 0,
+export function readScheduleDaysForm(formData: FormData): { input: ScheduleDaysInput; errors: ScheduleDaysFieldErrors } {
+  const input: ScheduleDaysInput = {
     days: readDays(formData),
     startTime: readText(formData, "startTime"),
     startDate: readText(formData, "startDate"),
   };
-  const errors = keepErrors<DecisionScheduleField>({
-    patientId: input.patientId ? undefined : "Choose the patient.",
-    decisionId: input.decisionId ? undefined : "Choose the doctor's decision.",
+  const errors = keepErrors<ScheduleDaysField>({
     days: input.days.length > 0 ? undefined : "Choose the days.",
     startTime: SESSION_START_TIMES.includes(input.startTime) ? undefined : "Choose when the session starts.",
     startDate: checkStartDate(input.startDate),
   });
   return { input, errors };
+}
+
+// The staff's form: those, for a patient and one of their decisions.
+export function readDecisionScheduleForm(formData: FormData): {
+  input: DecisionScheduleInput;
+  errors: DecisionScheduleFieldErrors;
+} {
+  const { input: days, errors: dayErrors } = readScheduleDaysForm(formData);
+  const input: DecisionScheduleInput = {
+    ...days,
+    patientId: parseId(readText(formData, "patientId")) ?? 0,
+    decisionId: parseId(readText(formData, "decisionId")) ?? 0,
+  };
+  const errors: DecisionScheduleFieldErrors = {
+    ...keepErrors<DecisionScheduleField>({
+      patientId: input.patientId ? undefined : "Choose the patient.",
+      decisionId: input.decisionId ? undefined : "Choose the doctor's decision.",
+    }),
+    ...dayErrors,
+  };
+  return { input, errors };
+}
+
+// Dialysis units run two patterns, so a new schedule's form starts on the one that includes today.
+const FIRST_PATTERN: DayOfWeek[] = ["saturday", "monday", "wednesday"];
+const SECOND_PATTERN: DayOfWeek[] = ["sunday", "tuesday", "thursday"];
+
+export function getUsualDays(today: string): DayOfWeek[] {
+  const weekday = getWeekdayName(today).toLowerCase() as DayOfWeek;
+  return SECOND_PATTERN.includes(weekday) ? SECOND_PATTERN : FIRST_PATTERN;
 }
 
 export type SessionField = "status" | "machineId" | "startTime" | "endTime" | keyof SessionReadings;

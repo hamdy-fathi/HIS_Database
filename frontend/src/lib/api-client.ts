@@ -104,7 +104,7 @@ export type ApiRefusal = ApiError & { status: number };
 export async function sendApiChange<Saved>(
   path: string,
   body?: object,
-  method: "POST" | "PATCH" = "POST",
+  method: "POST" | "PATCH" | "DELETE" = "POST",
 ): Promise<{ saved: Saved; error: null } | { saved: null; error: ApiRefusal }> {
   const response = await apiFetch(path, {
     method,

@@ -1,16 +1,18 @@
-"""HTTP endpoints for /patients. Every endpoint needs a signed-in admin, doctor or staff member."""
+"""HTTP endpoints for /patients. Every endpoint needs a signed-in admin, doctor or staff member;
+a patient's login is the front desk's (admin, staff)."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Form, UploadFile, status
 from fastapi.responses import FileResponse
 
-from app.api.deps import DbSession, EmployeeUser
+from app.api.deps import DbSession, EmployeeUser, FrontDeskUser
 from app.models.patient_file import FileKind
 from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize
 from app.schemas.patient import PatientCreate, PatientRead, PatientUpdate
+from app.schemas.patient_account import PatientLoginCreate, PatientLoginRead
 from app.schemas.patient_history import PatientFileRead
-from app.services import patient_file_service, patient_service
+from app.services import patient_account_service, patient_file_service, patient_service
 
 router = APIRouter(prefix="/patients", tags=["patients"])
 
@@ -90,3 +92,27 @@ def upload_patient_file(
         file_kind=file_kind,
     )
     return PatientFileRead.from_file(patient_file)
+
+
+@router.delete("/{patient_id}/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_patient_file(
+    patient_id: int, file_id: int, db: DbSession, _employee: EmployeeUser
+) -> None:
+    patient_file_service.delete_file(db, patient_id, file_id)
+
+
+# ---------- the patient's login, made by the front desk ----------
+
+
+@router.get("/{patient_id}/account")
+def get_patient_login(patient_id: int, db: DbSession, _desk: FrontDeskUser) -> PatientLoginRead:
+    return PatientLoginRead(email=patient_account_service.get_login_email(db, patient_id))
+
+
+@router.post("/{patient_id}/account", status_code=status.HTTP_201_CREATED)
+def create_patient_login(
+    patient_id: int, data: PatientLoginCreate, db: DbSession, _desk: FrontDeskUser
+) -> PatientLoginRead:
+    """Give a patient on file a login (the patient is at the desk, so no phone code)."""
+    account = patient_account_service.create_login_for_patient(db, patient_id, data)
+    return PatientLoginRead(email=account.email)

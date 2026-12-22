@@ -74,6 +74,10 @@ class DoctorProfileUpdate(BaseModel):
     bio: Bio | None = None
 
 
+class StaffUpdate(EmployeeUpdate):
+    """The admin's edit form for staff: every field again (staff have no columns of their own)."""
+
+
 class StaffCreate(EmployeeCreate):
     """Staff have no columns beyond the shared ones."""
 
@@ -142,6 +146,26 @@ class DoctorPublicRead(BaseModel):
 def _doctor_photo_url(user: User) -> str | None:
     """Everyone loads a doctor's photo from the same public URL."""
     return photo_url_for(user, f"/doctors/{user.id}/photo")
+
+
+class StaffMemberRead(BaseModel):
+    """A row of the admin's staff list: admins and staff (doctors have their own list)."""
+
+    id: int
+    role: UserRole  # admin or staff
+    full_name: str
+    email: str
+    phone: str
+
+    @classmethod
+    def from_user(cls, user: User) -> Self:
+        return cls(
+            id=user.id,
+            role=user.role,
+            full_name=user.full_name,
+            email=user.auth_account.email,
+            phone=user.phone,
+        )
 
 
 class StaffRead(EmployeeRead):

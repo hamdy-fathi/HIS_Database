@@ -15,7 +15,16 @@ from app.api.deps import AdminUser, DbSession
 from app.schemas.availability import AvailabilityRead, AvailabilityWrite
 from app.schemas.calendar import CalendarRead, CalendarWrite
 from app.schemas.dashboard import DashboardRead
-from app.schemas.employee import DoctorCreate, DoctorRead, DoctorUpdate, StaffCreate, StaffRead
+from app.schemas.employee import (
+    DoctorCreate,
+    DoctorRead,
+    DoctorUpdate,
+    StaffCreate,
+    StaffMemberRead,
+    StaffRead,
+    StaffUpdate,
+)
+from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize
 from app.services import (
     availability_service,
     calendar_service,
@@ -46,6 +55,34 @@ def create_doctor(data: DoctorCreate, db: DbSession, _admin: AdminUser) -> Docto
 @router.post("/staff", status_code=status.HTTP_201_CREATED)
 def create_staff(data: StaffCreate, db: DbSession, _admin: AdminUser) -> StaffRead:
     return StaffRead.from_user(employee_service.create_staff(db, data))
+
+
+@router.get("/staff")
+def list_staff(
+    db: DbSession,
+    _admin: AdminUser,
+    page: PageNumber = 1,
+    page_size: PageSize = DEFAULT_PAGE_SIZE,
+) -> Page[StaffMemberRead]:
+    """Admins and staff, admins first, then by name."""
+    members, total = employee_service.list_staff_members(db, page, page_size)
+    return Page[StaffMemberRead](
+        items=[StaffMemberRead.from_user(member) for member in members],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/staff/{staff_id}")
+def get_staff_record(staff_id: int, db: DbSession, _admin: AdminUser) -> StaffRead:
+    """The full record, e.g. to fill the edit form. An admin's id -> 404 (no staff row)."""
+    return StaffRead.from_user(employee_service.get_staff(db, staff_id))
+
+
+@router.put("/staff/{staff_id}")
+def update_staff(staff_id: int, data: StaffUpdate, db: DbSession, _admin: AdminUser) -> StaffRead:
+    return StaffRead.from_user(employee_service.update_staff(db, staff_id, data))
 
 
 # ---------- any doctor's record and photo ----------

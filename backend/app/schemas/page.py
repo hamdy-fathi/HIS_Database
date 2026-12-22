@@ -1,6 +1,7 @@
-"""Query parameters and response shape for any paginated list (patients, contact inquiries, ...)."""
+"""Query parameters for any list (page, a date range) and the response shape of a paged list."""
 
 from collections.abc import Callable, Sequence
+from datetime import date
 from typing import Annotated
 
 from fastapi import Query
@@ -14,6 +15,10 @@ MAX_PAGE_NUMBER = 1_000_000
 # ?page=1&page_size=10 in the URL. Out of range -> 422.
 PageNumber = Annotated[int, Query(ge=1, le=MAX_PAGE_NUMBER)]
 PageSize = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
+
+# ?from=2026-12-21&to=2026-12-27: hospital (Cairo) dates, both days included. Left out = no limit.
+FromDay = Annotated[date | None, Query(alias="from")]
+ToDay = Annotated[date | None, Query(alias="to")]
 
 
 class Page[ItemT](BaseModel):

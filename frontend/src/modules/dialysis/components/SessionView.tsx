@@ -17,7 +17,7 @@ import { SessionForm } from "@/modules/dialysis/components/SessionForm";
 import { SessionStatusTag } from "@/modules/dialysis/components/SessionStatusTag";
 import { getDayLabel } from "@/modules/dialysis/labels";
 import { SESSION_STATUSES } from "@/modules/dialysis/types";
-import { getDialysisDayUrl, getDialysisUrl, getScheduleUrl, getSessionUrl } from "@/modules/dialysis/urls";
+import { getScheduleUrl, getSessionsUrl, getSessionUrl } from "@/modules/dialysis/urls";
 import { formatDoctorName } from "@/modules/doctors/types";
 import { PatientIdentity } from "@/modules/patients/components/PatientIdentity";
 
@@ -52,8 +52,8 @@ export async function SessionView({ params, searchParams }: SessionViewProps) {
   const { machine } = session;
   const choices = machines && machine && !machines.some((available) => available.id === machine.id) ? [machine, ...machines] : machines;
   const backLink = !isMockMode
-    ? { href: getDialysisDayUrl(session.sessionDate), label: "Back to the day's sessions" }
-    : { href: session.scheduleId ? getScheduleUrl(session.scheduleId) : getDialysisUrl(), label: "Back to the schedule" };
+    ? { href: getSessionsUrl(), label: "Back to sessions" }
+    : { href: session.scheduleId ? getScheduleUrl(session.scheduleId) : getSessionsUrl(), label: "Back to the schedule" };
   const hasStarted = isRealTime(session.plannedTime) && toTimestamp(session.sessionDate, session.plannedTime) <= new Date().toISOString();
   const isRecorded = session.status === "completed";
   const message = DONE_MESSAGES[String(done)];

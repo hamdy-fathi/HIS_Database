@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/ui/PageHeader";
-import { addDays, getHospitalDate, getWeekdayName } from "@/lib/dates";
+import { addDays, getHospitalDate } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
 import { isMockMode } from "@/mocks/mode";
 import { MAX_BOOKING_DAYS_AHEAD } from "@/modules/appointments/api";
@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
 import { DecisionScheduleForm } from "@/modules/dialysis/components/DecisionScheduleForm";
 import { ScheduleForm } from "@/modules/dialysis/components/ScheduleForm";
-import type { DayOfWeek } from "@/modules/dialysis/types";
+import { getUsualDays } from "@/modules/dialysis/validation";
 import { getDoctors } from "@/modules/doctors/api";
 import { getPatientById } from "@/modules/patients/api";
 import { getPatientUrl } from "@/modules/patients/list-url";
@@ -15,10 +15,6 @@ import { getPatientUrl } from "@/modules/patients/list-url";
 type NewScheduleViewProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>; // ?patient= &decision= (the API)
 };
-
-// Dialysis units run two patterns, so the form starts on the one that includes today.
-const SECOND_PATTERN: DayOfWeek[] = ["sunday", "tuesday", "thursday"];
-const FIRST_PATTERN: DayOfWeek[] = ["saturday", "monday", "wednesday"];
 
 // Mock mode types the whole schedule in; the API makes it from a doctor's dialysis decision.
 export async function NewScheduleView({ searchParams }: NewScheduleViewProps) {
@@ -30,8 +26,7 @@ export async function NewScheduleView({ searchParams }: NewScheduleViewProps) {
     isMockMode ? getDoctors() : [],
   ]);
   const today = getHospitalDate(new Date());
-  const weekday = getWeekdayName(today).toLowerCase() as DayOfWeek;
-  const defaultDays = SECOND_PATTERN.includes(weekday) ? SECOND_PATTERN : FIRST_PATTERN;
+  const defaultDays = getUsualDays(today);
   const backLink = patient
     ? { href: getPatientUrl(patient.id), label: `Back to ${patient.fullName}` }
     : can(user, "viewDialysis")

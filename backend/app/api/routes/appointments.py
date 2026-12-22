@@ -6,17 +6,16 @@ Which visits a caller may see or change (a patient's own, a doctor's own) is che
 
 from fastapi import APIRouter, status
 
-from app.api.deps import BookingUser, CurrentUser, DbSession, DoctorUser
+from app.api.deps import BookingUser, CurrentUser, DbSession, DoctorOrAdminUser
 from app.schemas.appointment import (
     AppointmentComplete,
     AppointmentReschedule,
     ConsultationCreate,
     FollowUpCreate,
-    VisitsFrom,
     VisitStatuses,
-    VisitsTo,
 )
 from app.schemas.decision import DecisionCreate
+from app.schemas.page import FromDay, ToDay
 from app.schemas.patient_history import AppointmentRead, DoctorDecisionRead
 from app.services import appointment_service, decision_service
 
@@ -27,8 +26,8 @@ router = APIRouter(prefix="/appointments", tags=["appointments"])
 def list_visits(
     db: DbSession,
     caller: CurrentUser,
-    first_day: VisitsFrom = None,
-    last_day: VisitsTo = None,
+    first_day: FromDay = None,
+    last_day: ToDay = None,
     doctor_id: int | None = None,
     patient_id: int | None = None,
     statuses: VisitStatuses = None,
@@ -64,23 +63,23 @@ def cancel_appointment(appointment_id: int, db: DbSession, caller: CurrentUser) 
 
 @router.post("/{appointment_id}/complete")
 def complete_appointment(
-    appointment_id: int, data: AppointmentComplete, db: DbSession, doctor: DoctorUser
+    appointment_id: int, data: AppointmentComplete, db: DbSession, caller: DoctorOrAdminUser
 ) -> AppointmentRead:
-    appointment = appointment_service.complete(db, appointment_id, data, doctor.user_id)
+    appointment = appointment_service.complete(db, appointment_id, data, caller)
     return AppointmentRead.from_appointment(appointment)
 
 
 @router.post("/{appointment_id}/follow-ups", status_code=status.HTTP_201_CREATED)
 def book_follow_up(
-    appointment_id: int, data: FollowUpCreate, db: DbSession, doctor: DoctorUser
+    appointment_id: int, data: FollowUpCreate, db: DbSession, caller: DoctorOrAdminUser
 ) -> AppointmentRead:
-    follow_up = appointment_service.book_follow_up(db, doctor.user_id, appointment_id, data)
+    follow_up = appointment_service.book_follow_up(db, caller, appointment_id, data)
     return AppointmentRead.from_appointment(follow_up)
 
 
 @router.post("/{appointment_id}/decisions", status_code=status.HTTP_201_CREATED)
 def create_decision(
-    appointment_id: int, data: DecisionCreate, db: DbSession, doctor: DoctorUser
+    appointment_id: int, data: DecisionCreate, db: DbSession, caller: DoctorOrAdminUser
 ) -> DoctorDecisionRead:
-    decision = decision_service.create_decision(db, doctor.user_id, appointment_id, data)
+    decision = decision_service.create_decision(db, caller, appointment_id, data)
     return DoctorDecisionRead.from_decision(decision)

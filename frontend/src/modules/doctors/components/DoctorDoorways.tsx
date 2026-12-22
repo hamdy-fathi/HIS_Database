@@ -25,24 +25,25 @@ export async function DoctorDoorways() {
 
   if (!doctors || doctors.length === 0) {
     return (
-      <p className="max-w-[45ch] text-xl">
+      <p className="mx-auto max-w-[45ch] text-center text-xl">
         {doctors ? "The doctors' profiles will be here soon." : "The doctors can't be shown just now. Please look again later."}
       </p>
     );
   }
 
+  // Name, specialty and bio are centred under the doorway, as on the doctors' list inside the app.
   return (
-    <Carousel label="Doctors" controlsClassName="md:absolute md:top-2 md:right-0 md:mt-0">
+    <Carousel label="Doctors">
       {doctors.map((doctor) => (
         <li
           key={doctor.id}
-          className="flex w-[76%] shrink-0 snap-start flex-col gap-3 sm:w-[44%] md:w-[30%] lg:w-[calc((100%-6rem)/4)] xl:w-[calc((100%-8rem)/5)]"
+          className="flex w-[76%] shrink-0 snap-start flex-col items-center gap-3 text-center sm:w-[44%] md:w-[30%] lg:w-[calc((100%-6rem)/4)] xl:w-[calc((100%-8rem)/5)]"
         >
-          <DoctorPortrait doctor={doctor} className="mx-auto w-[76%] max-w-56" />
-          <div className="leading-snug">
-            <h3 className="font-display text-2xl leading-tight font-bold wrap-anywhere">{formatDoctorName(doctor)}</h3>
-            <p className="mt-1 font-semibold wrap-anywhere">{doctor.specialty}</p>
-            {doctor.bio && <p className="mt-1.5 line-clamp-6 wrap-anywhere">{doctor.bio}</p>}
+          <DoctorPortrait doctor={doctor} className="w-[76%] max-w-56" />
+          <div className="w-full leading-snug">
+            <h3 className="font-display text-2xl leading-tight font-bold text-balance wrap-anywhere">{formatDoctorName(doctor)}</h3>
+            <p className="mt-1 font-semibold text-balance wrap-anywhere">{doctor.specialty}</p>
+            {doctor.bio && <p className="mt-1.5 line-clamp-6 text-pretty wrap-anywhere">{doctor.bio}</p>}
           </div>
         </li>
       ))}

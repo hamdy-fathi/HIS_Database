@@ -58,7 +58,7 @@ Record column, the profile, the record board on the register/edit screen, and th
 - **Button** (`ui/Button.tsx`): `primary` (key colour, a keyline inside its edge), `quiet` (outlined), `danger`, `dangerQuiet`. Square-ish 5px corners.
 - **Fields** (`Input`, `Select`, `FormField`, `ChoiceGroup`): 2px border, mustard focus ring, red border and a "!" plate with words on error. `ChoiceGroup` is the Female | Male toggle.
 - **HangingSign** (`ui/HangingSign.tsx`): enamel signs with rods to the ceiling; current page in mustard; brick for Log out and Staff sign in; a white plaque for the logo. They sway once on hover.
-- **NumberPlate**: brick plate for patient IDs. **Toast**: navy sign at the bottom for "saved" and "deleted". **ThemeSwitch**: Day | Night.
+- **NumberPlate**: brick plate for patient IDs. **Toast**: navy sign at the top right for "saved" and "deleted". **ThemeSwitch**: Day | Night.
 - **DataTable**: zebra rows, mustard for the pointed-at and just-saved rows; each row carries `data-row-key`.
 - **StatePanel**: empty, not found and error states, each with a small drawing (empty chairs, a closed door, a "!" plate).
 - **PersonPhoto**: a patient's or doctor's photo in an arch; initials on a wall colour when there is none.

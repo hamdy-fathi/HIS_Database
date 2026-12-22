@@ -82,8 +82,10 @@ async function failWith(response: Response): Promise<never> {
   throw new Error((await readApiError(response)).message);
 }
 
-async function fetchInquiryPage(status: InquiryStatus, page: number, pageSize: number): Promise<InquiryPageRead> {
-  const response = await apiFetch(`/contact-inquiries?status=${status}&page=${page}&page_size=${pageSize}`);
+// status null: every status.
+async function fetchInquiryPage(status: InquiryStatus | null, page: number, pageSize: number): Promise<InquiryPageRead> {
+  const statusFilter = status ? `status=${status}&` : "";
+  const response = await apiFetch(`/contact-inquiries?${statusFilter}page=${page}&page_size=${pageSize}`);
   if (!response.ok) await failWith(response);
   return response.json();
 }
@@ -139,11 +141,11 @@ export async function sendContactInquiry(input: ContactInquiryInput): Promise<Co
   return { sent: false, errors: {}, formError: NOT_SENT };
 }
 
-// One page of one status, newest first. A page after the last one is moved to the last page.
-export async function getInquiries({ status, page }: { status: InquiryStatus; page: number }): Promise<InquiriesPage> {
+// One page, newest first: of one status, or of all (null). A page after the last one is moved to the last page.
+export async function getInquiries({ status, page }: { status: InquiryStatus | null; page: number }): Promise<InquiriesPage> {
   if (isMockMode) {
     const matching = getMockDatabase()
-      .contact_inquiries.filter((row) => row.status === status)
+      .contact_inquiries.filter((row) => !status || row.status === status)
       .sort((first, second) => second.id - first.id);
     const validPage = Math.min(page, Math.max(1, Math.ceil(matching.length / INQUIRIES_PER_PAGE)));
     const start = (validPage - 1) * INQUIRIES_PER_PAGE;

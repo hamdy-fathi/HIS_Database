@@ -1,4 +1,4 @@
-import { fetchEveryPage, sendApiChange, type ApiRefusal } from "@/lib/api-client";
+import { apiFetch, readApiError, sendApiChange, type ApiRefusal } from "@/lib/api-client";
 import { getHospitalDate, toUtc } from "@/lib/dates";
 import { matchesWords } from "@/lib/search";
 import { findUser, getMockDatabase, getMockFileUrl, getNextId } from "@/mocks/database";
@@ -13,19 +13,20 @@ import type {
   OperationResultInput,
   TeamMemberInput,
 } from "@/modules/operations/types";
-import { getPatientById } from "@/modules/patients/api";
+import { getPatientCards } from "@/modules/patients/api";
 import { matchesPatientSearch } from "@/modules/patients/search";
 import type { PatientCard } from "@/modules/patients/types";
 
-// On the API: one patient's operations (GET /patients/{id}/operations, where an operation's page finds
-// it), booking one from a doctor's decision, moving its time, and its team's changes (add a doctor,
-// done / not done). It has no list of every operation and doesn't change the name or remove doctors:
-// those functions are mock mode only, and their screens are hidden on the API (auth/permissions.ts).
+// On the API: the list of operations, one operation, booking one from a doctor's decision, moving its
+// time, renaming it, and its team's changes (add or remove a doctor, done / not done). Mock mode edits
+// a whole operation in one form instead (saveOperation).
 
 // The API's operation (OperationRead in backend/app/schemas/patient_history.py).
 type OperationRead = {
   id: number;
   decision_id: number;
+  patient_id: number | null; // null: the patient's record was deleted
+  patient_name: string | null;
   operation_name: string;
   scheduled_at: string;
   status: Operation["status"];
@@ -81,32 +82,46 @@ function toOperation(row: OperationRow): Operation {
   };
 }
 
-// Planned operations soonest first, or finished and cancelled ones newest first.
-// query: the patient's name or ID, or the operation's name. Phase 2: GET /operations?view=&q=.
-export async function getOperations(view: "planned" | "past", query = ""): Promise<Operation[]> {
-  const operations = getMockDatabase()
-    .operations.filter((row) => (row.status === "scheduled") === (view === "planned"))
-    .sort((first, second) => first.scheduled_at.localeCompare(second.scheduled_at))
-    .map(toOperation)
-    .filter(({ patient, name }) => matchesPatientSearch(patient, query) || matchesWords(name, query));
-  return view === "planned" ? operations : operations.reverse();
+// An operation's screens are about its patient, so one whose patient's record was deleted is left out.
+async function toApiOperations(rows: OperationRead[]): Promise<Operation[]> {
+  const patientIds = rows.flatMap((row) => (row.patient_id === null ? [] : [row.patient_id]));
+  const [patients, doctors] = await Promise.all([getPatientCards(patientIds), getDoctors()]);
+  return rows.flatMap((row) => {
+    const patient = row.patient_id === null ? undefined : patients.get(row.patient_id);
+    return patient ? [toApiOperation(row, patient, doctors)] : [];
+  });
 }
 
-// The API has no GET for one operation: it is found among its patient's operations (patientId, from
-// the URL). Mock mode finds it by its id alone.
-export async function getOperationById(operationId: number, patientId: number | null): Promise<Operation | null> {
+// Every operation, the latest first. query: the patient's name or ID, or the operation's name.
+export async function getOperations(query = ""): Promise<Operation[]> {
+  if (!isMockMode) {
+    const response = await apiFetch("/operations");
+    if (!response.ok) throw new Error((await readApiError(response)).message);
+    const rows: OperationRead[] = await response.json(); // soonest first
+    // The API doesn't search yet: match the names each row carries, before fetching the patients' cards.
+    const found = rows.filter(
+      (row) =>
+        (row.patient_id !== null && matchesPatientSearch({ id: row.patient_id, fullName: row.patient_name ?? "" }, query)) ||
+        matchesWords(row.operation_name, query),
+    );
+    return (await toApiOperations(found)).reverse(); // the API sends the soonest first
+  }
+  return getMockDatabase()
+    .operations.toSorted((first, second) => second.scheduled_at.localeCompare(first.scheduled_at))
+    .map(toOperation)
+    .filter(({ patient, name }) => matchesPatientSearch(patient, query) || matchesWords(name, query));
+}
+
+export async function getOperationById(operationId: number): Promise<Operation | null> {
   if (isMockMode) {
     const row = getMockDatabase().operations.find((candidate) => candidate.id === operationId);
     return row ? toOperation(row) : null;
   }
 
-  if (!patientId) return null;
-  const patient = await getPatientById(patientId);
-  if (!patient) return null;
-  const [rows, doctors] = await Promise.all([fetchEveryPage<OperationRead>(`/patients/${patientId}/operations`), getDoctors()]);
-  const row = rows.find((candidate) => candidate.id === operationId);
-  const card = { id: patient.id, fullName: patient.fullName, sex: patient.sex, photoUrl: patient.photoUrl };
-  return row ? toApiOperation(row, card, doctors) : null;
+  const response = await apiFetch(`/operations/${operationId}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return (await toApiOperations([await response.json()]))[0] ?? null;
 }
 
 // Saves a new operation (operationId null) or replaces one, with its team.
@@ -166,4 +181,18 @@ export async function recordOperationResult(operationId: number, input: Operatio
 export async function addTeamMember(operationId: number, input: TeamMemberInput): Promise<ApiRefusal | null> {
   if (isMockMode) throw new Error("Adding a doctor this way needs the real API.");
   return (await sendApiChange(`/operations/${operationId}/team`, { doctor_id: input.doctorId, team_role: input.role })).error;
+}
+
+// Reception, the admin or a doctor of the team corrects the name of a scheduled operation:
+// PATCH /operations/{id}. Mock mode uses saveOperation.
+export async function renameOperation(operationId: number, name: string): Promise<ApiRefusal | null> {
+  if (isMockMode) throw new Error("Renaming an operation this way needs the real API.");
+  return (await sendApiChange(`/operations/${operationId}`, { operation_name: name }, "PATCH")).error;
+}
+
+// A doctor of the team or the admin takes a doctor off it, never the last one:
+// DELETE /operations/{id}/team/{doctor_id}. Mock mode uses saveOperation.
+export async function removeTeamMember(operationId: number, doctorId: number): Promise<ApiRefusal | null> {
+  if (isMockMode) throw new Error("Removing a doctor this way needs the real API.");
+  return (await sendApiChange(`/operations/${operationId}/team/${doctorId}`, undefined, "DELETE")).error;
 }

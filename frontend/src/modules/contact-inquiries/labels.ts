@@ -14,10 +14,10 @@ export const INQUIRY_STATUS_TONES: Record<InquiryStatus, StatusTone> = {
   resolved: "done",
 };
 
-// The list opens on the new ones; the others are one tab away: /inquiries?status=resolved&page=2
-export function getInquiriesUrl(status: InquiryStatus = "new", page = 1): string {
+// The list opens on every inquiry; a tab shows one status: /inquiries?status=resolved&page=2
+export function getInquiriesUrl(status: InquiryStatus | "all" = "all", page = 1): string {
   const params = new URLSearchParams();
-  if (status !== "new") params.set("status", status);
+  if (status !== "all") params.set("status", status);
   if (page > 1) params.set("page", String(page));
   const queryString = params.toString();
   return queryString ? `/inquiries?${queryString}` : "/inquiries";

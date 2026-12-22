@@ -1,6 +1,7 @@
-"""Patient logins: a new patient signs up, or a patient already on file claims a login.
+"""Patient logins: a new patient signs up, a patient already on file claims a login, or the
+reception desk gives a patient on file a login.
 
-Both prove the phone with a code (app/core/phone_verification.py, MOCK for now).
+Sign-up and claim prove the phone with a code (app/core/phone_verification.py, MOCK for now).
 Knows nothing about HTTP. Signing in afterwards (tokens, cookies) is done by the route.
 """
 
@@ -8,12 +9,12 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.core import phone_verification
-from app.core.errors import UnauthorizedError
+from app.core.errors import ConflictError, NotFoundError, UnauthorizedError
 from app.core.security import hash_password
 from app.database.session import commit_or_raise_conflict
 from app.models.auth import AuthAccount
 from app.models.user import User, UserRole
-from app.schemas.patient_account import ClaimLogin, PatientSignUp
+from app.schemas.patient_account import ClaimLogin, PatientLoginCreate, PatientSignUp
 from app.services import patient_service
 from app.services.auth_service import INVALID_NID_OR_CODE
 
@@ -25,6 +26,7 @@ NID_ALREADY_REGISTERED = (
     "If you are a patient, claim your login with your national ID; else ask the reception desk."
 )
 NID_UNIQUE_CONSTRAINT = "uq_users_nid"
+ALREADY_HAS_LOGIN = "This patient already has a login"
 
 
 # ---------- sign-up (a new patient) ----------
@@ -66,6 +68,31 @@ def claim_login(db: Session, data: ClaimLogin) -> AuthAccount:
     if patient is None or not phone_verification.is_valid_code(patient.phone, data.code):
         raise UnauthorizedError(INVALID_NID_OR_CODE)
 
+    patient.auth_account = _new_account(data.email, data.password)
+    commit_or_raise_conflict(db)  # email already used -> 409
+    return patient.auth_account
+
+
+# ---------- the reception desk ----------
+
+
+def get_login_email(db: Session, patient_id: int) -> str | None:
+    """The email the patient signs in with, or None if they have no login. 404: no such patient."""
+    patient = patient_service.get_patient(db, patient_id)
+    return db.scalar(select(AuthAccount.email).where(AuthAccount.user_id == patient.id))
+
+
+def create_login_for_patient(db: Session, patient_id: int, data: PatientLoginCreate) -> AuthAccount:
+    """Give a patient on file a login. 409 if they already have one or the email is taken."""
+    # Lock first, check second (as in _find_patient_without_login): two desks at once ->
+    # the second waits, then sees the first one's login and gets 409, not a duplicate-key 500.
+    patient = db.scalar(
+        select(User).where(User.id == patient_id, User.role == UserRole.PATIENT).with_for_update()
+    )
+    if patient is None:
+        raise NotFoundError(patient_service.PATIENT_NOT_FOUND)
+    if db.scalar(select(exists().where(AuthAccount.user_id == patient.id))):
+        raise ConflictError(ALREADY_HAS_LOGIN)
     patient.auth_account = _new_account(data.email, data.password)
     commit_or_raise_conflict(db)  # email already used -> 409
     return patient.auth_account

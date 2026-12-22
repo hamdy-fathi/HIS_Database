@@ -41,6 +41,20 @@ class ClaimCodeRequest(BaseModel):
     nid: NationalId
 
 
+class PatientLoginCreate(BaseModel):
+    """Reception (staff / admin) gives a patient on file a login. No phone code: the patient is
+    at the desk, and the desk has checked their ID."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: NewEmail
+    password: Password
+
+
+class PatientLoginRead(BaseModel):
+    email: str | None  # the email the patient signs in with. None = no login yet
+
+
 class ClaimLogin(BaseModel):
     """Step 2: the code proves the person owns the phone on file; then the login is created."""
 

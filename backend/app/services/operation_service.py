@@ -19,20 +19,24 @@ Locks (each path locks ONE row, so two requests never wait for each other in a c
   "done" and a "reschedule" at the same moment can't both pass the "is scheduled" check.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import exists, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, exists, select, update
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import HOSPITAL_TIMEZONE
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.security import AccessTokenPayload
+from app.models.doctor import Doctor
 from app.models.doctor_decision import DecisionType
 from app.models.operation import Operation, OperationDoctor, OperationStatus
+from app.models.patient import Patient
 from app.models.user import UserRole
 from app.schemas.operation import (
     OperationClose,
     OperationCreate,
+    OperationRename,
     OperationReschedule,
     OperationTeamMemberAdd,
 )
@@ -44,11 +48,13 @@ DECIDING_DOCTOR_ROLE = "Deciding doctor"
 NOT_AN_OPERATION_DECISION = "This is not an operation decision"
 DECISION_ALREADY_USED = "This decision already has an operation"
 OPERATION_NOT_FOUND = "Operation not found"
-NOT_IN_TEAM = "Only a doctor of this operation's team can do this"
+NOT_IN_TEAM = "Only a doctor of this operation's team (or the admin) can do this"
 ONLY_SCHEDULED_CAN_CHANGE = "Only a scheduled operation can be changed"
 ALREADY_STARTED = "This operation's time has already come"
 NOT_STARTED_YET = "This operation's time has not come yet"
 ALREADY_IN_TEAM = "This doctor is already in the team"
+NOT_A_TEAM_MEMBER = "This doctor is not in the team"
+LAST_TEAM_DOCTOR = "An operation needs at least one doctor: add another before removing this one"
 
 
 # ---------- scheduling from a decision ----------
@@ -101,14 +107,58 @@ def reschedule(
     return operation
 
 
-# ---------- the team's side: add a doctor, done / not done ----------
+# ---------- read: the list and one operation ----------
+
+
+def select_operations_with_names() -> Select[tuple[Operation]]:
+    """SELECT operations + the patient's and the team's names (shared with the patient history)."""
+    return select(Operation).options(
+        # selectinload (a 2nd query) for the team: a JOIN on a list would break LIMIT.
+        selectinload(Operation.team).joinedload(OperationDoctor.doctor).joinedload(Doctor.user),
+        joinedload(Operation.patient).joinedload(Patient.user),
+    )
+
+
+def list_operations(
+    db: Session, patient_id: int | None = None, statuses: Sequence[OperationStatus] = ()
+) -> Sequence[Operation]:
+    """Every operation by time, soonest first. Both filters are optional."""
+    statement = select_operations_with_names().order_by(Operation.scheduled_at, Operation.id)
+    if patient_id is not None:
+        statement = statement.where(Operation.patient_id == patient_id)
+    if statuses:
+        statement = statement.where(Operation.status.in_(statuses))
+    return db.scalars(statement).all()
+
+
+def get_operation(db: Session, operation_id: int) -> Operation:
+    operation = db.scalar(select_operations_with_names().where(Operation.id == operation_id))
+    if operation is None:
+        raise NotFoundError(OPERATION_NOT_FOUND)
+    return operation
+
+
+def rename(
+    db: Session, operation_id: int, data: OperationRename, caller: AccessTokenPayload
+) -> Operation:
+    """Staff, the admin, or a doctor of the team fixes the name, while it is still scheduled."""
+    operation = _get_locked(db, operation_id)
+    if caller.role == UserRole.DOCTOR and not _is_in_team(operation, caller.user_id):
+        raise ForbiddenError(NOT_IN_TEAM)
+    _check_is_scheduled(operation)
+    operation.operation_name = data.operation_name
+    db.commit()
+    return operation
+
+
+# ---------- the team's side: add / remove a doctor, done / not done ----------
 
 
 def add_team_member(
-    db: Session, operation_id: int, data: OperationTeamMemberAdd, doctor_id: int
+    db: Session, operation_id: int, data: OperationTeamMemberAdd, caller: AccessTokenPayload
 ) -> Operation:
-    """doctor_id = the caller (a doctor of the team); data.doctor_id = the doctor to add."""
-    operation = _get_for_team_doctor(db, operation_id, doctor_id)
+    """caller: a doctor of the team, or the admin; data.doctor_id = the doctor to add."""
+    operation = _get_for_team_doctor(db, operation_id, caller)
     employee_service.get_doctor(db, data.doctor_id)  # 404 if no such doctor
     # No race: every change of this operation holds its row lock (taken above).
     if _is_in_team(operation, data.doctor_id):
@@ -118,9 +168,26 @@ def add_team_member(
     return operation
 
 
-def mark_done(db: Session, operation_id: int, data: OperationClose, doctor_id: int) -> Operation:
+def remove_team_member(
+    db: Session, operation_id: int, doctor_id: int, caller: AccessTokenPayload
+) -> Operation:
+    """caller: a doctor of the team, or the admin. The last doctor can't go (the ERD's rule)."""
+    operation = _get_for_team_doctor(db, operation_id, caller)
+    member = next((member for member in operation.team if member.doctor_id == doctor_id), None)
+    if member is None:
+        raise NotFoundError(NOT_A_TEAM_MEMBER)
+    if len(operation.team) == 1:
+        raise ConflictError(LAST_TEAM_DOCTOR)
+    operation.team.remove(member)  # cascade "delete-orphan": its operation_doctors row is deleted
+    db.commit()
+    return operation
+
+
+def mark_done(
+    db: Session, operation_id: int, data: OperationClose, caller: AccessTokenPayload
+) -> Operation:
     """status = completed. Only once its time has come."""
-    operation = _get_for_team_doctor(db, operation_id, doctor_id)
+    operation = _get_for_team_doctor(db, operation_id, caller)
     if datetime.now(HOSPITAL_TIMEZONE) < operation.scheduled_at:
         raise ConflictError(NOT_STARTED_YET)
     _close(operation, OperationStatus.COMPLETED, data)
@@ -129,10 +196,10 @@ def mark_done(db: Session, operation_id: int, data: OperationClose, doctor_id: i
 
 
 def mark_not_done(
-    db: Session, operation_id: int, data: OperationClose, doctor_id: int
+    db: Session, operation_id: int, data: OperationClose, caller: AccessTokenPayload
 ) -> Operation:
     """status = cancelled. Allowed any time (before or after its time)."""
-    operation = _get_for_team_doctor(db, operation_id, doctor_id)
+    operation = _get_for_team_doctor(db, operation_id, caller)
     _close(operation, OperationStatus.CANCELLED, data)
     db.commit()
     return operation
@@ -178,10 +245,11 @@ def _get_locked(db: Session, operation_id: int) -> Operation:
     return operation
 
 
-def _get_for_team_doctor(db: Session, operation_id: int, doctor_id: int) -> Operation:
-    """The operation, locked, if this doctor is in its team and it is still scheduled."""
+def _get_for_team_doctor(db: Session, operation_id: int, caller: AccessTokenPayload) -> Operation:
+    """The operation, locked, if the caller is a doctor of its team (or the admin) and it is
+    still scheduled."""
     operation = _get_locked(db, operation_id)
-    if not _is_in_team(operation, doctor_id):
+    if caller.role != UserRole.ADMIN and not _is_in_team(operation, caller.user_id):
         raise ForbiddenError(NOT_IN_TEAM)
     _check_is_scheduled(operation)
     return operation

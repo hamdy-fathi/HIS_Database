@@ -7,9 +7,8 @@ import { getCurrentUser } from "@/modules/auth/api";
 import type { FileKind, PatientFile } from "@/modules/patient-files/types";
 import type { PatientOwner } from "@/modules/patients/types";
 
-// On the API: a patient's files (staff: GET /patients/{id}/files; the patient: /patients/me/files)
-// and staff uploads (POST /patients/{id}/files). The API never deletes a file (it is medical
-// history), so deleting is mock mode only.
+// On the API: a patient's files (staff: GET /patients/{id}/files; the patient: /patients/me/files),
+// staff uploads (POST /patients/{id}/files) and deleting one (DELETE /patients/{id}/files/{file_id}).
 
 // The API's file (PatientFileRead in backend/app/schemas/patient_history.py).
 type PatientFileRead = {
@@ -18,6 +17,7 @@ type PatientFileRead = {
   original_filename: string;
   mime_type: string;
   uploaded_at: string;
+  uploaded_by_name: string | null; // null: that employee's account was deleted
 };
 
 // Newest first. Each file downloads from the API with the login cookie (the browser sends it to the
@@ -47,7 +47,7 @@ export const getPatientFiles = cache(async (owner: PatientOwner): Promise<Patien
       filename: file.original_filename,
       mimeType: file.mime_type,
       uploadedAt: toUtc(file.uploaded_at),
-      uploadedByName: null, // the API doesn't say who uploaded a file
+      uploadedByName: file.uploaded_by_name,
       url: `${API_URL}/patients/${owner}/files/${file.id}`,
     }))
     .sort((first, second) => second.uploadedAt.localeCompare(first.uploadedAt));
@@ -80,8 +80,13 @@ export async function uploadPatientFile(patientId: number, file: File, kind: Fil
   return (await readApiError(response)).message;
 }
 
-// A file that is already gone counts as deleted. Mock mode only: the API keeps every file.
+// A file that is already gone counts as deleted.
 export async function deletePatientFile(patientId: number, fileId: number): Promise<void> {
+  if (!isMockMode) {
+    const response = await apiFetch(`/patients/${patientId}/files/${fileId}`, { method: "DELETE" });
+    if (!response.ok && response.status !== 404) throw new Error((await readApiError(response)).message);
+    return;
+  }
   const database = getMockDatabase();
   const file = database.patient_files.find((row) => row.id === fileId && row.patient_id === patientId);
   if (!file) return;

@@ -16,7 +16,7 @@ from app.core.errors import NotFoundError
 from app.database.session import commit_or_raise_conflict
 from app.models.patient import Patient
 from app.models.user import User, UserRole
-from app.schemas.patient import PatientCreate, PatientUpdate
+from app.schemas.patient import PatientCreate, PatientProfileUpdate, PatientUpdate
 from app.services import (
     appointment_service,
     calendar_service,
@@ -99,6 +99,16 @@ def delete_patient(db: Session, patient_id: int) -> None:
         calendar_service.remove_visit_from_calendar(db, visit)
     if photo_key is not None:
         storage.delete_file(photo_key)  # after the commit: if the delete failed, the photo stays
+
+
+def update_own_profile(db: Session, patient_id: int, data: PatientProfileUpdate) -> User:
+    """The patient edits how to reach them. Nothing unique changes, so no 409 is possible."""
+    patient = get_patient(db, patient_id)
+    patient.phone = data.phone
+    patient.patient.address = data.address
+    patient.patient.emergency_phone = data.emergency_phone
+    db.commit()
+    return patient
 
 
 def set_patient_photo(db: Session, patient_id: int, file: BinaryIO) -> User:

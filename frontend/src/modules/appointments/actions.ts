@@ -68,10 +68,11 @@ function finish(path: string): never {
 }
 
 // The visit, if this person may see it; a doctor may only close and carry on from their own.
-async function requireOwnVisit(appointmentId: number, user: User) {
+// The visit's own doctor, or the admin, who may do anything a doctor may (as on the API).
+async function requireVisitDoctorOrAdmin(appointmentId: number, user: User) {
   const appointment = await getAppointmentById(appointmentId);
   if (!appointment) notFound();
-  if (appointment.doctor.id !== user.id) forbidden();
+  if (appointment.doctor.id !== user.id && user.role !== "admin") forbidden();
   return appointment;
 }
 
@@ -149,14 +150,14 @@ export async function cancelAppointmentAction(appointmentId: number): Promise<Co
 
 export type CompleteState = { errors: CompletionErrors; values: CompletionValues };
 
-// Only the visit's own doctor writes its outcome, once the visit has started.
+// The visit's own doctor (or the admin) writes its outcome, any time (also before its start).
 export async function completeAppointmentAction(
   appointmentId: number,
   _state: CompleteState,
   formData: FormData,
 ): Promise<CompleteState> {
   const user = await requireAccess("completeAppointments");
-  await requireOwnVisit(appointmentId, user);
+  await requireVisitDoctorOrAdmin(appointmentId, user);
 
   const { values, errors, input } = readCompletionForm(formData);
   if (Object.keys(errors).length > 0) return { errors, values };
@@ -166,14 +167,14 @@ export async function completeAppointmentAction(
   finish(`${getAppointmentUrl(appointmentId)}?done=completed`);
 }
 
-// The doctor books the next visit of one of their completed visits, with themselves.
+// The doctor (or the admin) books the next visit of a completed visit, with the same doctor.
 export async function bookFollowUpAction(
   appointmentId: number,
   _state: VisitTimeState,
   formData: FormData,
 ): Promise<VisitTimeState> {
   const user = await requireAccess("completeAppointments");
-  await requireOwnVisit(appointmentId, user);
+  await requireVisitDoctorOrAdmin(appointmentId, user);
 
   const { errors, input } = readVisitTimeForm(formData);
   if (Object.keys(errors).length > 0) return { errors };
@@ -185,14 +186,14 @@ export async function bookFollowUpAction(
 
 export type DecisionState = { errors: DecisionErrors; values: DecisionValues };
 
-// At the end of a completed visit the doctor decides on dialysis or an operation.
+// At the end of a completed visit the doctor (or the admin) decides on dialysis or an operation.
 export async function addDecisionAction(
   appointmentId: number,
   _state: DecisionState,
   formData: FormData,
 ): Promise<DecisionState> {
   const user = await requireAccess("decideTreatment");
-  await requireOwnVisit(appointmentId, user);
+  await requireVisitDoctorOrAdmin(appointmentId, user);
 
   const { values, errors, input } = readDecisionForm(formData, getHospitalDate(new Date()));
   if (Object.keys(errors).length > 0) return { errors, values };

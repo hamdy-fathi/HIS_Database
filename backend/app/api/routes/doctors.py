@@ -14,7 +14,7 @@ from fastapi import APIRouter, Query, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import CurrentUser, DbSession, DoctorUser, FrontDeskUser
-from app.schemas.appointment import VisitsFrom, VisitStatuses, VisitsTo
+from app.schemas.appointment import VisitStatuses
 from app.schemas.availability import (
     AvailabilityRead,
     AvailabilityWrite,
@@ -23,7 +23,7 @@ from app.schemas.availability import (
 )
 from app.schemas.calendar import CalendarRead, CalendarWrite
 from app.schemas.employee import DoctorProfileUpdate, DoctorPublicRead, DoctorRead
-from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize
+from app.schemas.page import DEFAULT_PAGE_SIZE, FromDay, Page, PageNumber, PageSize, ToDay
 from app.schemas.patient_history import AppointmentRead
 from app.services import (
     appointment_service,
@@ -73,8 +73,8 @@ def upload_my_photo(photo: UploadFile, db: DbSession, doctor: DoctorUser) -> Doc
 def list_my_appointments(
     db: DbSession,
     doctor: DoctorUser,
-    first_day: VisitsFrom = None,
-    last_day: VisitsTo = None,
+    first_day: FromDay = None,
+    last_day: ToDay = None,
     statuses: VisitStatuses = None,
 ) -> list[AppointmentRead]:
     """The doctor's own visits, by time, for the dashboard calendar. No filter = all of them."""
@@ -159,8 +159,8 @@ def list_doctor_appointments(
     doctor_id: int,
     db: DbSession,
     caller: FrontDeskUser,
-    first_day: VisitsFrom = None,
-    last_day: VisitsTo = None,
+    first_day: FromDay = None,
+    last_day: ToDay = None,
     statuses: VisitStatuses = None,
 ) -> list[AppointmentRead]:
     """Any doctor's visits, by time (admin, staff). Same answer as the doctor's own list."""

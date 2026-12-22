@@ -8,18 +8,18 @@ Knows nothing about HTTP.
 from pathlib import Path
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
+from sqlalchemy.orm import Session, contains_eager, joinedload
 
 from app.core import storage
 from app.core.errors import NotFoundError
 from app.database.pagination import paginate
 from app.models.appointment import Appointment
-from app.models.dialysis import DialysisSession
+from app.models.dialysis import DialysisSchedule, DialysisSession
 from app.models.doctor import Doctor
 from app.models.doctor_decision import DoctorDecision
-from app.models.operation import Operation, OperationDoctor
-from app.models.patient import Patient
+from app.models.operation import Operation
 from app.models.patient_file import PatientFile
+from app.services import dialysis_service, operation_service
 
 FILE_NOT_FOUND = "File not found"
 
@@ -67,16 +67,19 @@ def list_dialysis_sessions(
     return paginate(db, statement, page, page_size)
 
 
+def list_dialysis_schedules(
+    db: Session, patient_id: int, page: int, page_size: int
+) -> tuple[list[DialysisSchedule], int]:
+    """The current schedule first, then the newest. Their sessions: list_dialysis_sessions."""
+    statement = dialysis_service.select_schedules().where(DialysisSchedule.patient_id == patient_id)
+    return paginate(db, statement, page, page_size)
+
+
 def list_operations(
     db: Session, patient_id: int, page: int, page_size: int
 ) -> tuple[list[Operation], int]:
     statement = (
-        select(Operation)
-        # selectinload (a 2nd query) for the team: a JOIN on a list would break LIMIT.
-        .options(
-            selectinload(Operation.team).joinedload(OperationDoctor.doctor).joinedload(Doctor.user),
-            joinedload(Operation.patient).joinedload(Patient.user),  # for the patient's name
-        )
+        operation_service.select_operations_with_names()
         .where(Operation.patient_id == patient_id)
         .order_by(Operation.scheduled_at.desc(), Operation.id.desc())
     )
@@ -88,6 +91,7 @@ def list_files(
 ) -> tuple[list[PatientFile], int]:
     statement = (
         select(PatientFile)
+        .options(joinedload(PatientFile.uploaded_by))  # for the uploader's name
         .where(PatientFile.patient_id == patient_id)
         .order_by(PatientFile.uploaded_at.desc(), PatientFile.id.desc())
     )

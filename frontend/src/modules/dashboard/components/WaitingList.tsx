@@ -1,18 +1,22 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
+import { addDays } from "@/lib/dates";
 import { DashboardPanel } from "@/modules/dashboard/components/DashboardPanel";
 import type { Dashboard } from "@/modules/dashboard/types";
+import { getSessionsUrl } from "@/modules/dialysis/urls";
+import { getOperationsUrl } from "@/modules/operations/urls";
 
 type WaitingListProps = {
   waiting: Dashboard["waiting"];
   links: { sessions: boolean; operations: boolean }; // whether this person can open those lists
+  today: string;
   className?: string;
 };
 
 const rowClasses = "flex min-h-14 flex-1 items-center gap-4 py-2 text-ink";
 
 // What nobody has finished yet, each leading to where it can be done. Nothing waiting is said plainly.
-export function WaitingList({ waiting, links, className }: WaitingListProps) {
+export function WaitingList({ waiting, links, today, className }: WaitingListProps) {
   const items = [
     {
       count: waiting.visitsWithoutOutcome,
@@ -24,13 +28,13 @@ export function WaitingList({ waiting, links, className }: WaitingListProps) {
       count: waiting.sessionsNotRecorded,
       one: "past dialysis session is not recorded",
       many: "past dialysis sessions are not recorded",
-      href: links.sessions ? "/dialysis?view=past" : null,
+      href: links.sessions ? getSessionsUrl({ to: addDays(today, -1), status: "scheduled" }) : null, // still to record
     },
     {
       count: waiting.operationsNotRecorded,
       one: "past operation is not recorded",
       many: "past operations are not recorded",
-      href: links.operations ? "/operations" : null,
+      href: links.operations ? getOperationsUrl("planned") : null, // still "scheduled" until recorded
     },
     { count: waiting.newInquiries, one: "inquiry has no answer yet", many: "inquiries have no answer yet", href: "/inquiries" },
   ].filter((item) => item.count > 0);

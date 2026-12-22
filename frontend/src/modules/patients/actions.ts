@@ -9,6 +9,7 @@ import {
   deletePatient,
   getOpenDecisions,
   getPatients,
+  updateMyDetails,
   updatePatient,
   uploadPatientPhoto,
 } from "@/modules/patients/api";
@@ -20,7 +21,12 @@ import {
   parsePatientId,
 } from "@/modules/patients/list-url";
 import type { PatientInput, PatientSearchResult } from "@/modules/patients/types";
-import { readPatientForm, type PatientFieldErrors } from "@/modules/patients/validation";
+import {
+  readOwnDetailsForm,
+  readPatientForm,
+  type OwnDetailsFieldErrors,
+  type PatientFieldErrors,
+} from "@/modules/patients/validation";
 
 export type PatientFormState = {
   errors: PatientFieldErrors;
@@ -82,6 +88,27 @@ export async function updatePatientAction(
       patientId,
     }),
   );
+}
+
+export type OwnDetailsFormState = { errors: OwnDetailsFieldErrors };
+
+// The signed-in patient keeps how to reach them, and their photo, up to date.
+export async function saveMyDetailsAction(_state: OwnDetailsFormState, formData: FormData): Promise<OwnDetailsFormState> {
+  await requireAccess("editOwnRecord");
+
+  const { values, photo, errors } = readOwnDetailsForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const saveErrors = await updateMyDetails(values);
+  if (saveErrors) return { errors: saveErrors };
+
+  if (photo) {
+    const photoError = await uploadPatientPhoto("me", photo);
+    if (photoError) return { errors: { photo: `Your details were saved, but not the photo: ${photoError}` } };
+  }
+
+  revalidatePath("/", "layout"); // the phone and photo also show on the staff's screens
+  redirect("/my-record?done=details");
 }
 
 export type DeletePatientState = { error: string | null };

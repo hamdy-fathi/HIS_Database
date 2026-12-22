@@ -10,7 +10,7 @@ import { isCurrentSection, type NavigationItem } from "@/config/navigation";
 import { cn } from "@/lib/cn";
 
 type DirectoryMenuProps = {
-  items: Pick<NavigationItem, "label" | "href" | "alsoMarks">[]; // only the pages this person may open
+  items: Pick<NavigationItem, "label" | "href">[]; // only the pages this person may open
   className: string; // from which width the signs hang side by side instead, e.g. "xl:hidden"
   children?: React.ReactNode; // at the foot of the board, e.g. Log out
 };

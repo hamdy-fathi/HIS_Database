@@ -11,10 +11,10 @@ import { parseQuery } from "@/modules/patients/list-url";
 // so a filtered list can be linked, and a booking link can start filled in.
 
 export const PERIOD_LABELS: Record<AppointmentPeriod, string> = {
+  all: "All dates",
   today: "Today",
   upcoming: "From today",
   past: "Past",
-  all: "All dates",
 };
 
 type UrlParams = Record<string, string | string[] | undefined>;
@@ -24,7 +24,7 @@ export function parseAppointmentFilters(params: UrlParams, ownDoctorId: number |
   const period = String(params.period ?? "") as AppointmentPeriod;
   const status = String(params.status ?? "") as AppointmentStatus;
   return {
-    period: period in PERIOD_LABELS ? period : "upcoming",
+    period: period in PERIOD_LABELS ? period : "all", // every visit until someone narrows it
     status: APPOINTMENT_STATUSES.includes(status) ? status : null,
     doctorId: ownDoctorId ?? parseId(params.doctor),
     query: parseQuery(params.q),

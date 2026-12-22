@@ -6,26 +6,36 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SearchForm } from "@/components/ui/SearchForm";
 import { StatePanel } from "@/components/ui/StatePanel";
 import { ViewTabs } from "@/components/ui/ViewTabs";
+import { isMockMode } from "@/mocks/mode";
 import { getCurrentUser } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
 import { getOperations } from "@/modules/operations/api";
 import { OperationsTable } from "@/modules/operations/components/OperationsTable";
-import { getOperationsUrl } from "@/modules/operations/urls";
+import { getOperationsUrl, type OperationsViewName } from "@/modules/operations/urls";
 import { parseQuery } from "@/modules/patients/list-url";
 
 type OperationsListViewProps = {
-  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?view=past &q=
+  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?view=planned|past &q=
 };
 
+const VIEW_LABELS: Record<OperationsViewName, string> = { all: "All", planned: "Planned", past: "Past" };
+const EMPTY_TITLES: Record<OperationsViewName, string> = {
+  all: "No operations yet",
+  planned: "No operations planned",
+  past: "No past operations",
+};
+
+// Every operation, the latest first; the tabs narrow it to the planned (soonest first) or the past ones.
 export async function OperationsListView({ searchParams }: OperationsListViewProps) {
   const params = await searchParams;
-  const view = params.view === "past" ? "past" : "planned";
+  const view = params.view === "planned" || params.view === "past" ? params.view : "all";
   const query = parseQuery(params.q);
-  const [user, planned, past] = await Promise.all([
-    getCurrentUser(),
-    getOperations("planned", query),
-    getOperations("past", query),
-  ]);
+  const [user, all] = await Promise.all([getCurrentUser(), getOperations(query)]);
+  const lists: Record<OperationsViewName, typeof all> = {
+    all,
+    planned: all.filter((operation) => operation.status === "scheduled").reverse(),
+    past: all.filter((operation) => operation.status !== "scheduled"),
+  };
 
   return (
     <>
@@ -41,16 +51,17 @@ export async function OperationsListView({ searchParams }: OperationsListViewPro
       />
       <ViewTabs
         label="Operations"
-        views={[
-          { label: "Planned", href: getOperationsUrl("planned", query), count: planned.length },
-          { label: "Past", href: getOperationsUrl("past", query), count: past.length },
-        ]}
+        views={(["all", "planned", "past"] as const).map((name) => ({
+          label: VIEW_LABELS[name],
+          href: getOperationsUrl(name, query),
+          count: lists[name].length,
+        }))}
         currentHref={getOperationsUrl(view, query)}
       >
-        <SearchForm isInline action="/operations" label="Patient or operation" query={query} keep={view === "past" ? { view } : {}} />
+        <SearchForm isInline action="/operations" label="Patient or operation" query={query} keep={view === "all" ? {} : { view }} />
       </ViewTabs>
       <OperationsTable
-        operations={view === "past" ? past : planned}
+        operations={lists[view]}
         emptyState={
           query ? (
             <NoResultsPanel
@@ -65,8 +76,12 @@ export async function OperationsListView({ searchParams }: OperationsListViewPro
                   <Doors x={125} floor={226} width={150} height={200} />
                 </svg>
               }
-              title={view === "past" ? "No past operations" : "No operations planned"}
-              description="Add an operation with its team, and it appears here and in the patient's history."
+              title={EMPTY_TITLES[view]}
+              description={
+                isMockMode
+                  ? "Add an operation with its team, and it appears here and in the patient's history."
+                  : "An operation is booked from a doctor's decision, then it appears here and in the patient's history."
+              }
             />
           )
         }

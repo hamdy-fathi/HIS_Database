@@ -12,21 +12,23 @@ import { getOperationById } from "@/modules/operations/api";
 import { getOperationChanges } from "@/modules/operations/changes";
 import { OperationForm } from "@/modules/operations/components/OperationForm";
 import { OperationResultForm } from "@/modules/operations/components/OperationResultForm";
+import { RenameOperationForm } from "@/modules/operations/components/RenameOperationForm";
 import { RescheduleOperationForm } from "@/modules/operations/components/RescheduleOperationForm";
 import { TeamMemberForm } from "@/modules/operations/components/TeamMemberForm";
+import { TeamMembersList } from "@/modules/operations/components/TeamMembersList";
 import { getOperationUrl } from "@/modules/operations/urls";
 
 type EditOperationViewProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>; // ?patient= (the API finds it there)
 };
 
 // Mock mode edits the whole operation in one form. The API changes it in steps, each for its own
-// people: a doctor of the team records the result and adds doctors; reception and the admin move it.
-export async function EditOperationView({ params, searchParams }: EditOperationViewProps) {
-  const [{ id }, { patient }] = await Promise.all([params, searchParams]);
+// people (operations/changes.ts): the team's doctors and the admin record the result and change the
+// team; they and reception rename it; reception and the admin move it.
+export async function EditOperationView({ params }: EditOperationViewProps) {
+  const { id } = await params;
   const operationId = parseId(id);
-  const operation = operationId ? await getOperationById(operationId, parseId(patient)) : null;
+  const operation = operationId ? await getOperationById(operationId) : null;
   if (!operation) notFound();
 
   const operationUrl = getOperationUrl(operation.id, operation.patient.id);
@@ -43,40 +45,61 @@ export async function EditOperationView({ params, searchParams }: EditOperationV
   const [user, doctors] = await Promise.all([getCurrentUser(), getDoctors()]);
   const now = new Date().toISOString();
   const today = getHospitalDate(now);
-  const { canRecord, canAddDoctor, canMove } = getOperationChanges(user, operation, now);
+  const changes = getOperationChanges(user, operation, now);
+  const { canRecord, canAddDoctor, canRemoveDoctor, canRename, canMove } = changes;
   const freeDoctors = doctors.filter((doctor) => !operation.team.some((member) => member.doctor.id === doctor.id));
 
-  return (
-    <>
-      {header}
-      {canRecord || canAddDoctor ? (
-        <FormColumns>
-          {canRecord && (
-            <OperationResultForm
-              operationId={operation.id}
-              patientId={operation.patient.id}
-              hasStarted={operation.scheduledAt <= now}
-              cancelHref={operationUrl}
-            />
-          )}
-          {canAddDoctor && <TeamMemberForm operationId={operation.id} patientId={operation.patient.id} doctors={freeDoctors} />}
-        </FormColumns>
-      ) : canMove ? (
-        <RescheduleOperationForm
-          operationId={operation.id}
-          patientId={operation.patient.id}
-          scheduledAt={operation.scheduledAt}
-          today={today}
-          lastDay={addDays(today, MAX_BOOKING_DAYS_AHEAD)}
-          cancelHref={operationUrl}
-        />
-      ) : (
+  if (!Object.values(changes).some(Boolean)) {
+    return (
+      <>
+        {header}
         <Notice icon="clock" className="animate-rise">
           {operation.status !== "scheduled"
             ? "This operation is recorded, so it can't be changed any more."
             : "You can't change this operation: a doctor of its team records it, and reception or the admin can move it until its time comes."}
         </Notice>
-      )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {header}
+      <div className="flex flex-col gap-12">
+        {(canRecord || canAddDoctor) && (
+          <FormColumns>
+            {canRecord && (
+              <OperationResultForm
+                operationId={operation.id}
+                patientId={operation.patient.id}
+                hasStarted={operation.scheduledAt <= now}
+                cancelHref={operationUrl}
+              />
+            )}
+            {canAddDoctor && (
+              <div className="flex flex-col gap-10">
+                <TeamMembersList operation={operation} canRemove={canRemoveDoctor} />
+                <TeamMemberForm operationId={operation.id} patientId={operation.patient.id} doctors={freeDoctors} />
+              </div>
+            )}
+          </FormColumns>
+        )}
+        {(canRename || canMove) && (
+          <FormColumns>
+            {canRename && <RenameOperationForm operationId={operation.id} patientId={operation.patient.id} name={operation.name} />}
+            {canMove && (
+              <RescheduleOperationForm
+                operationId={operation.id}
+                patientId={operation.patient.id}
+                scheduledAt={operation.scheduledAt}
+                today={today}
+                lastDay={addDays(today, MAX_BOOKING_DAYS_AHEAD)}
+                cancelHref={operationUrl}
+              />
+            )}
+          </FormColumns>
+        )}
+      </div>
     </>
   );
 }

@@ -9,7 +9,6 @@ import { StatusToast } from "@/components/ui/StatusToast";
 import { ROLE_LABELS } from "@/modules/auth/types";
 import { parseQuery } from "@/modules/patients/list-url";
 import { getStaffMembers } from "@/modules/staff/api";
-import { AccountTabs } from "@/modules/staff/components/AccountTabs";
 import type { StaffMember } from "@/modules/staff/types";
 
 type StaffListViewProps = {
@@ -53,9 +52,7 @@ export async function StaffListView({ searchParams }: StaffListViewProps) {
           </Link>
         }
       />
-      <AccountTabs current="staff">
-        <SearchForm isInline action="/staff" label="Name, email or phone" query={query} />
-      </AccountTabs>
+      <SearchForm action="/staff" label="Name, email or phone" query={query} />
       <DataTable
         columns={columns}
         rows={members}

@@ -25,16 +25,16 @@ const stripClasses = "mt-8 flex flex-wrap items-center justify-between gap-x-10 
 const quietLinkClasses = cn(getButtonClasses({ variant: "quiet" }), "bg-page");
 
 // What this person can do with this visit now: complete, move or cancel a booked one; carry on
-// from a completed one. A doctor closes and carries on from their own visits only.
+// from a completed one. A doctor closes and carries on from their own visits only; the admin from any.
 export async function AppointmentNextSteps({ appointment }: AppointmentNextStepsProps) {
   const user = await getCurrentUser();
   const { patient, doctor } = appointment;
-  const isOwnVisit = user?.id === doctor.id;
+  const actsAsVisitDoctor = user?.id === doctor.id || user?.role === "admin";
   const today = getHospitalDate(new Date());
 
   if (appointment.status === "completed") {
-    const canFollowUp = can(user, "completeAppointments") && isOwnVisit && patient !== null;
-    const canDecide = can(user, "decideTreatment") && isOwnVisit && patient !== null;
+    const canFollowUp = can(user, "completeAppointments") && actsAsVisitDoctor && patient !== null;
+    const canDecide = can(user, "decideTreatment") && actsAsVisitDoctor && patient !== null;
     return (
       <>
         <section aria-labelledby="next-title" className={stripClasses}>
@@ -104,7 +104,7 @@ export async function AppointmentNextSteps({ appointment }: AppointmentNextSteps
   }
 
   const hasStarted = appointment.scheduledAt <= new Date().toISOString();
-  const canChange = can(user, "changeAppointments") && (user?.role !== "doctor" || isOwnVisit);
+  const canChange = can(user, "changeAppointments") && (user?.role !== "doctor" || actsAsVisitDoctor);
   const patientName = patient?.fullName ?? "The deleted patient";
 
   return (
@@ -113,9 +113,7 @@ export async function AppointmentNextSteps({ appointment }: AppointmentNextSteps
         <h2 id="complete-title" className={titleClasses}>
           Complete the visit
         </h2>
-        {!hasStarted ? (
-          <p className="text-muted">The outcome can be written once the visit has started.</p>
-        ) : can(user, "completeAppointments") && isOwnVisit ? (
+        {can(user, "completeAppointments") && actsAsVisitDoctor ? (
           <OutcomeForm appointmentId={appointment.id} />
         ) : (
           <p className="text-muted">{formatDoctorName(doctor)} writes the outcome, signed in as the doctor of this visit.</p>

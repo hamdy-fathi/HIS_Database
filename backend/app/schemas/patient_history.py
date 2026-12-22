@@ -189,13 +189,18 @@ class PatientFileRead(BaseModel):
     original_filename: str
     mime_type: str
     uploaded_at: datetime
+    uploaded_by_id: int | None  # None = that employee's account was deleted
+    uploaded_by_name: str | None
 
     @classmethod
     def from_file(cls, patient_file: PatientFile) -> Self:
+        uploader = patient_file.uploaded_by
         return cls(
             id=patient_file.id,
             file_kind=patient_file.file_kind,
             original_filename=patient_file.original_filename,
             mime_type=patient_file.mime_type,
             uploaded_at=patient_file.uploaded_at,
+            uploaded_by_id=patient_file.uploaded_by_id,
+            uploaded_by_name=uploader.full_name if uploader else None,
         )

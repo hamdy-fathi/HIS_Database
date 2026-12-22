@@ -22,6 +22,9 @@ export type Patient = {
 // sex is "" until it is chosen; the form is not sent to the API before that.
 export type PatientInput = Omit<Patient, "id" | "photoUrl" | "sex"> & { sex: Sex | "" };
 
+// What a patient may change about themselves: how to reach them. The rest is reception's.
+export type OwnDetailsInput = Pick<PatientInput, "phone" | "address" | "emergencyPhone">;
+
 // A patient as other modules show them: who they are, without their details.
 // (A visit from the API carries only the patient's ID and name.)
 export type PatientSummary = Pick<Patient, "id" | "fullName">;

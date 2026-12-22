@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { ConfirmState } from "@/components/ui/ConfirmButton";
 import { toFormFieldErrors, type ApiRefusal } from "@/lib/api-client";
 import { requireAccess } from "@/modules/auth/api";
 import { getDoctors } from "@/modules/doctors/api";
@@ -10,6 +11,8 @@ import {
   createOperationFromDecision,
   getOperationById,
   recordOperationResult,
+  removeTeamMember,
+  renameOperation,
   rescheduleOperation,
   saveOperation,
 } from "@/modules/operations/api";
@@ -18,12 +21,14 @@ import {
   readDecisionOperationForm,
   readOperationForm,
   readOperationResultForm,
+  readRenameOperationForm,
   readRescheduleOperationForm,
   readTeamMemberForm,
   type DecisionOperationField,
   type DecisionOperationFieldErrors,
   type OperationFieldErrors,
   type OperationResultFieldErrors,
+  type RenameOperationFieldErrors,
   type RescheduleOperationFieldErrors,
   type TeamMemberFieldErrors,
 } from "@/modules/operations/validation";
@@ -43,7 +48,7 @@ export async function saveOperationAction(
   if (Object.keys(errors).length > 0) return { errors };
 
   // The form can't change the patient of a saved operation, so the action doesn't either.
-  const saved = operationId ? await getOperationById(operationId, null) : null;
+  const saved = operationId ? await getOperationById(operationId) : null;
   if (operationId && !saved) return { errors: { name: "This operation no longer exists." } };
   if (saved) input.patientId = saved.patient.id;
 
@@ -137,6 +142,38 @@ export async function addTeamMemberAction(
   }
   revalidatePath("/", "layout");
   redirect(getOperationUrl(operationId, patientId, "team"));
+}
+
+// From the team on the edit page. A refusal (e.g. the last doctor) shows in the dialog.
+export async function removeTeamMemberAction(operationId: number, patientId: number, doctorId: number): Promise<ConfirmState> {
+  await requireAccess("editOperations");
+
+  const error = await removeTeamMember(operationId, doctorId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  redirect(getOperationUrl(operationId, patientId, "removed"));
+}
+
+export type RenameOperationState = { errors: RenameOperationFieldErrors };
+
+export async function renameOperationAction(
+  operationId: number,
+  patientId: number,
+  _state: RenameOperationState,
+  formData: FormData,
+): Promise<RenameOperationState> {
+  await requireAccess("editOperations");
+
+  const { name, errors } = readRenameOperationForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const error = await renameOperation(operationId, name);
+  if (error) {
+    const fieldErrors = toFormFieldErrors(error.fieldErrors, { operation_name: "name" } as const);
+    return { errors: Object.keys(fieldErrors).length > 0 ? fieldErrors : { name: error.message } };
+  }
+  revalidatePath("/", "layout");
+  redirect(getOperationUrl(operationId, patientId, "renamed"));
 }
 
 export type RescheduleOperationState = { errors: RescheduleOperationFieldErrors };

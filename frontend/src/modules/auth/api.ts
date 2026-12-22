@@ -228,16 +228,35 @@ export async function registerPatientAccount(
   return null;
 }
 
-// The email a patient signs in with, or null when they have no login. Mock mode only (createPatientLogin).
+// The email a patient signs in with, or null when they have no login (GET /patients/{id}/account).
 export async function getPatientLoginEmail(patientId: number): Promise<string | null> {
-  return getMockDatabase().auth_accounts.find((row) => row.user_id === patientId)?.email ?? null;
+  if (isMockMode) return getMockDatabase().auth_accounts.find((row) => row.user_id === patientId)?.email ?? null;
+
+  const response = await apiFetch(`/patients/${patientId}/account`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return ((await response.json()) as { email: string | null }).email;
 }
 
-// Reception gives a patient already on file a login. Mock mode only: on the API the patient claims it.
+// Reception gives a patient already on file a login: POST /patients/{id}/account. The patient is at
+// the desk, so no phone code (patients on their own claim a login with one).
 export async function createPatientLogin(
   patientId: number,
   login: { email: string; password: string },
 ): Promise<LoginFieldErrors | null> {
+  if (!isMockMode) {
+    const response = await apiFetch(`/patients/${patientId}/account`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(login),
+    });
+    if (response.ok) return null;
+    const { message, fieldErrors } = await readApiError(response);
+    // 409: this patient already has a login, or the email is taken. 404: the record is gone.
+    if (response.status === 409 || response.status === 404) return { email: message };
+    if (response.status !== 422) throw new Error(message);
+    return toFormFieldErrors<"email" | "password">(fieldErrors, { email: "email", password: "password" });
+  }
   const database = getMockDatabase();
   const email = login.email.toLowerCase();
   if (database.auth_accounts.some((row) => row.user_id === patientId)) return { email: "This patient already has a login." };

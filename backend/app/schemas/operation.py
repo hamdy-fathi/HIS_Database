@@ -13,6 +13,7 @@ from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Strin
 
 from app.schemas.appointment import Notes, Outcome
 from app.schemas.availability import time_not_too_far_ahead
+from app.schemas.decision import OperationName
 
 
 def _in_the_future(value: datetime) -> datetime:
@@ -45,6 +46,14 @@ class OperationReschedule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scheduled_at: OperationTime
+
+
+class OperationRename(BaseModel):
+    """Fix the operation's name (it comes from the doctor's decision)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation_name: OperationName
 
 
 class OperationTeamMemberAdd(BaseModel):

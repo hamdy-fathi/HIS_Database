@@ -11,7 +11,7 @@ export type SessionStatus = (typeof SESSION_STATUSES)[number];
 export type DialysisSchedule = {
   id: number;
   patient: PatientCard;
-  doctor: DoctorCard;
+  doctor: Pick<DoctorCard, "id" | "fullName">; // the API names the doctor only
   days: DayOfWeek[];
   startTime: string; // hospital time, "08:00"
   durationMinutes: number;
@@ -32,13 +32,15 @@ export type ScheduleInput = {
 
 // A schedule made from a doctor's dialysis decision (the API). How long a session takes, the last
 // day and the supervising doctor come from the decision.
-export type DecisionScheduleInput = {
-  patientId: number;
-  decisionId: number;
+// The days and time of a schedule made from a doctor's decision: what the staff's form and the
+// patient's own form both ask.
+export type ScheduleDaysInput = {
   days: DayOfWeek[];
   startTime: string; // hospital time, on the hour or the half hour
   startDate: string;
 };
+
+export type DecisionScheduleInput = ScheduleDaysInput & { patientId: number; decisionId: number };
 
 export type DialysisMachine = { id: number; model: string; stationNumber: number | null };
 
@@ -77,7 +79,13 @@ export type SessionInput = SessionReadings & {
   notes: string | null;
 };
 
-export type SessionPeriod = "today" | "upcoming" | "past";
+// The sessions list's filters, all optional: every session is shown until someone narrows it.
+export type SessionListFilters = {
+  from: string | null; // first day, included
+  to: string | null; // last day, included
+  status: SessionStatus | null;
+  query: string; // the patient's name or ID
+};
 
 export type SessionsPage = {
   sessions: DialysisSession[];
