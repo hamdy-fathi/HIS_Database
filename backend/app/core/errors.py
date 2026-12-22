@@ -54,6 +54,13 @@ class UnsupportedFileTypeError(AppError):
     code = "unsupported_file_type"
 
 
+class ServiceUnavailableError(AppError):
+    """An outside service we need right now (Google Calendar) failed or didn't answer."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "service_unavailable"
+
+
 def _error_body(code: str, message: str) -> dict:
     return {"error": {"code": code, "message": message}}
 

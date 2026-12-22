@@ -5,6 +5,7 @@ touch (own visit, own follow-up) are checked here.
 
 Only _book() inserts a visit, and it always takes the doctor lock first (plan 5.3 point 1).
 Lock order: the visit row -> the doctor row (see availability_service).
+After a visit is saved, calendar_service copies the change to the doctor's Google Calendar.
 """
 
 from datetime import datetime
@@ -24,7 +25,7 @@ from app.schemas.appointment import (
     ConsultationCreate,
     FollowUpCreate,
 )
-from app.services import availability_service
+from app.services import availability_service, calendar_service
 
 APPOINTMENT_NOT_FOUND = "Appointment not found"
 PATIENT_NOT_FOUND = "Patient not found"
@@ -88,6 +89,7 @@ def _book(db: Session, appointment: Appointment, scheduled_at: datetime) -> Appo
     appointment.ends_at = scheduled_at + availability_service.VISIT_LENGTH  # D13
     db.add(appointment)
     db.commit()  # releases the lock
+    calendar_service.put_visit_in_calendar(db, appointment)
     return appointment
 
 
@@ -117,6 +119,7 @@ def reschedule(
     appointment.scheduled_at = data.scheduled_at
     appointment.ends_at = data.scheduled_at + availability_service.VISIT_LENGTH
     db.commit()
+    calendar_service.put_visit_in_calendar(db, appointment)
     return appointment
 
 
@@ -125,6 +128,7 @@ def cancel(db: Session, appointment_id: int, caller: AccessTokenPayload) -> Appo
     appointment = _get_for_change(db, appointment_id, caller)
     appointment.status = AppointmentStatus.CANCELLED
     db.commit()
+    calendar_service.remove_visit_from_calendar(db, appointment)
     return appointment
 
 

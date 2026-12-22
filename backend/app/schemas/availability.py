@@ -70,7 +70,7 @@ BookingTime = Annotated[AwareDatetime, AfterValidator(_valid_booking_time)]
 class AvailabilityWrite(BaseModel):
     """Add a window, or replace one (PUT sends the full window)."""
 
-    model_config = ConfigDict(extra="forbid")  # e.g. "doctor_id" -> 422: it comes from the token
+    model_config = ConfigDict(extra="forbid")  # "doctor_id" -> 422: it comes from the token / URL
 
     day_of_week: DayOfWeek
     start_time: LocalTime

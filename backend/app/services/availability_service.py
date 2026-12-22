@@ -68,11 +68,20 @@ def lock_doctor(db: Session, doctor_id: int) -> None:
         raise NotFoundError(DOCTOR_NOT_FOUND)
 
 
-# ---------- the doctor's own hours ----------
+def get_doctor(db: Session, doctor_id: int) -> Doctor:
+    """The doctor, or 404. Needed where the id comes from the URL (admin, free times)."""
+    doctor = db.get(Doctor, doctor_id)
+    if doctor is None:
+        raise NotFoundError(DOCTOR_NOT_FOUND)
+    return doctor
+
+
+# ---------- a doctor's weekly hours (set by the doctor, or by the admin) ----------
 
 
 def list_hours(db: Session, doctor_id: int) -> list[DoctorAvailability]:
     """Monday first, then by start time."""
+    get_doctor(db, doctor_id)
     windows = _all_windows(db, doctor_id)
     return sorted(windows, key=lambda window: (_day_number(window.day_of_week), window.start_time))
 
@@ -121,8 +130,7 @@ def delete_hours(db: Session, doctor_id: int, hours_id: int) -> None:
 
 def list_free_slots(db: Session, doctor_id: int, day: date) -> list[tuple[datetime, datetime]]:
     """The doctor's free visit times on `day` (hospital date): (starts_at, ends_at) pairs."""
-    if db.get(Doctor, doctor_id) is None:
-        raise NotFoundError(DOCTOR_NOT_FOUND)
+    get_doctor(db, doctor_id)
     return _free_slots(db, doctor_id, day, ignore_appointment_id=None)
 
 

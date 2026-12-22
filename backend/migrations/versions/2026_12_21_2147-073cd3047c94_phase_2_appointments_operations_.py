@@ -58,7 +58,7 @@ def upgrade() -> None:
     op.create_index(op.f('ix_activity_logs_user_id'), 'activity_logs', ['user_id'], unique=False)
     op.create_table('appointments',
     sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
-    sa.Column('patient_id', sa.Integer(), nullable=True),
+    sa.Column('patient_id', sa.Integer(), nullable=False),
     sa.Column('doctor_id', sa.Integer(), nullable=False),
     sa.Column('booked_by_id', sa.Integer(), nullable=True),
     sa.Column('follow_up_of_id', sa.Integer(), nullable=True),
@@ -77,61 +77,17 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['booked_by_id'], ['users.id'], name=op.f('fk_appointments_booked_by_id_users'), ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['doctor_id'], ['doctors.user_id'], name=op.f('fk_appointments_doctor_id_doctors'), ondelete='RESTRICT'),
     sa.ForeignKeyConstraint(['follow_up_of_id'], ['appointments.id'], name=op.f('fk_appointments_follow_up_of_id_appointments'), ondelete='SET NULL'),
-    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_appointments_patient_id_patients'), ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_appointments_patient_id_patients'), ondelete='RESTRICT'),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_appointments'))
     )
     op.create_index(op.f('ix_appointments_booked_by_id'), 'appointments', ['booked_by_id'], unique=False)
     op.create_index(op.f('ix_appointments_doctor_id'), 'appointments', ['doctor_id'], unique=False)
     op.create_index(op.f('ix_appointments_follow_up_of_id'), 'appointments', ['follow_up_of_id'], unique=False)
     op.create_index(op.f('ix_appointments_patient_id'), 'appointments', ['patient_id'], unique=False)
-    op.create_table('doctor_availability',
-    sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
-    sa.Column('doctor_id', sa.Integer(), nullable=False),
-    sa.Column('day_of_week', sa.Enum('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', name='day_of_week', native_enum=False, create_constraint=True, length=10), nullable=False),
-    sa.Column('start_time', sa.Time(), nullable=False),
-    sa.Column('end_time', sa.Time(), nullable=False),
-    sa.CheckConstraint('end_time > start_time', name=op.f('ck_doctor_availability_ends_after_start')),
-    sa.ForeignKeyConstraint(['doctor_id'], ['doctors.user_id'], name=op.f('fk_doctor_availability_doctor_id_doctors'), ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_doctor_availability'))
-    )
-    op.create_index(op.f('ix_doctor_availability_doctor_id'), 'doctor_availability', ['doctor_id'], unique=False)
-    op.create_table('patient_files',
-    sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
-    sa.Column('patient_id', sa.Integer(), nullable=True),
-    sa.Column('uploaded_by_id', sa.Integer(), nullable=True),
-    sa.Column('file_path', sa.String(length=255), nullable=False),
-    sa.Column('file_kind', sa.Enum('scan', 'report', 'referral', 'other', name='file_kind', native_enum=False, create_constraint=True, length=20), nullable=False),
-    sa.Column('original_filename', sa.String(length=255), nullable=False),
-    sa.Column('mime_type', sa.String(length=100), nullable=False),
-    sa.Column('uploaded_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_patient_files_patient_id_patients'), ondelete='SET NULL'),
-    sa.ForeignKeyConstraint(['uploaded_by_id'], ['users.id'], name=op.f('fk_patient_files_uploaded_by_id_users'), ondelete='SET NULL'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_patient_files'))
-    )
-    op.create_index(op.f('ix_patient_files_patient_id'), 'patient_files', ['patient_id'], unique=False)
-    op.create_index(op.f('ix_patient_files_uploaded_by_id'), 'patient_files', ['uploaded_by_id'], unique=False)
-    op.create_table('doctor_decisions',
-    sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
-    sa.Column('appointment_id', sa.Integer(), nullable=False),
-    sa.Column('decision_type', sa.Enum('dialysis', 'operation', name='decision_type', native_enum=False, create_constraint=True, length=20), nullable=False),
-    sa.Column('sessions_per_week', sa.SmallInteger(), nullable=True),
-    sa.Column('duration_minutes', sa.Integer(), nullable=True),
-    sa.Column('end_date', sa.Date(), nullable=True),
-    sa.Column('operation_name', sa.String(length=150), nullable=True),
-    sa.Column('notes', sa.Text(), nullable=True),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.CheckConstraint("(decision_type = 'dialysis' AND sessions_per_week IS NOT NULL AND duration_minutes IS NOT NULL AND end_date IS NOT NULL AND operation_name IS NULL) OR (decision_type = 'operation' AND operation_name IS NOT NULL AND sessions_per_week IS NULL AND duration_minutes IS NULL AND end_date IS NULL)", name=op.f('ck_doctor_decisions_columns_match_type')),
-    sa.CheckConstraint('duration_minutes > 0', name=op.f('ck_doctor_decisions_duration_positive')),
-    sa.CheckConstraint('sessions_per_week BETWEEN 1 AND 7', name=op.f('ck_doctor_decisions_sessions_per_week_1_to_7')),
-    sa.ForeignKeyConstraint(['appointment_id'], ['appointments.id'], name=op.f('fk_doctor_decisions_appointment_id_appointments'), ondelete='RESTRICT'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_doctor_decisions'))
-    )
-    op.create_index(op.f('ix_doctor_decisions_appointment_id'), 'doctor_decisions', ['appointment_id'], unique=False)
     op.create_table('dialysis_schedules',
     sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
-    sa.Column('patient_id', sa.Integer(), nullable=True),
+    sa.Column('patient_id', sa.Integer(), nullable=False),
     sa.Column('doctor_id', sa.Integer(), nullable=False),
-    sa.Column('decision_id', sa.Integer(), nullable=False),
     sa.Column('start_time', sa.Time(), nullable=False),
     sa.Column('duration_minutes', sa.Integer(), nullable=False),
     sa.Column('start_date', sa.Date(), nullable=False),
@@ -140,30 +96,40 @@ def upgrade() -> None:
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint('duration_minutes > 0', name=op.f('ck_dialysis_schedules_duration_positive')),
     sa.CheckConstraint('end_date >= start_date', name=op.f('ck_dialysis_schedules_ends_after_start')),
-    sa.ForeignKeyConstraint(['decision_id'], ['doctor_decisions.id'], name=op.f('fk_dialysis_schedules_decision_id_doctor_decisions'), ondelete='RESTRICT'),
     sa.ForeignKeyConstraint(['doctor_id'], ['doctors.user_id'], name=op.f('fk_dialysis_schedules_doctor_id_doctors'), ondelete='RESTRICT'),
-    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_dialysis_schedules_patient_id_patients'), ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_dialysis_schedules_patient_id_patients'), ondelete='RESTRICT'),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_dialysis_schedules')),
-    sa.UniqueConstraint('decision_id', name=op.f('uq_dialysis_schedules_decision_id')),
     sa.UniqueConstraint('id', 'patient_id', name='uq_dialysis_schedules_id_patient_id')
     )
     op.create_index(op.f('ix_dialysis_schedules_doctor_id'), 'dialysis_schedules', ['doctor_id'], unique=False)
     op.create_index(op.f('ix_dialysis_schedules_patient_id'), 'dialysis_schedules', ['patient_id'], unique=False)
     op.create_table('operations',
     sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
-    sa.Column('patient_id', sa.Integer(), nullable=True),
-    sa.Column('decision_id', sa.Integer(), nullable=False),
+    sa.Column('patient_id', sa.Integer(), nullable=False),
     sa.Column('operation_name', sa.String(length=150), nullable=False),
     sa.Column('scheduled_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('status', sa.Enum('scheduled', 'completed', 'cancelled', name='status', native_enum=False, create_constraint=True, length=20), server_default='scheduled', nullable=False),
     sa.Column('outcome', sa.Text(), nullable=True),
     sa.Column('notes', sa.Text(), nullable=True),
-    sa.ForeignKeyConstraint(['decision_id'], ['doctor_decisions.id'], name=op.f('fk_operations_decision_id_doctor_decisions'), ondelete='RESTRICT'),
-    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_operations_patient_id_patients'), ondelete='SET NULL'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_operations')),
-    sa.UniqueConstraint('decision_id', name=op.f('uq_operations_decision_id'))
+    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_operations_patient_id_patients'), ondelete='RESTRICT'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_operations'))
     )
     op.create_index(op.f('ix_operations_patient_id'), 'operations', ['patient_id'], unique=False)
+    op.create_table('patient_files',
+    sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
+    sa.Column('patient_id', sa.Integer(), nullable=False),
+    sa.Column('uploaded_by_id', sa.Integer(), nullable=True),
+    sa.Column('file_path', sa.String(length=255), nullable=False),
+    sa.Column('file_kind', sa.Enum('scan', 'report', 'referral', 'other', name='file_kind', native_enum=False, create_constraint=True, length=20), nullable=False),
+    sa.Column('original_filename', sa.String(length=255), nullable=False),
+    sa.Column('mime_type', sa.String(length=100), nullable=False),
+    sa.Column('uploaded_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_patient_files_patient_id_patients'), ondelete='RESTRICT'),
+    sa.ForeignKeyConstraint(['uploaded_by_id'], ['users.id'], name=op.f('fk_patient_files_uploaded_by_id_users'), ondelete='SET NULL'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_patient_files'))
+    )
+    op.create_index(op.f('ix_patient_files_patient_id'), 'patient_files', ['patient_id'], unique=False)
+    op.create_index(op.f('ix_patient_files_uploaded_by_id'), 'patient_files', ['uploaded_by_id'], unique=False)
     op.create_table('dialysis_schedule_days',
     sa.Column('schedule_id', sa.Integer(), nullable=False),
     sa.Column('day_of_week', sa.Enum('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', name='day_of_week', native_enum=False, create_constraint=True, length=10), nullable=False),
@@ -173,7 +139,7 @@ def upgrade() -> None:
     op.create_table('dialysis_sessions',
     sa.Column('id', sa.Integer(), sa.Identity(always=False), nullable=False),
     sa.Column('schedule_id', sa.Integer(), nullable=True),
-    sa.Column('patient_id', sa.Integer(), nullable=True),
+    sa.Column('patient_id', sa.Integer(), nullable=False),
     sa.Column('doctor_id', sa.Integer(), nullable=False),
     sa.Column('machine_id', sa.Integer(), nullable=True),
     sa.Column('session_date', sa.Date(), nullable=False),
@@ -188,8 +154,6 @@ def upgrade() -> None:
     sa.Column('post_bp_diastolic', sa.Integer(), nullable=True),
     sa.Column('fluid_removed_ml', sa.Integer(), nullable=True),
     sa.Column('notes', sa.Text(), nullable=True),
-    sa.CheckConstraint("status <> 'completed' OR (pre_weight_kg IS NOT NULL AND post_weight_kg IS NOT NULL AND pre_bp_systolic IS NOT NULL AND pre_bp_diastolic IS NOT NULL AND post_bp_systolic IS NOT NULL AND post_bp_diastolic IS NOT NULL)", name=op.f('ck_dialysis_sessions_completed_has_measurements')),
-    sa.CheckConstraint("status NOT IN ('scheduled', 'completed') OR (machine_id IS NOT NULL AND started_at IS NOT NULL AND ended_at IS NOT NULL)", name=op.f('ck_dialysis_sessions_booked_has_machine_and_times')),
     sa.CheckConstraint('ended_at > started_at', name=op.f('ck_dialysis_sessions_ends_after_start')),
     sa.CheckConstraint('fluid_removed_ml >= 0', name=op.f('ck_dialysis_sessions_fluid_removed_not_negative')),
     sa.CheckConstraint('post_bp_systolic > post_bp_diastolic', name=op.f('ck_dialysis_sessions_post_bp_valid')),
@@ -197,11 +161,9 @@ def upgrade() -> None:
     sa.CheckConstraint('pre_weight_kg > 0 AND post_weight_kg > 0', name=op.f('ck_dialysis_sessions_weights_positive')),
     sa.ForeignKeyConstraint(['doctor_id'], ['doctors.user_id'], name=op.f('fk_dialysis_sessions_doctor_id_doctors'), ondelete='RESTRICT'),
     sa.ForeignKeyConstraint(['machine_id'], ['dialysis_machines.id'], name=op.f('fk_dialysis_sessions_machine_id_dialysis_machines'), ondelete='RESTRICT'),
-    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_dialysis_sessions_patient_id_patients'), ondelete='SET NULL'),
-    sa.ForeignKeyConstraint(['schedule_id', 'patient_id'], ['dialysis_schedules.id', 'dialysis_schedules.patient_id'], name='fk_dialysis_sessions_schedule_id_patient_id_dialysis_schedules', onupdate='CASCADE', ondelete='RESTRICT'),
-    sa.ForeignKeyConstraint(['schedule_id'], ['dialysis_schedules.id'], name=op.f('fk_dialysis_sessions_schedule_id_dialysis_schedules'), ondelete='RESTRICT'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_dialysis_sessions')),
-    sa.UniqueConstraint('schedule_id', 'session_date', name='uq_dialysis_sessions_schedule_id_session_date')
+    sa.ForeignKeyConstraint(['patient_id'], ['patients.user_id'], name=op.f('fk_dialysis_sessions_patient_id_patients'), ondelete='RESTRICT'),
+    sa.ForeignKeyConstraint(['schedule_id', 'patient_id'], ['dialysis_schedules.id', 'dialysis_schedules.patient_id'], name=op.f('fk_dialysis_sessions_schedule_id_dialysis_schedules'), ondelete='RESTRICT'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_dialysis_sessions'))
     )
     op.create_index(op.f('ix_dialysis_sessions_doctor_id'), 'dialysis_sessions', ['doctor_id'], unique=False)
     op.create_index(op.f('ix_dialysis_sessions_machine_id'), 'dialysis_sessions', ['machine_id'], unique=False)
@@ -230,18 +192,14 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_dialysis_sessions_doctor_id'), table_name='dialysis_sessions')
     op.drop_table('dialysis_sessions')
     op.drop_table('dialysis_schedule_days')
+    op.drop_index(op.f('ix_patient_files_uploaded_by_id'), table_name='patient_files')
+    op.drop_index(op.f('ix_patient_files_patient_id'), table_name='patient_files')
+    op.drop_table('patient_files')
     op.drop_index(op.f('ix_operations_patient_id'), table_name='operations')
     op.drop_table('operations')
     op.drop_index(op.f('ix_dialysis_schedules_patient_id'), table_name='dialysis_schedules')
     op.drop_index(op.f('ix_dialysis_schedules_doctor_id'), table_name='dialysis_schedules')
     op.drop_table('dialysis_schedules')
-    op.drop_index(op.f('ix_doctor_decisions_appointment_id'), table_name='doctor_decisions')
-    op.drop_table('doctor_decisions')
-    op.drop_index(op.f('ix_patient_files_uploaded_by_id'), table_name='patient_files')
-    op.drop_index(op.f('ix_patient_files_patient_id'), table_name='patient_files')
-    op.drop_table('patient_files')
-    op.drop_index(op.f('ix_doctor_availability_doctor_id'), table_name='doctor_availability')
-    op.drop_table('doctor_availability')
     op.drop_index(op.f('ix_appointments_patient_id'), table_name='appointments')
     op.drop_index(op.f('ix_appointments_follow_up_of_id'), table_name='appointments')
     op.drop_index(op.f('ix_appointments_doctor_id'), table_name='appointments')

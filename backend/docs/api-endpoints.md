@@ -90,7 +90,19 @@ Sending the contact form needs no sign-in.
 | `GET` | `/patients/me/files?page=1&page_size=10` | patient | 200 |
 | `GET` | `/patients/me/files/{file_id}` | patient | 200 (download) |
 | `POST` | `/doctors` | admin | 201 |
+| `GET` | `/doctors?page=1&page_size=10` | signed in (any role) | 200 (name, specialty, bio) |
+| `GET` | `/doctors/{doctor_id}/free-times?date=2026-12-23` | signed in (any role) | 200 |
+| `GET` `POST` | `/doctors/me/availability` | doctor | 200 / 201 |
+| `PUT` `DELETE` | `/doctors/me/availability/{hours_id}` | doctor | 200 / 204 |
+| `GET` `POST` | `/doctors/{doctor_id}/availability` | admin | 200 / 201 |
+| `PUT` `DELETE` | `/doctors/{doctor_id}/availability/{hours_id}` | admin | 200 / 204 |
 | `POST` | `/staff` | admin | 201 |
+| `GET` | `/doctors/me/calendar` | doctor | 200 |
+| `PUT` | `/doctors/me/calendar` | doctor | 200 |
+| `DELETE` | `/doctors/me/calendar` | doctor | 204 |
+| `GET` | `/doctors/{doctor_id}/calendar` | admin | 200 |
+| `PUT` | `/doctors/{doctor_id}/calendar` | admin | 200 |
+| `DELETE` | `/doctors/{doctor_id}/calendar` | admin | 204 |
 | `POST` | `/contact-inquiries` | anyone (no sign-in) | 201 |
 | `GET` | `/contact-inquiries?page=1&page_size=10&status=new` | admin, staff | 200 |
 | `GET` | `/contact-inquiries/{id}` | admin, staff | 200 |
@@ -100,7 +112,7 @@ Sending the contact form needs no sign-in.
 
 ## 3. Errors — the two shapes
 
-### Shape A — app errors (401, 403, 404, 409, 413, 415, 500)
+### Shape A — app errors (401, 403, 404, 409, 413, 415, 422 `unprocessable`, 500, 503)
 
 ```json
 {
@@ -121,7 +133,12 @@ Sending the contact form needs no sign-in.
 | 409 | `conflict` | national ID or email already used | show the message next to that field |
 | 413 | `file_too_large` | photo over 5 MB | show message next to the photo input |
 | 415 | `unsupported_file_type` | photo isn't a real JPG / PNG / WebP | show message next to the photo input |
+| 422 | `unprocessable` | the field's format is fine, but it can't be used (e.g. a Google calendar not shared with HIS) | show the message next to that field |
 | 500 | `internal_error` | a bug or the database is down | show "Something went wrong, try again" |
+| 503 | `service_unavailable` | Google Calendar didn't answer (only when a doctor saves their calendar) | show the message; nothing was saved, so they can try again |
+
+A 422 comes in two shapes: a wrong **format** is Shape B (`detail`, [section 4](#4-validation-errors-422));
+a valid value that can't be used is Shape A with `code: "unprocessable"`.
 
 ### Shape B — framework errors (422, unknown URL, wrong method)
 
@@ -813,3 +830,116 @@ Step 2 body: `{ "nid": "...", "code": "000000", "new_password": "my-new-password
 | **401** unknown ID, no login, deactivated, or wrong code (one message on purpose) | `Invalid national ID or code` |
 | **422** | bad field (e.g. password shorter than 8) |
 
+
+---
+
+## 12. Doctor's Google Calendar (one-way sync)
+
+Once a doctor saves a Google calendar, HIS copies their visits into it. **Nothing changes in the appointment endpoints**:
+
+| In HIS | In the doctor's Google Calendar |
+| --- | --- |
+| Book a consultation or a follow-up | event added: "Consultation: Mariam Nabil", 30 minutes, Cairo time |
+| Reschedule | the same event moves |
+| Cancel | the event is deleted |
+
+If Google is down, booking, rescheduling and cancelling still succeed with the usual response; only the event is missing.
+Setup and the demo steps: [google-calendar-setup.md](google-calendar-setup.md). Without the server's Google key the sync is off:
+these two endpoints still work, and `sync_enabled` is `false`.
+
+### `GET /doctors/me/calendar` — role `doctor`
+
+**200**
+
+```json
+{
+  "calendar_id": null,
+  "sync_enabled": true,
+  "share_with": "his-calendar@his-renal.iam.gserviceaccount.com"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `calendar_id` | the saved calendar; `null` until the doctor saves one |
+| `sync_enabled` | `false` when the server has no Google key: nothing is sent to Google |
+| `share_with` | HIS's robot email; the doctor shares their calendar with it. `null` when the sync is off |
+
+Suggested text on the screen: "In Google Calendar, share your calendar with **{share_with}** and choose
+*Make changes to events*. Then paste its Calendar ID (Settings → Integrate calendar) here."
+
+### `PUT /doctors/me/calendar` — role `doctor`
+
+```json
+{ "calendar_id": "abc123@group.calendar.google.com" }
+```
+
+Spaces at the ends are removed. When the sync is on, HIS first asks Google whether it may add events to this calendar.
+After saving, the doctor's upcoming booked visits are copied into it too (saving the same calendar again never doubles them).
+**To change it**, send `PUT` again with the new ID: the upcoming visits move out of the old calendar into the new one.
+
+**200** — the same body as `GET`, with the new `calendar_id`.
+
+| Fail | Body |
+| --- | --- |
+| **422** not shaped like a calendar ID (e.g. `"primary"`, no `@`) | Shape B, `"loc": ["body", "calendar_id"]`, `"type": "value_error"`, `"msg": "Value error, Paste the Calendar ID from Google Calendar's settings, e.g. name@gmail.com or …@group.calendar.google.com"` |
+| **422** over 255 characters | Shape B, `"type": "string_too_long"` |
+| **422** the calendar doesn't exist, isn't shared with HIS, or is shared only to see events | `{"error": {"code": "unprocessable", "message": "HIS can't add events to this calendar. In Google Calendar, share it with his-calendar@his-renal.iam.gserviceaccount.com and choose \"Make changes to events\", then try again."}}` |
+| **503** Google didn't answer | `{"error": {"code": "service_unavailable", "message": "Google Calendar didn't answer. Try again in a minute."}}` — nothing was saved |
+| **403** admin, staff or patient | `{"error": {"code": "forbidden", ...}}` |
+
+### `GET /doctors/{doctor_id}/calendar` and `PUT /doctors/{doctor_id}/calendar` — role `admin`
+
+The same as the two endpoints above, for any doctor: the admin connects a doctor's calendar.
+Same body, same responses, same errors, plus **404** `Doctor not found` when `doctor_id` isn't a doctor.
+Admin, staff, doctor and patient each get **403** on the routes that aren't theirs.
+
+### `DELETE /doctors/me/calendar` (doctor) and `DELETE /doctors/{doctor_id}/calendar` (admin)
+
+No body. **204**: the doctor's upcoming visits are taken out of the calendar, then the calendar ID is cleared
+(`GET` shows `"calendar_id": null`). New visits are no longer copied to Google. Nothing saved? Still **204**.
+**404** `Doctor not found` for an unknown `doctor_id`; **403** for the wrong role.
+
+---
+
+## 13. Doctors' working hours and free times
+
+A doctor's weekly hours decide which times can be booked. No hours → no free times → nothing to book.
+The doctor manages their own hours at `/doctors/me/availability`; the **admin** manages any doctor's at
+`/doctors/{doctor_id}/availability`. Same bodies, same answers, same rules.
+
+### `POST /doctors/{doctor_id}/availability` (admin) or `POST /doctors/me/availability` (doctor)
+
+```json
+{ "day_of_week": "wednesday", "start_time": "09:00", "end_time": "13:00" }
+```
+
+Hospital (Cairo) time, without a time zone, on a 30-minute mark (`09:00`, `09:30`). `end_time` after `start_time`.
+
+**201**
+
+```json
+{ "id": 1, "day_of_week": "wednesday", "start_time": "09:00:00", "end_time": "13:00:00" }
+```
+
+`GET` on the same URL lists them (Monday first). `PUT .../{hours_id}` replaces one (same body), `DELETE .../{hours_id}` removes it (**204**).
+
+| Fail | `message` |
+| --- | --- |
+| **404** unknown doctor (admin URL) | `Doctor not found` |
+| **404** that `hours_id` isn't this doctor's | `Available hours not found` |
+| **409** overlaps the doctor's other hours that day | `These hours overlap your other hours on the same day` |
+| **409** edit / delete would leave booked visits outside the hours | `Some future visits or dialysis sessions are booked inside these hours. Cancel or move them first.` |
+| **422** | bad day, time not on a 30-minute mark, a time zone given, end before start, or an extra field like `doctor_id` |
+
+### `GET /doctors/{doctor_id}/free-times?date=2026-12-23` — any signed-in user (patients too)
+
+The free 30-minute times that day, taken ones left out. Book one by sending its `starts_at` as `scheduled_at`
+to `POST /appointments`.
+
+```json
+[
+  { "starts_at": "2026-12-23T09:00:00+02:00", "ends_at": "2026-12-23T09:30:00+02:00" },
+  { "starts_at": "2026-12-23T09:30:00+02:00", "ends_at": "2026-12-23T10:00:00+02:00" }
+]
+```

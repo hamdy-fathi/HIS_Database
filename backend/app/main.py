@@ -19,6 +19,7 @@ from app.api.routes import (
     patients_me,
     staff,
 )
+from app.core import google_calendar
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.database.session import SessionLocal
@@ -33,6 +34,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             auth_service.create_first_admin_if_missing(
                 db, settings.admin_email, settings.admin_password.get_secret_value()
             )
+    google_calendar.check_key_file()
     yield
 
 
