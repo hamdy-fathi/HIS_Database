@@ -10,11 +10,11 @@ import { OwnVisits } from "@/modules/appointments/components/OwnVisits";
 import { requireAccess } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
 import { getActiveSchedule } from "@/modules/dialysis/api";
-import { ChooseDialysisDays } from "@/modules/dialysis/components/ChooseDialysisDays";
 import { PatientScheduleSummary } from "@/modules/dialysis/components/PatientScheduleSummary";
 import { formatDoctorName } from "@/modules/doctors/types";
 import { PatientFiles } from "@/modules/patient-files/components/PatientFiles";
 import { getMyFiles, getMyHistory, getMyRecord, getOpenDecisions } from "@/modules/patients/api";
+import { BookTreatmentPrompt } from "@/modules/patients/components/BookTreatmentPrompt";
 import { PatientBoard } from "@/modules/patients/components/PatientBoard";
 import { PatientHistory } from "@/modules/patients/components/PatientHistory";
 import { RecordColumns } from "@/modules/patients/components/RecordColumns";
@@ -24,11 +24,12 @@ type MyRecordViewProps = {
 };
 
 // A patient's own area. Whose record it shows comes from the session, never from the address,
-// so there is no ID to change into somebody else's. A dialysis the doctor ordered asks the patient
-// to choose its days; once chosen, the schedule shows here and each session is in the history.
+// so there is no ID to change into somebody else's. A dialysis or operation the doctor decided on
+// asks the patient to choose its days or date; once booked, it is in the history (and the dialysis
+// schedule shows here).
 export async function MyRecordView({ searchParams }: MyRecordViewProps) {
   const user = await requireAccess("viewOwnRecord");
-  const [{ done, visit }, patient, history, files, schedule, visits, openDialysis] = await Promise.all([
+  const [{ done, visit }, patient, history, files, schedule, visits, openDialysis, openOperations] = await Promise.all([
     searchParams,
     getMyRecord(),
     getMyHistory(),
@@ -36,6 +37,7 @@ export async function MyRecordView({ searchParams }: MyRecordViewProps) {
     getActiveSchedule(isMockMode ? user.id : "me"),
     getUpcomingVisits(),
     can(user, "planOwnDialysis") ? getOpenDecisions("me", "dialysis") : [],
+    can(user, "planOwnOperation") ? getOpenDecisions("me", "operation") : [],
   ]);
 
   // Notes are written by staff for staff. They are removed here, on the server, so they never
@@ -61,7 +63,10 @@ export async function MyRecordView({ searchParams }: MyRecordViewProps) {
         board={
           <PatientBoard patient={patient}>
             {schedule && <PatientScheduleSummary schedule={schedule} />}
-            {openDialysis[0] && <ChooseDialysisDays decision={openDialysis[0]} />}
+            {openDialysis[0] && <BookTreatmentPrompt decision={openDialysis[0]} />}
+            {openOperations.map((decision) => (
+              <BookTreatmentPrompt key={decision.id} decision={decision} />
+            ))}
             <p className="border-t-2 border-field-line pt-5 text-base">
               To correct your name, national ID or blood type, call reception on{" "}
               <span className="font-semibold whitespace-nowrap">{contactDetails.phone}</span>.
@@ -93,6 +98,7 @@ export async function MyRecordView({ searchParams }: MyRecordViewProps) {
       {done === "dialysis" && (
         <StatusToast dismissHref="/my-record">Your dialysis sessions are booked. Each one is in your history.</StatusToast>
       )}
+      {done === "operation" && <StatusToast dismissHref="/my-record">Your operation is booked. It is in your history.</StatusToast>}
     </>
   );
 }

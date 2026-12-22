@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { TreatmentBay } from "@/components/illustrations/TreatmentBay";
 import { getCurrentUser } from "@/modules/auth/api";
 import { can } from "@/modules/auth/permissions";
@@ -17,6 +18,7 @@ export async function TreatmentRoomView() {
   // The header draws this beside the page, not inside it, so it checks the role itself.
   if (!can(await getCurrentUser(), "viewDialysis")) return null;
 
+  await io(); // "today" belongs to this request, not to a prerender
   const sessions = await getDaySessions(getHospitalDate(new Date()));
   const shown = sessions.slice(0, 6);
   if (shown.length === 0) return null;

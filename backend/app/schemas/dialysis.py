@@ -93,7 +93,7 @@ class DialysisSessionComplete(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     started_at: AwareDatetime  # the real start, on the session's date
-    ended_at: AwareDatetime  # the real end, not in the future
+    ended_at: AwareDatetime  # the real end (may be ahead: a demo records future sessions)
     pre_weight_kg: Weight
     post_weight_kg: Weight
     pre_bp_systolic: BloodPressure
@@ -109,8 +109,6 @@ class DialysisSessionComplete(BaseModel):
         # here they give 422 instead of a 500.
         if self.ended_at <= self.started_at:
             raise ValueError("ended_at must be after started_at")
-        if self.ended_at > datetime.now(UTC):
-            raise ValueError("ended_at can't be in the future: record the session after it ends")
         if self.pre_bp_systolic <= self.pre_bp_diastolic:
             raise ValueError("pre_bp_systolic must be higher than pre_bp_diastolic")
         if self.post_bp_systolic <= self.post_bp_diastolic:

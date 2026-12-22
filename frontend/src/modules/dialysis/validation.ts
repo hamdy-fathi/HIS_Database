@@ -145,9 +145,6 @@ export function readSessionForm(
   if (!SESSION_STATUSES.includes(status)) {
     return { input: emptySession("scheduled", notes), errors: { status: "Choose what happened." } };
   }
-  if ((status === "completed" || status === "missed") && sessionDate > getHospitalDate(new Date())) {
-    return { input: emptySession(status, notes), errors: { status: "This session has not happened yet. You can cancel it, or record it on the day." } };
-  }
   if (status !== "completed") return { input: emptySession(status, notes), errors: {} };
 
   const readings: SessionReadings = {

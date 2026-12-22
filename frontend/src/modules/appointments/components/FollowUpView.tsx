@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { forbidden, notFound } from "next/navigation";
 import { PageColumns } from "@/components/ui/PageColumns";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -20,6 +21,7 @@ export async function FollowUpView({ params }: FollowUpViewProps) {
   const [user, appointment] = await Promise.all([getCurrentUser(), appointmentId ? getAppointmentById(appointmentId) : null]);
   if (!appointment || appointment.status !== "completed" || !appointment.patient) notFound();
   if (appointment.doctor.id !== user?.id) forbidden();
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
 
   return (

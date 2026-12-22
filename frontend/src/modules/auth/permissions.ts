@@ -31,12 +31,14 @@ const PERMISSIONS = {
   endSchedules: { roles: ["admin", "doctor"], apiRoles: ["admin", "doctor", "staff"], api: true, mock: true },
   recordSessions: { roles: ["admin", "doctor", "staff"], api: true, mock: true },
 
-  // The API: reception and the admin book one from a doctor's decision and move its time; a doctor
+  // The API: reception and the admin book one from a doctor's decision and move its time (the patient
+  // books their own); a doctor
   // of its team and the admin change the team and record the outcome; they and reception rename it.
   // Its edit page shows a form for each (operations/changes.ts).
   viewOperations: { roles: ["admin", "doctor", "staff"], api: true, mock: true }, // the list
   viewOperation: { roles: ["admin", "doctor", "staff"], api: true, mock: true }, // one operation's page
   planOperations: { roles: ["admin", "doctor"], apiRoles: ["admin", "staff"], api: true, mock: true },
+  planOwnOperation: { roles: ["patient"], api: true, mock: false }, // the date of their doctor's operation decision
   editOperations: { roles: ["admin", "doctor"], apiRoles: ["admin", "doctor", "staff"], api: true, mock: true },
 
   uploadPatientFiles: { roles: ["admin", "doctor", "staff"], api: true, mock: true },

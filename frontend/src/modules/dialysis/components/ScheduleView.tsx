@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Board } from "@/components/ui/Board";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
@@ -34,6 +35,7 @@ export async function ScheduleView({ params, searchParams }: ScheduleViewProps) 
   if (!schedule) notFound();
 
   const [user, sessions] = await Promise.all([getCurrentUser(), getScheduleSessions(schedule.id)]);
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
   const comingSessions = sessions.filter((session) => session.sessionDate >= today);
   const pastSessions = sessions.filter((session) => session.sessionDate < today).reverse();

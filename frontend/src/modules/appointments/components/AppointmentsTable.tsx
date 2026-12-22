@@ -40,7 +40,7 @@ export function AppointmentsTable({ appointments, today, hideDoctor = false, emp
         const idText = visit.patient ? `ID ${visit.patient.id}` : "No record";
         return (
           <div className="flex items-center gap-3.5">
-            <PersonPhoto photoUrl={null} name={name} className="max-sm:hidden" />
+            <PersonPhoto photoUrl={visit.patient?.photoUrl ?? null} name={name} className="max-sm:hidden" />
             <div className="leading-tight">
               <RowLink href={getAppointmentUrl(visit.id)}>{name}</RowLink>
               <p className="text-base text-muted max-md:hidden">

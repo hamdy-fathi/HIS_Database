@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { getButtonClasses } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -29,6 +30,7 @@ export async function AppointmentsListView({ searchParams }: AppointmentsListVie
     isDoctor ? [] : getDoctors(),
   ]);
 
+  await io(); // "now" belongs to this request, not to a prerender
   return (
     <>
       <PageHeader

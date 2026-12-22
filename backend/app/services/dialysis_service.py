@@ -62,8 +62,6 @@ NOT_YOUR_SCHEDULE = "Only the supervising doctor, staff or the admin can end thi
 SCHEDULE_ALREADY_ENDED = "This schedule has already ended"
 SESSION_NOT_FOUND = "Dialysis session not found"
 ONLY_SCHEDULED_CAN_CHANGE = "Only a scheduled session can be changed"
-SESSION_NOT_STARTED = "This session has not started yet"
-SESSION_ALREADY_STARTED = "This session has already started: mark it missed or record it"
 REAL_START_NOT_ON_SESSION_DATE = "started_at must be on the session's date ({session_date})"
 DOCTOR_ID_REQUIRED = "doctor_id is required when staff or the admin book an emergency session"
 DOCTOR_ID_NOT_ALLOWED = "A doctor supervises the emergency session himself: leave doctor_id out"
@@ -277,9 +275,12 @@ def _supervising_doctor(doctor_id: int | None, caller: AccessTokenPayload) -> in
 def complete_session(
     db: Session, session_id: int, data: DialysisSessionComplete
 ) -> DialysisSession:
-    """The real times + measurements (G15). Only once its booked start has come."""
+    """The real times + measurements (G15).
+
+    Any time, also before its booked start: a demo needs no waiting. The real start must still be
+    on the session's own day.
+    """
     session = _get_scheduled_session(db, session_id)
-    _check_has_started(session)
     # Compared with the day's limits, NOT converted to Cairo time: converting a value like
     # 0001-01-01T00:00+05:00 would overflow (a 500).
     day_start = datetime.combine(session.session_date, time.min, tzinfo=HOSPITAL_TIMEZONE)
@@ -307,19 +308,16 @@ def complete_session(
 
 
 def mark_missed(db: Session, session_id: int) -> DialysisSession:
-    """The patient didn't come: only once its booked start has come."""
+    """The patient didn't come. Any time, like complete_session."""
     session = _get_scheduled_session(db, session_id)
-    _check_has_started(session)
     session.status = SessionStatus.MISSED
     db.commit()
     return session
 
 
 def cancel_session(db: Session, session_id: int) -> DialysisSession:
-    """Only before its booked start. After that it is missed or recorded."""
+    """The session won't take place. Any time, like complete_session."""
     session = _get_scheduled_session(db, session_id)
-    if datetime.now(HOSPITAL_TIMEZONE) >= session.started_at:
-        raise ConflictError(SESSION_ALREADY_STARTED)
     session.status = SessionStatus.CANCELLED
     db.commit()
     return session
@@ -339,12 +337,6 @@ def _get_scheduled_session(db: Session, session_id: int) -> DialysisSession:
     if session.status != SessionStatus.SCHEDULED:
         raise ConflictError(ONLY_SCHEDULED_CAN_CHANGE)
     return session
-
-
-def _check_has_started(session: DialysisSession) -> None:
-    """409 while the session's booked start is still in the future."""
-    if datetime.now(HOSPITAL_TIMEZONE) < session.started_at:
-        raise ConflictError(SESSION_NOT_STARTED)
 
 
 # ---------- reading sessions ----------

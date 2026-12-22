@@ -43,7 +43,7 @@ src/
 │   ├── layout/           App shell parts: AppHeader, NavigationSigns, DirectoryMenu (the Menu on small
 │   │                     screens), HeaderScene
 │   └── landing/          The home page at "/": LandingHeader, LandingTour + TourRoom and its four scenes,
-│                         LandingServices, LandingDoctors, LandingContact, LandingRecord, LandingBuilding,
+│                         LandingServices, LandingDoctors, LandingContact,
 │                         LandingTeam, LandingNight, LandingFooter
 │
 ├── modules/              ONE FOLDER PER HIS MODULE: auth, patients, patient-files, appointments (with the
@@ -62,7 +62,7 @@ src/
 │       ├── history.ts    Only here: a patient's merged history (visits, sessions, operations, files)
 │       ├── record.ts     Only here: the eight details of a record and how complete one is
 │       ├── waiting-room.ts  Only here: the browser event that tells the waiting room a patient is leaving
-│       ├── sample-patient.ts  Only here: made-up records for the home page's record chart
+│       ├── sample-patient.ts  Only here: made-up patients for the home page's waiting room
 │       └── components/   UI that knows about patients (PatientsTable, RecordKidney, PatientHistory, …)
 │
 ├── mocks/                THE MADE-UP DATA, all of it. Used only by the modules' api.ts (see "Mock mode")
@@ -146,12 +146,13 @@ always uses the real API: mock accounts do not exist there and the mock database
     (`/patients/{id}/account`) and deleting a patient file are on the API too.
   - A patient's profile is on the API: the whole history (visits, decisions, dialysis sessions,
     operations, files from `/patients/{id}/...`), the files with their downloads, and uploads
-    (`uploadPatientFiles`, 10 MB like photos). A history entry links only where `can()` allows.
+    (`uploadPatientFiles`, 10 MB like photos). A history entry links only where `can()` allows. A
+    decision says "Not booked yet" or "Booked"; an open one links reception to the form that books it.
   - Operations are on the API: the list, one operation (`GET /operations/{id}`; the old `?patient=` in
-    its URLs is no longer read), and booking one from a doctor's decision. The API's edit page has a
-    form for each change (`operations/changes.ts`): a doctor of the team and the admin record the result
-    and add or remove doctors; they and reception rename it; reception and the admin move the time.
-    Mock mode edits everything in one form.
+    its URLs is no longer read), and booking one from a doctor's decision (the patient books their own
+    at `/my-record/operation`). The API's edit page has a form for each change (`operations/changes.ts`):
+    a doctor of the team and the admin record the result and add or remove doctors; they and reception
+    rename it; reception and the admin move the time. Mock mode edits everything in one form.
   - The schedule and operation forms offer the chosen patient's open decisions (`DecisionPicker`).
   - Dialysis is on the API: every session (`/dialysis`, filtered by `?from= &to= &status= &q=`), the
     schedules list and a schedule's page; recording a session (complete, missed, cancel; its URL carries
@@ -163,8 +164,8 @@ always uses the real API: mock accounts do not exist there and the mock database
     record dialysis sessions and run an operation's team, on any visit or operation.
   - The dashboard reads `GET /dashboard` in one request; mock mode counts the same figures itself.
   - Screens only the API has (doctor decisions, weekly hours, calendar link, `my-profile`, claim a
-    login, forgot password, the patient's dialysis days) are `mock: false`, or check `isMockMode` for
-    small things.
+    login, forgot password, the patient's dialysis days and operation date) are `mock: false`,
+    or check `isMockMode` for small things.
 - To connect a mock-only screen: write the real call below the mock branch in its `api.ts`, then set
   `api: true` for its permission.
 - After a change, actions call `revalidatePath("/", "layout")` and redirect with `?done=…`, which

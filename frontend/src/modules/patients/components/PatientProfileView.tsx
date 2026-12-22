@@ -56,6 +56,9 @@ export async function PatientProfileView({ params, searchParams }: PatientProfil
       can(user, "viewOperation") && ("operation" as const),
     ].filter((kind) => kind !== false),
     onlyDoctorId: user?.role === "doctor" ? user.id : null,
+    bookingTypes: [can(user, "planDialysis") && ("dialysis" as const), can(user, "planOperations") && ("operation" as const)].filter(
+      (type) => type !== false,
+    ),
   };
   const message = DONE_MESSAGES[String(done)];
   const linkClasses = "font-semibold text-ink underline decoration-field-line hover:decoration-ink";

@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { getButtonClasses } from "@/components/ui/Button";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
@@ -30,6 +31,7 @@ export async function AppointmentNextSteps({ appointment }: AppointmentNextSteps
   const user = await getCurrentUser();
   const { patient, doctor } = appointment;
   const actsAsVisitDoctor = user?.id === doctor.id || user?.role === "admin";
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
 
   if (appointment.status === "completed") {

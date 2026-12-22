@@ -170,7 +170,7 @@ export async function recordSessionAction(
 
   const error = await recordSession(sessionId, input);
   if (error) {
-    // A rule about the whole session (it ends in the future, it has not started…) goes on "What happened".
+    // A rule about the whole session (it ends before it starts…) goes on "What happened".
     const fieldErrors = toFormFieldErrors(error.fieldErrors, SESSION_FIELDS);
     return { errors: Object.keys(fieldErrors).length > 0 ? fieldErrors : { status: Object.values(error.fieldErrors)[0] ?? error.message } };
   }
@@ -178,7 +178,7 @@ export async function recordSessionAction(
   finish(session.scheduleId ? `${getScheduleUrl(session.scheduleId)}?done=recorded` : "/dialysis");
 }
 
-// The API: a session marked missed (once it has started) or cancelled (before it starts), from its page.
+// The API: a session marked missed or cancelled, at any time, from its page.
 export async function closeSessionAction(
   sessionId: number,
   sessionDate: string,

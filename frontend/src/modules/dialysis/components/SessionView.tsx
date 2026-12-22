@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { DetailGrid } from "@/components/ui/DetailGrid";
-import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusToast } from "@/components/ui/StatusToast";
-import { formatDuration, formatWeekdayDate, getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
+import { formatDuration, formatWeekdayDate, isRealIsoDate } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
 import { isMockMode } from "@/mocks/mode";
 import { getCurrentUser } from "@/modules/auth/api";
@@ -32,7 +31,7 @@ const DONE_MESSAGES: Record<string, string> = {
 
 // One dialysis session, to record it or correct what was recorded, with the last one's readings
 // beside the new ones. The API has no GET for a schedule or the machines, so those are mock mode only;
-// it changes only a scheduled session, and completes it once it has started.
+// it changes only a scheduled session: completed, missed or cancelled, at any time (a demo needs no waiting).
 export async function SessionView({ params, searchParams }: SessionViewProps) {
   const [{ id }, { date, done }] = await Promise.all([params, searchParams]);
   const sessionId = parseId(id);
@@ -54,7 +53,6 @@ export async function SessionView({ params, searchParams }: SessionViewProps) {
   const backLink = !isMockMode
     ? { href: getSessionsUrl(), label: "Back to sessions" }
     : { href: session.scheduleId ? getScheduleUrl(session.scheduleId) : getSessionsUrl(), label: "Back to the schedule" };
-  const hasStarted = isRealTime(session.plannedTime) && toTimestamp(session.sessionDate, session.plannedTime) <= new Date().toISOString();
   const isRecorded = session.status === "completed";
   const message = DONE_MESSAGES[String(done)];
 
@@ -119,35 +117,26 @@ export async function SessionView({ params, searchParams }: SessionViewProps) {
           session={session}
           machines={choices}
           statuses={[...SESSION_STATUSES]}
-          canBeCompleted={session.sessionDate <= getHospitalDate(new Date())}
           cancelHref={backLink.href}
           lastSession={<LastSession session={lastSession} />}
         />
       ) : session.status !== "scheduled" ? (
         <RecordedSession session={session} />
-      ) : hasStarted ? (
+      ) : (
         <>
           <SessionForm
             session={session}
             machines={null}
             statuses={["completed"]}
-            canBeCompleted
             cancelHref={backLink.href}
             lastSession={<LastSession session={lastSession} />}
           />
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t-2 border-field-line pt-6">
-            <p className="text-muted">The patient didn&apos;t come?</p>
+            <p className="text-muted">The patient didn&apos;t come, or it won&apos;t take place?</p>
             {closeButton("missed")}
+            {closeButton("cancelled")}
           </div>
         </>
-      ) : (
-        <div className="flex animate-rise flex-col items-start gap-5">
-          <Notice icon="clock">
-            The readings can be recorded once the session has started, at {session.plannedTime} on{" "}
-            {formatWeekdayDate(session.sessionDate)}. Until then it can be cancelled.
-          </Notice>
-          {closeButton("cancelled")}
-        </div>
       )}
       {message && <StatusToast dismissHref={getSessionUrl(session.id, session.sessionDate)}>{message}</StatusToast>}
     </>

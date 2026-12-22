@@ -57,6 +57,7 @@ export function getOwnScheduleUrl(decisionId: number): string {
   return `/my-record/dialysis?decision=${decisionId}`;
 }
 
-export function getNewScheduleUrl(patientId: number): string {
-  return `/dialysis/schedules/new?patient=${patientId}`;
+// decisionId: the doctor's decision to plan, already chosen in the form.
+export function getNewScheduleUrl(patientId: number, decisionId?: number): string {
+  return `/dialysis/schedules/new?patient=${patientId}${decisionId ? `&decision=${decisionId}` : ""}`;
 }

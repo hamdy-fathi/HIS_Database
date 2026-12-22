@@ -140,9 +140,9 @@ it is a drawing, never a likeness. The photo is the likeness.
 - **Sign-in**: the department's doors beside the form; they open while you are being signed in. The form fits a laptop window
   (1280×620 and up) without scrolling, an error message and the demo sign-ins included.
 - **Home page**: a scroll tour through four rooms (entrance, reception, waiting room, treatment), the services
-  board, the doctors (a carousel), the record chart, the building (frontend, backend, database), the team in their doorways, the
+  board, the doctors (a carousel), the team in their doorways, the
   night shift, and last the contact details and the form at the reception desk. The `short:` variant (wide windows under 45rem
-  tall) tightens the tour's signs; the record section fits a 1366×650 window whole.
+  tall) tightens the tour's signs.
 
 ## Motion
 

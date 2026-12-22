@@ -7,7 +7,6 @@ import type { OperationRow } from "@/mocks/tables";
 import { getDoctors } from "@/modules/doctors/api";
 import type { Doctor } from "@/modules/doctors/types";
 import type {
-  DecisionOperationInput,
   Operation,
   OperationInput,
   OperationResultInput,
@@ -148,15 +147,18 @@ export async function saveOperation(operationId: number | null, input: Operation
 
 // Reception or the admin picks the time of a doctor's operation decision: POST /operations. The name
 // comes from the decision, and the deciding doctor joins the team himself. Mock mode uses saveOperation.
+// patientId: null when the patient books their own (the API takes them from the sign-in).
 export async function createOperationFromDecision(
-  input: DecisionOperationInput,
+  decisionId: number,
+  patientId: number | null,
+  scheduledAt: string,
 ): Promise<{ operationId: number; error: null } | { operationId: null; error: ApiRefusal }> {
   if (isMockMode) throw new Error("Operations from a decision need the real API.");
 
   const { saved, error } = await sendApiChange<OperationRead>("/operations", {
-    decision_id: input.decisionId,
-    patient_id: input.patientId,
-    scheduled_at: input.scheduledAt,
+    decision_id: decisionId,
+    patient_id: patientId ?? undefined,
+    scheduled_at: scheduledAt,
   });
   if (error) return { operationId: null, error };
   return { operationId: saved.id, error: null };
@@ -169,8 +171,8 @@ export async function rescheduleOperation(operationId: number, scheduledAt: stri
   return (await sendApiChange(`/operations/${operationId}/reschedule`, { scheduled_at: scheduledAt }, "PATCH")).error;
 }
 
-// A doctor of the team records how a scheduled operation ended: POST /operations/{id}/complete (only
-// once its time has come) or /cancel (not done, any time). Mock mode uses saveOperation.
+// A doctor of the team records how a scheduled operation ended: POST /operations/{id}/complete or
+// /cancel (not done), both at any time. Mock mode uses saveOperation.
 export async function recordOperationResult(operationId: number, input: OperationResultInput): Promise<ApiRefusal | null> {
   if (isMockMode) throw new Error("Recording an operation this way needs the real API.");
   const action = input.status === "completed" ? "complete" : "cancel";

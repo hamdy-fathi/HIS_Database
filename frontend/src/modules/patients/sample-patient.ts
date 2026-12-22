@@ -64,25 +64,10 @@ export const SAMPLE_PATIENTS: Patient[] = [
     bloodType: "B-",
     photoUrl: null,
   },
-  {
-    id: 1037,
-    fullName: "Sherif Nader Iskander",
-    nationalId: "99196605211037",
-    sex: "male",
-    dateOfBirth: "1966-05-21",
-    phone: "+20 100 000 1037",
-    address: "14 Fouad St, Alexandria",
-    emergencyPhone: null,
-    bloodType: null,
-    photoUrl: null,
-  },
 ];
 
-// The landing page's record chart: one complete record and two with gaps.
-export const SAMPLE_RECORDS = [SAMPLE_PATIENTS[0], SAMPLE_PATIENTS[1], SAMPLE_PATIENTS[5]];
-
-// The same samples as people in the landing page's waiting room, drawn like real patients are.
-export const SAMPLE_SEATS = SAMPLE_PATIENTS.slice(0, 5).map((patient) => ({
+// The samples as people in the landing page's waiting room, drawn like real patients are.
+export const SAMPLE_SEATS = SAMPLE_PATIENTS.map((patient) => ({
   id: patient.id,
   firstName: patient.fullName.split(" ")[0],
   figure: getPersonFigure(patient),

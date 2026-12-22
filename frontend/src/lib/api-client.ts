@@ -5,6 +5,12 @@ import { redirect } from "next/navigation";
 // Calls go from the Next.js server, never from the browser, so the API needs no CORS for them.
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+// The API returns a photo as a path (with ?v= that changes with the photo); the <img> loads it straight
+// from the API. Doctors' photos are public; a patient's loads with the staff member's sign-in cookie.
+export function toApiPhotoUrl(photoPath: string | null): string | null {
+  return photoPath ? `${API_URL}${photoPath}` : null;
+}
+
 export const ACCESS_COOKIE = "access_token";
 export const REFRESH_COOKIE = "refresh_token";
 

@@ -19,6 +19,12 @@ export function getEditOperationUrl(operationId: number, patientId: number): str
   return `/operations/${operationId}/edit?patient=${patientId}`;
 }
 
-export function getNewOperationUrl(patientId: number): string {
-  return `/operations/new?patient=${patientId}`;
+// decisionId: the doctor's decision to book, already chosen in the form.
+export function getNewOperationUrl(patientId: number, decisionId?: number): string {
+  return `/operations/new?patient=${patientId}${decisionId ? `&decision=${decisionId}` : ""}`;
+}
+
+// The signed-in patient chooses the date of their own operation decision.
+export function getOwnOperationUrl(decisionId: number): string {
+  return `/my-record/operation?decision=${decisionId}`;
 }

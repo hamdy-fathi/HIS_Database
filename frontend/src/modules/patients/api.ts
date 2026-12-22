@@ -1,6 +1,7 @@
+import { io } from "next/cache";
 import { cache } from "react";
 import { formatDate, formatDuration, getHospitalDate, toTimestamp, toUtc } from "@/lib/dates";
-import { API_URL, apiFetch, fetchEveryPage, readApiError, toFormFieldErrors } from "@/lib/api-client";
+import { apiFetch, fetchEveryPage, readApiError, toApiPhotoUrl, toFormFieldErrors } from "@/lib/api-client";
 import { getMockUser } from "@/mocks/auth";
 import { getMockDatabase, findUser } from "@/mocks/database";
 import { isMockMode } from "@/mocks/mode";
@@ -122,7 +123,7 @@ function toPatient(patient: PatientRead): Patient {
     emergencyPhone: patient.emergency_phone,
     bloodType: patient.blood_type,
     // The API returns a path; the <img> loads it straight from the API with the login cookie.
-    photoUrl: patient.photo_url ? `${API_URL}${patient.photo_url}` : null,
+    photoUrl: toApiPhotoUrl(patient.photo_url),
   };
 }
 
@@ -313,7 +314,13 @@ function toVisitEntry(row: AppointmentRead, today: string): HistoryEntry {
   };
 }
 
-function toDecisionEntry(row: DoctorDecisionRead): HistoryEntry {
+// A decision is open while nothing is booked from it (bookedIds: the decisions of the patient's
+// schedules and operations), and a dialysis one only until its last day.
+function isOpenDecision(row: DoctorDecisionRead, bookedIds: Set<number>, today: string): boolean {
+  return !bookedIds.has(row.id) && (row.end_date === null || row.end_date >= today);
+}
+
+function toDecisionEntry(row: DoctorDecisionRead, bookedIds: Set<number>, today: string): HistoryEntry {
   const isDialysis = row.decision_type === "dialysis";
   // The number is what reception asks for, to plan the dialysis sessions or book the operation.
   const facts = isDialysis
@@ -331,11 +338,12 @@ function toDecisionEntry(row: DoctorDecisionRead): HistoryEntry {
     title: isDialysis
       ? `Dialysis ${row.sessions_per_week} times a week, decided by ${formatDoctorName({ fullName: row.doctor_name })}`
       : `Operation decided by ${formatDoctorName({ fullName: row.doctor_name })}: ${row.operation_name}`,
-    status: "added",
+    status: bookedIds.has(row.id) ? "booked" : isOpenDecision(row, bookedIds, today) ? "open" : "added",
     isOverdue: false,
     outcome: null,
     facts: facts.filter((fact) => typeof fact === "string"),
     notes: row.notes,
+    decisionType: row.decision_type,
   };
 }
 
@@ -420,20 +428,23 @@ export async function getMyFiles(): Promise<PatientFile[]> {
 // A patient's history on the API, newest first: their visits, the doctors' decisions, dialysis
 // sessions, operations (with the team) and files, from GET /patients/{id | me}/... .
 async function fetchHistory(owner: PatientOwner): Promise<HistoryEntry[]> {
-  const [visits, decisions, sessions, operations, files] = await Promise.all([
+  const [visits, decisions, sessions, schedules, operations, files] = await Promise.all([
     fetchEveryPage<AppointmentRead>(`/patients/${owner}/appointments`),
     fetchEveryPage<DoctorDecisionRead>(`/patients/${owner}/decisions`),
     fetchEveryPage<DialysisSessionRead>(`/patients/${owner}/dialysis-sessions`),
+    fetchEveryPage<{ decision_id: number }>(`/patients/${owner}/dialysis-schedules`),
     fetchEveryPage<OperationRead>(`/patients/${owner}/operations`),
     getPatientFiles(owner),
   ]);
+  await io(); // "today" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
+  const bookedIds = new Set([...schedules, ...operations].map((row) => row.decision_id));
   // Sessions cancelled ahead of time (the schedule ended) never happened, so they are not history.
   const happened = sessions.filter((row) => row.status !== "cancelled" || row.session_date <= today);
 
   return sortNewestFirst([
     ...visits.map((row) => toVisitEntry(row, today)),
-    ...decisions.map(toDecisionEntry),
+    ...decisions.map((row) => toDecisionEntry(row, bookedIds, today)),
     ...happened.map((row) => toSessionEntry(row, today)),
     ...operations.map((row) => toOperationEntry(row, today)),
     ...files.map(toFileEntry),
@@ -541,10 +552,11 @@ export async function getOpenDecisions(owner: PatientOwner, type: DecisionType):
     fetchEveryPage<DoctorDecisionRead>(`/patients/${owner}/decisions`),
     fetchEveryPage<{ decision_id: number }>(`/patients/${owner}/${type === "dialysis" ? "dialysis-schedules" : "operations"}`),
   ]);
-  const usedIds = new Set(planned.map((row) => row.decision_id));
+  const bookedIds = new Set(planned.map((row) => row.decision_id));
+  await io();
   const today = getHospitalDate(new Date());
   return rows
-    .filter((row) => row.decision_type === type && !usedIds.has(row.id) && (row.end_date === null || row.end_date >= today))
+    .filter((row) => row.decision_type === type && isOpenDecision(row, bookedIds, today))
     .map((row) => ({
       id: row.id,
       type: row.decision_type,

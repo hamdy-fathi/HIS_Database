@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { PageColumns } from "@/components/ui/PageColumns";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -17,6 +18,7 @@ type RescheduleViewProps = {
 export async function RescheduleView({ params }: RescheduleViewProps) {
   const appointmentId = parseId((await params).id);
   const appointment = appointmentId ? await getAppointmentById(appointmentId) : null;
+  await io(); // "now" belongs to this request, not to a prerender
   if (!appointment || appointment.status !== "booked" || appointment.scheduledAt <= new Date().toISOString()) notFound();
   const today = getHospitalDate(new Date());
 

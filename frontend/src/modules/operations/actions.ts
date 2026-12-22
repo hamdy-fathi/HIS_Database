@@ -22,14 +22,14 @@ import {
   readOperationForm,
   readOperationResultForm,
   readRenameOperationForm,
-  readRescheduleOperationForm,
+  readOperationTimeForm,
   readTeamMemberForm,
   type DecisionOperationField,
   type DecisionOperationFieldErrors,
   type OperationFieldErrors,
   type OperationResultFieldErrors,
   type RenameOperationFieldErrors,
-  type RescheduleOperationFieldErrors,
+  type OperationTimeFieldErrors,
   type TeamMemberFieldErrors,
 } from "@/modules/operations/validation";
 import { getPatientById } from "@/modules/patients/api";
@@ -90,7 +90,7 @@ export async function createOperationFromDecisionAction(
   const { input, errors } = readDecisionOperationForm(formData);
   if (Object.keys(errors).length > 0) return { errors };
 
-  const { operationId, error } = await createOperationFromDecision(input);
+  const { operationId, error } = await createOperationFromDecision(input.decisionId, input.patientId, input.scheduledAt);
   if (error) return { errors: toDecisionOperationErrors(error) };
   revalidatePath("/", "layout");
   redirect(getOperationUrl(operationId, input.patientId, "booked"));
@@ -176,24 +176,45 @@ export async function renameOperationAction(
   redirect(getOperationUrl(operationId, patientId, "renamed"));
 }
 
-export type RescheduleOperationState = { errors: RescheduleOperationFieldErrors };
+export type OperationTimeState = { errors: OperationTimeFieldErrors };
+
+// The API's refusal of a time goes on the date, also one with no field of its own (404, 409).
+function toOperationTimeErrors(error: ApiRefusal): OperationTimeFieldErrors {
+  const fieldErrors = toFormFieldErrors(error.fieldErrors, { scheduled_at: "date" } as const);
+  return Object.keys(fieldErrors).length > 0 ? fieldErrors : { date: error.message };
+}
+
+// The patient chooses the time of their own operation decision, bound to it. The API takes the
+// patient from the sign-in, and booking it is how the patient accepts the operation.
+export async function createOwnOperationAction(
+  decisionId: number,
+  _state: OperationTimeState,
+  formData: FormData,
+): Promise<OperationTimeState> {
+  await requireAccess("planOwnOperation");
+
+  const { scheduledAt, errors } = readOperationTimeForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const { error } = await createOperationFromDecision(decisionId, null, scheduledAt);
+  if (error) return { errors: toOperationTimeErrors(error) };
+  revalidatePath("/", "layout");
+  redirect("/my-record?done=operation");
+}
 
 export async function rescheduleOperationAction(
   operationId: number,
   patientId: number,
-  _state: RescheduleOperationState,
+  _state: OperationTimeState,
   formData: FormData,
-): Promise<RescheduleOperationState> {
+): Promise<OperationTimeState> {
   await requireAccess("editOperations");
 
-  const { scheduledAt, errors } = readRescheduleOperationForm(formData);
+  const { scheduledAt, errors } = readOperationTimeForm(formData);
   if (Object.keys(errors).length > 0) return { errors };
 
   const error = await rescheduleOperation(operationId, scheduledAt);
-  if (error) {
-    const fieldErrors = toFormFieldErrors(error.fieldErrors, { scheduled_at: "date" } as const);
-    return { errors: Object.keys(fieldErrors).length > 0 ? fieldErrors : { date: error.message } };
-  }
+  if (error) return { errors: toOperationTimeErrors(error) };
   revalidatePath("/", "layout");
   redirect(getOperationUrl(operationId, patientId, "moved"));
 }

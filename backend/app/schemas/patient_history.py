@@ -16,6 +16,7 @@ from app.models.doctor import Doctor
 from app.models.doctor_decision import DecisionType, DoctorDecision
 from app.models.operation import Operation, OperationDoctor, OperationStatus
 from app.models.patient_file import FileKind, PatientFile
+from app.schemas.user import photo_url_for
 
 
 def _doctor_name(doctor: Doctor) -> str:
@@ -30,6 +31,8 @@ class AppointmentRead(BaseModel):
     doctor_name: str
     patient_id: int | None  # None = the patient's record was deleted; the visit stays
     patient_name: str | None
+    # GET /patients/{id}/photo (staff), so a visit list can show the face. None = no photo.
+    patient_photo_url: str | None
     scheduled_at: datetime
     ends_at: datetime
     follow_up_of_id: int | None  # the earlier visit, when this one is a follow-up
@@ -48,6 +51,11 @@ class AppointmentRead(BaseModel):
             doctor_name=_doctor_name(appointment.doctor),
             patient_id=appointment.patient_id,
             patient_name=appointment.patient.user.full_name if appointment.patient else None,
+            patient_photo_url=(
+                photo_url_for(appointment.patient.user, f"/patients/{appointment.patient_id}/photo")
+                if appointment.patient
+                else None
+            ),
             scheduled_at=appointment.scheduled_at,
             ends_at=appointment.ends_at,
             follow_up_of_id=appointment.follow_up_of_id,

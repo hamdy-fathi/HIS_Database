@@ -1,4 +1,5 @@
 import type { Sex } from "@/lib/person-validation";
+import type { DecisionType } from "@/modules/appointments/types";
 
 export type { Sex };
 
@@ -33,7 +34,7 @@ export type PatientSummary = Pick<Patient, "id" | "fullName">;
 // A patient as a drawn or pictured row: the treatment room picks the figure by sex.
 export type PatientCard = Pick<Patient, "id" | "fullName" | "sex" | "photoUrl">;
 
-export type PatientSearchResult = Pick<Patient, "id" | "fullName" | "photoUrl">;
+export type PatientWithPhoto = Pick<Patient, "id" | "fullName" | "photoUrl">;
 
 // Whose record: a patient's id (staff), or "me", the signed-in patient (GET /patients/me/...).
 export type PatientOwner = number | "me";
@@ -47,12 +48,15 @@ export type HistoryEntry = {
   timestamp: string; // when it happened, or will happen
   showsTime: boolean; // false when only the day is known (a session not started yet) or the time means nothing (a file)
   title: string; // e.g. "Follow-up visit with Dr. Hala Nassar"
-  status: "planned" | "done" | "missed" | "cancelled" | "added"; // "added": a file or a decision, which have no status
+  // A decision is "open" until its treatment is booked, then "booked"; "added": a file, or a dialysis
+  // decision whose last day passed with nothing booked.
+  status: "planned" | "done" | "missed" | "cancelled" | "open" | "booked" | "added";
   isOverdue: boolean; // planned for an earlier day, but nothing recorded yet
   outcome: string | null; // what came of it
   facts: string[]; // short measured details, e.g. "Fluid removed 2,400 ml"
   notes: string | null;
   doctorId?: number; // a visit's doctor: a doctor opens only their own visits
+  decisionType?: DecisionType; // a decision's: it opens the form that books its treatment
 };
 
 export type PatientsPage = {

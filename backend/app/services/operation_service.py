@@ -8,7 +8,7 @@ Rules (plan 4.4 + your T5 answers):
 - the doctor who made the decision joins the team automatically (G14);
 - an operation only needs a time: no doctor-hours check, it doesn't block his time (D12);
 - only a doctor of the team adds doctors, marks it done or not done; only while scheduled;
-- done needs its time to have come; not done is allowed any time;
+- done or not done any time, also before its time (a demo needs no waiting);
 - the patient / staff / admin can reschedule it before its time, but never cancel it
   (T7: deleting the patient cancels their operations whose time hasn't come).
 
@@ -51,7 +51,6 @@ OPERATION_NOT_FOUND = "Operation not found"
 NOT_IN_TEAM = "Only a doctor of this operation's team (or the admin) can do this"
 ONLY_SCHEDULED_CAN_CHANGE = "Only a scheduled operation can be changed"
 ALREADY_STARTED = "This operation's time has already come"
-NOT_STARTED_YET = "This operation's time has not come yet"
 ALREADY_IN_TEAM = "This doctor is already in the team"
 NOT_A_TEAM_MEMBER = "This doctor is not in the team"
 LAST_TEAM_DOCTOR = "An operation needs at least one doctor: add another before removing this one"
@@ -186,10 +185,8 @@ def remove_team_member(
 def mark_done(
     db: Session, operation_id: int, data: OperationClose, caller: AccessTokenPayload
 ) -> Operation:
-    """status = completed. Only once its time has come."""
+    """status = completed. Any time, also before its time: a demo needs no waiting."""
     operation = _get_for_team_doctor(db, operation_id, caller)
-    if datetime.now(HOSPITAL_TIMEZONE) < operation.scheduled_at:
-        raise ConflictError(NOT_STARTED_YET)
     _close(operation, OperationStatus.COMPLETED, data)
     db.commit()
     return operation

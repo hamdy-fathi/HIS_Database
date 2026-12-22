@@ -1,8 +1,8 @@
 import { io } from "next/cache";
 import { cache } from "react";
 import { addDays, addMinutes, getHospitalDate, toTimestamp, toUtc } from "@/lib/dates";
-import { apiFetch, readApiError } from "@/lib/api-client";
-import { getMockDatabase, getNextId } from "@/mocks/database";
+import { apiFetch, readApiError, toApiPhotoUrl } from "@/lib/api-client";
+import { getMockDatabase, getMockFileUrl, getNextId } from "@/mocks/database";
 import { isMockMode } from "@/mocks/mode";
 import type { AppointmentRow } from "@/mocks/tables";
 import type {
@@ -31,6 +31,7 @@ type AppointmentRead = {
   doctor_name: string;
   patient_id: number | null;
   patient_name: string | null;
+  patient_photo_url: string | null; // a path on the API (mock mode: the made-up file's URL)
   scheduled_at: string;
   ends_at: string;
   follow_up_of_id: number | null;
@@ -58,7 +59,14 @@ function toAppointments(visits: AppointmentRead[]): Appointment[] {
   const today = getHospitalDate(new Date());
   return visits.map((visit) => ({
     id: visit.id,
-    patient: visit.patient_id === null ? null : { id: visit.patient_id, fullName: visit.patient_name ?? "" },
+    patient:
+      visit.patient_id === null
+        ? null
+        : {
+            id: visit.patient_id,
+            fullName: visit.patient_name ?? "",
+            photoUrl: isMockMode ? visit.patient_photo_url : toApiPhotoUrl(visit.patient_photo_url),
+          },
     doctor: { id: visit.doctor_id, fullName: visit.doctor_name },
     followUpOfId: visit.follow_up_of_id,
     scheduledAt: toUtc(visit.scheduled_at),
@@ -272,6 +280,7 @@ function toMockRead(row: AppointmentRow): AppointmentRead {
     doctor_name: users.find((user) => user.id === row.doctor_id)?.full_name ?? "",
     patient_id: users.some((user) => user.id === row.patient_id) ? row.patient_id : null,
     patient_name: users.find((user) => user.id === row.patient_id)?.full_name ?? null,
+    patient_photo_url: getMockFileUrl(users.find((user) => user.id === row.patient_id)?.photo_key ?? null),
   };
 }
 

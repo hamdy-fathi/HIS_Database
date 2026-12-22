@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Board } from "@/components/ui/Board";
@@ -58,6 +59,7 @@ export async function OperationView({ params, searchParams }: OperationViewProps
   if (!operation) notFound();
 
   const user = await getCurrentUser();
+  await io(); // "now" belongs to this request, not to a prerender
   const changes = getOperationChanges(user, operation, new Date().toISOString());
   const canChange = Object.values(changes).some(Boolean);
   const message = DONE_MESSAGES[String(done)];

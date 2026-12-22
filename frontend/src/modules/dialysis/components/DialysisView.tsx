@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { getButtonClasses } from "@/components/ui/Button";
 import { Pagination } from "@/components/ui/Pagination";
@@ -32,6 +33,7 @@ export async function DialysisView({ searchParams }: DialysisViewProps) {
   if (params.view === "schedules") return <DialysisSchedulesView query={parseQuery(params.q)} />;
 
   const filters = parseSessionFilters(params);
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
   const result = await getSessions({ ...filters, page: parsePage(params.page) });
   const message = DONE_MESSAGES[String(params.done)];

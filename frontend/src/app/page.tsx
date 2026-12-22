@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { EntranceScene } from "@/components/landing/EntranceScene";
-import { LandingBuilding } from "@/components/landing/LandingBuilding";
 import { LandingContact } from "@/components/landing/LandingContact";
 import { LandingDoctors } from "@/components/landing/LandingDoctors";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { LandingNight } from "@/components/landing/LandingNight";
-import { LandingRecord } from "@/components/landing/LandingRecord";
 import { LandingServices } from "@/components/landing/LandingServices";
 import { LandingTeam } from "@/components/landing/LandingTeam";
 import { LandingTour } from "@/components/landing/LandingTour";
@@ -22,11 +20,10 @@ import { SignInLink } from "@/modules/auth/components/SignInLink";
 import { isAvailable } from "@/modules/auth/permissions";
 import { DoctorDoorways } from "@/modules/doctors/components/DoctorDoorways";
 import { ContactForm } from "@/modules/contact-inquiries/components/ContactForm";
-import { RecordChart } from "@/modules/patients/components/RecordChart";
-import { SAMPLE_RECORDS, SAMPLE_SEATS } from "@/modules/patients/sample-patient";
+import { SAMPLE_SEATS } from "@/modules/patients/sample-patient";
 
-// The public front page: a walk through the department, what it does and who works there; then how
-// HIS keeps records, how it is built and who built it; and last, how to reach the department.
+// The public front page: a walk through the department, what it does and who works there; then who
+// built HIS; and last, how to reach the department.
 // Registration, doctors and the contact form each show only where this server has their data.
 // Visitors see all of it without signing in.
 export default function HomePage() {
@@ -93,8 +90,6 @@ export default function HomePage() {
             </Suspense>
           </LandingDoctors>
         )}
-        <LandingRecord chart={<RecordChart patients={SAMPLE_RECORDS} />} />
-        <LandingBuilding />
         <LandingTeam />
         <LandingContact form={canWrite && <ContactForm />} />
         <LandingNight signIn={<SignInLink look="button" />} />

@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Doors } from "@/components/illustrations/Doors";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -44,6 +45,7 @@ export async function CalendarView({ searchParams }: CalendarViewProps) {
   const doctor = doctors.find((candidate) => candidate.id === doctorId);
   if (!doctor) notFound();
 
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
   const weekStart = parseWeek(params.week, today);
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));

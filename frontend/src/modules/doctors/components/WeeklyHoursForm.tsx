@@ -30,7 +30,7 @@ export function WeeklyHoursForm({ owner, hours, cancelHref }: WeeklyHoursFormPro
       onSubmit={submitWithoutReset(formAction)}
       noValidate
       aria-label={hours ? "Change these hours" : "Add hours"}
-      className="flex flex-col gap-4 rounded-[4px] bg-zebra p-4"
+      className="flex flex-col gap-4 rounded-[4px] bg-zebra p-4 lg:flex-1"
     >
       <p className="font-display text-xl font-bold">{hours ? `Change ${DAY_LABELS[hours.dayOfWeek]}, ${hours.startTime} to ${hours.endTime}` : "Add hours"}</p>
       <div className="grid gap-x-4 gap-y-4 sm:grid-cols-3">
@@ -59,7 +59,8 @@ export function WeeklyHoursForm({ owner, hours, cancelHref }: WeeklyHoursFormPro
         </FormField>
       </div>
       {state.formError && <ErrorMessage boxed>{state.formError}</ErrorMessage>}
-      <div className="flex flex-wrap gap-3">
+      {/* mt-auto: on wide screens the card is as tall as the calendar card beside it, buttons on the same line. */}
+      <div className="mt-auto flex flex-wrap gap-3">
         <Button type="submit" disabled={isPending}>
           {isPending ? "Saving…" : hours ? "Save hours" : "Add hours"}
         </Button>

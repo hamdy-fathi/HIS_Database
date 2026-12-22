@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { API_URL, apiFetch, fetchEveryPage, readApiError, toFormFieldErrors } from "@/lib/api-client";
+import { apiFetch, fetchEveryPage, readApiError, toApiPhotoUrl, toFormFieldErrors } from "@/lib/api-client";
 import { findUser, getMockDatabase, getMockFileUrl } from "@/mocks/database";
 import { saveMockEmployee } from "@/mocks/employees";
 import { isMockMode } from "@/mocks/mode";
@@ -33,18 +33,13 @@ export type DoctorSaveResult = { doctorId: number; errors: null } | { doctorId: 
 // null: saved. Otherwise the problems to show: under a field, or for the whole form.
 export type HoursSaveProblem = { errors: HoursFieldErrors; formError: string | null } | null;
 
-function toPhotoUrl(photoUrl: string | null): string | null {
-  // The API returns a path; the <img> loads it straight from the API (doctors' photos are public).
-  return photoUrl ? `${API_URL}${photoUrl}` : null;
-}
-
 function toDoctor(doctor: DoctorPublicRead): Doctor {
   return {
     id: doctor.id,
     fullName: doctor.full_name,
     specialty: doctor.specialty,
     bio: doctor.bio,
-    photoUrl: toPhotoUrl(doctor.photo_url),
+    photoUrl: toApiPhotoUrl(doctor.photo_url),
   };
 }
 

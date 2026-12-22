@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -32,6 +33,7 @@ export async function OwnScheduleView({ searchParams }: OwnScheduleViewProps) {
   const { sessionsPerWeek, durationMinutes, endDate } = decision;
   if (sessionsPerWeek === null || durationMinutes === null || endDate === null) notFound(); // never for dialysis
 
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
   const yearAhead = addDays(today, MAX_BOOKING_DAYS_AHEAD);
   return (

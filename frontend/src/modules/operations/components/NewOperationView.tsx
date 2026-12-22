@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { addDays, getHospitalDate } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
@@ -30,6 +31,7 @@ export async function NewOperationView({ searchParams }: NewOperationViewProps) 
       ? { href: "/operations", label: "Back to operations" }
       : { href: "/patients", label: "Back to patients" }; // the API has no operations list
   const chosen = patient && { id: patient.id, fullName: patient.fullName };
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
 
   return (

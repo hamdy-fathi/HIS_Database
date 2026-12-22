@@ -20,7 +20,6 @@ type SessionFormProps = {
   session: DialysisSession;
   machines: DialysisMachine[] | null; // null: no choice, the API uses one machine for every session
   statuses: SessionStatus[]; // what can be recorded; with one, the form records only that (the API: completed)
-  canBeCompleted: boolean; // false for a session on a later day
   cancelHref: string;
   lastSession: React.ReactNode; // the readings to compare the new ones with
 };
@@ -41,11 +40,11 @@ const fieldLabels = {
 
 // Records one dialysis session. A session still waiting opens on "Completed", with the planned
 // times filled in, because that is what is usually recorded.
-export function SessionForm({ session, machines, statuses, canBeCompleted, cancelHref, lastSession }: SessionFormProps) {
+export function SessionForm({ session, machines, statuses, cancelHref, lastSession }: SessionFormProps) {
   const [{ errors }, formAction, isPending] = useActionState(recordSessionAction.bind(null, session.id, session.sessionDate), {
     errors: {},
   });
-  const [status, setStatus] = useState(session.status === "scheduled" && canBeCompleted ? "completed" : session.status);
+  const [status, setStatus] = useState(session.status === "scheduled" ? "completed" : session.status);
 
   return (
     <form action={formAction} onSubmit={submitWithoutReset(formAction)} noValidate className="flex animate-rise flex-col gap-7">
@@ -66,7 +65,7 @@ export function SessionForm({ session, machines, statuses, canBeCompleted, cance
           ) : (
             <>
               <input type="hidden" name="status" value={statuses[0]} />
-              {/* A refusal about the whole session (it ends in the future…) has no field of its own. */}
+              {/* A refusal about the whole session (it ends before it starts…) has no field of its own. */}
               {errors.status && (
                 <ErrorMessage id="status" boxed>
                   {errors.status}

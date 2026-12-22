@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { addDays, getHospitalDate } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
@@ -17,6 +18,7 @@ export async function BookingView({ searchParams }: BookingViewProps) {
   const params = await searchParams;
   const patientId = parseId(params.patient);
   const [patient, doctors] = await Promise.all([patientId ? getPatientById(patientId) : null, getDoctors()]);
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
 
   const backLink = patient

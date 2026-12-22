@@ -906,7 +906,7 @@ Every list: `?page=1&page_size=10` (`page` 1–1,000,000, `page_size` 1–100), 
 | URL | One item |
 | --- | --- |
 | `/patients/me` | the patient object (section 6); `photo_url` is `/patients/me/photo?v=…` |
-| `/patients/me/appointments` | `id, type, status, doctor_id, doctor_name, patient_id, patient_name, scheduled_at, ends_at, follow_up_of_id, outcome, notes, price_paid (EGP), booked_at` |
+| `/patients/me/appointments` | `id, type, status, doctor_id, doctor_name, patient_id, patient_name, patient_photo_url, scheduled_at, ends_at, follow_up_of_id, outcome, notes, price_paid (EGP), booked_at` |
 | `/patients/me/decisions` | `id, appointment_id, doctor_id, doctor_name, decision_type, sessions_per_week, duration_minutes, end_date, operation_name, notes, created_at` |
 | `/patients/me/dialysis-schedules` | the schedule object (§16); **the active one first**, then the newest |
 | `/patients/me/dialysis-sessions` | `id, schedule_id, session_date, status, doctor_id, doctor_name, machine_id, started_at, ended_at, pre_weight_kg, post_weight_kg (kg), pre_bp_systolic, pre_bp_diastolic, post_bp_systolic, post_bp_diastolic (mmHg), fluid_removed_ml (mL), notes` |
@@ -1175,6 +1175,7 @@ is replaced by their own.
     "doctor_name": "Dina Adel",
     "patient_id": 12,
     "patient_name": "Mariam Nabil",
+    "patient_photo_url": "/patients/12/photo?v=3f9c2a",
     "scheduled_at": "2026-12-23T09:00:00+02:00",
     "ends_at": "2026-12-23T09:30:00+02:00",
     "follow_up_of_id": null,
@@ -1188,6 +1189,8 @@ is replaced by their own.
 
 `type`: `consultation` or `follow_up`. `status`: `booked`, `completed` or `cancelled`.
 `patient_id` and `patient_name` are `null` if the patient's record was deleted (the visit stays).
+`patient_photo_url` is the patient's photo for staff (`GET /patients/{id}/photo`; put the API address in
+front), or `null` when they have none.
 
 | Fail | When |
 | --- | --- |
@@ -1304,6 +1307,11 @@ Sorted by date, then start time. Each session: `id, schedule_id, patient_id, pat
 doctor_id, doctor_name, machine_id, started_at, ended_at, pre_weight_kg, post_weight_kg, pre_bp_systolic,
 pre_bp_diastolic, post_bp_systolic, post_bp_diastolic, fluid_removed_ml, notes`. `to` before `from`: **422**
 `'to' must be the same day as 'from' or later`.
+
+A scheduled session can be **completed, marked missed or cancelled at any time**, also before its start
+(a demo needs no waiting): `POST /dialysis-sessions/{id}/complete`, `/missed`, `/cancel`. `complete` still
+needs `started_at` on the session's own day and `ended_at` after it (else **422**). A session that is no
+longer scheduled can't change (**409**).
 
 ### Operations: list, one, rename, remove a team doctor
 

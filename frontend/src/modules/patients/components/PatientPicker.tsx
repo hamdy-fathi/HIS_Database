@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { searchPatientsAction } from "@/modules/patients/actions";
 import { PatientIdentity } from "@/modules/patients/components/PatientIdentity";
-import type { PatientSearchResult, PatientSummary } from "@/modules/patients/types";
+import type { PatientSummary, PatientWithPhoto } from "@/modules/patients/types";
 
 type PatientPickerProps = {
   chosen: PatientSummary | null; // already known, e.g. opened from the patient's profile
@@ -18,14 +18,14 @@ type PatientPickerProps = {
 
 // Finds the patient a form is about, by name or ID, and sends their ID as "patientId".
 export function PatientPicker({ chosen: initiallyChosen, isFixed = false, error, onChoose }: PatientPickerProps) {
-  const [chosen, setChosenPatient] = useState<PatientSummary | PatientSearchResult | null>(initiallyChosen);
+  const [chosen, setChosenPatient] = useState<PatientSummary | PatientWithPhoto | null>(initiallyChosen);
 
-  function setChosen(patient: PatientSummary | PatientSearchResult | null) {
+  function setChosen(patient: PatientSummary | PatientWithPhoto | null) {
     setChosenPatient(patient);
     onChoose?.(patient?.id ?? null);
   }
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ patients: PatientSearchResult[]; total: number } | null>(null);
+  const [results, setResults] = useState<{ patients: PatientWithPhoto[]; total: number } | null>(null);
 
   // Waits for a short pause in the typing, and drops an answer that a newer search has overtaken.
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { PageColumns } from "@/components/ui/PageColumns";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -20,6 +21,7 @@ export async function OwnVisitView({ searchParams }: OwnVisitViewProps) {
   const params = await searchParams;
   const moveId = parseId(params.move);
   const [doctors, visits] = await Promise.all([moveId ? [] : getDoctors(), moveId ? getUpcomingVisits() : []]);
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
   const lastDay = addDays(today, MAX_BOOKING_DAYS_AHEAD);
 

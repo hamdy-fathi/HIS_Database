@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { addDays, getHospitalDate } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
@@ -25,6 +26,7 @@ export async function NewScheduleView({ searchParams }: NewScheduleViewProps) {
     patientId ? getPatientById(patientId) : null,
     isMockMode ? getDoctors() : [],
   ]);
+  await io(); // "now" belongs to this request, not to a prerender
   const today = getHospitalDate(new Date());
   const defaultDays = getUsualDays(today);
   const backLink = patient

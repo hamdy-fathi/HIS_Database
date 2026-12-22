@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { FormColumns } from "@/components/ui/FormColumns";
 import { Notice } from "@/components/ui/Notice";
@@ -43,6 +44,7 @@ export async function EditOperationView({ params }: EditOperationViewProps) {
   }
 
   const [user, doctors] = await Promise.all([getCurrentUser(), getDoctors()]);
+  await io(); // "now" belongs to this request, not to a prerender
   const now = new Date().toISOString();
   const today = getHospitalDate(now);
   const changes = getOperationChanges(user, operation, now);
@@ -72,7 +74,6 @@ export async function EditOperationView({ params }: EditOperationViewProps) {
               <OperationResultForm
                 operationId={operation.id}
                 patientId={operation.patient.id}
-                hasStarted={operation.scheduledAt <= now}
                 cancelHref={operationUrl}
               />
             )}

@@ -24,7 +24,6 @@ function checkDate(date: string, status: OperationStatus): string | undefined {
   if (!isRealIsoDate(date)) return "Choose the date.";
   const today = getHospitalDate(new Date());
   if (status === "scheduled" && date < today) return "This date has passed. Choose a later one, or change the status.";
-  if (status === "completed" && date > today) return "A completed operation can't be in the future.";
 }
 
 export function readOperationForm(formData: FormData): { input: OperationInput; errors: OperationFieldErrors } {
@@ -151,14 +150,14 @@ export function readRenameOperationForm(formData: FormData): { name: string; err
   return { name, errors: keepErrors<"name">({ name: name.length >= 2 ? undefined : "Write the name of the operation." }) };
 }
 
-export type RescheduleOperationField = "date" | "time";
-export type RescheduleOperationFieldErrors = Partial<Record<RescheduleOperationField, string>>;
+export type OperationTimeField = "date" | "time";
+export type OperationTimeFieldErrors = Partial<Record<OperationTimeField, string>>;
 
-// The API's move of an operation: the same time rules as booking one.
-export function readRescheduleOperationForm(formData: FormData): {
+// A form that only picks an operation's time: moving one, or the patient booking their own.
+export function readOperationTimeForm(formData: FormData): {
   scheduledAt: string;
-  errors: RescheduleOperationFieldErrors;
+  errors: OperationTimeFieldErrors;
 } {
   const { scheduledAt, errors } = readOperationTime(formData);
-  return { scheduledAt, errors: keepErrors<RescheduleOperationField>(errors) };
+  return { scheduledAt, errors: keepErrors<OperationTimeField>(errors) };
 }

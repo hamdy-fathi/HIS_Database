@@ -427,8 +427,7 @@ export async function endSchedule(scheduleId: number): Promise<ApiRefusal | null
 }
 
 // What happened at a session. The API changes only a scheduled session, with one endpoint for each
-// result: complete (once it has started, with the readings), missed (once it has started) or cancel
-// (before it starts). The machine is the API's own.
+// result, at any time: complete (with the readings), missed or cancel. The machine is the API's own.
 export async function recordSession(sessionId: number, input: SessionInput): Promise<ApiRefusal | null> {
   if (!isMockMode) {
     const path = `/dialysis-sessions/${sessionId}`;

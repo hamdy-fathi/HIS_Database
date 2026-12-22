@@ -4,12 +4,11 @@ import { useActionState, useState } from "react";
 import { FormActions } from "@/components/ui/FormActions";
 import { FormColumns } from "@/components/ui/FormColumns";
 import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
-import { FormField } from "@/components/ui/FormField";
-import { Input } from "@/components/ui/Input";
 import { Notice } from "@/components/ui/Notice";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { DecisionPicker } from "@/modules/appointments/components/DecisionPicker";
 import { createOperationFromDecisionAction } from "@/modules/operations/actions";
+import { OPERATION_TIME_LABELS, OperationTimeFields } from "@/modules/operations/components/OperationTimeFields";
 import { PatientPicker } from "@/modules/patients/components/PatientPicker";
 import type { PatientSummary } from "@/modules/patients/types";
 
@@ -24,8 +23,7 @@ type DecisionOperationFormProps = {
 const fieldLabels = {
   patientId: "Patient",
   decisionId: "Doctor's decision",
-  date: "Date",
-  time: "Start time",
+  ...OPERATION_TIME_LABELS,
 };
 
 // The API's operation: the time for a doctor's operation decision. The decision already names the
@@ -48,12 +46,7 @@ export function DecisionOperationForm({ patient, decisionId, today, lastDay, can
           </Notice>
         </div>
         <div className="grid content-start gap-x-6 gap-y-5 sm:grid-cols-2">
-          <FormField name="date" label={fieldLabels.date} error={errors.date}>
-            <Input name="date" type="date" min={today} max={lastDay} required />
-          </FormField>
-          <FormField name="time" label={fieldLabels.time} error={errors.time}>
-            <Input name="time" type="time" defaultValue="09:00" required />
-          </FormField>
+          <OperationTimeFields today={today} lastDay={lastDay} errors={errors} />
           <FormActions submitLabel="Book operation" pendingLabel="Booking…" isPending={isPending} cancelHref={cancelHref} className="pt-2 sm:col-span-2" />
         </div>
       </FormColumns>

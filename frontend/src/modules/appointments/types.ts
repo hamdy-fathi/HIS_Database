@@ -1,5 +1,5 @@
 import type { DoctorSummary } from "@/modules/doctors/types";
-import type { PatientSummary } from "@/modules/patients/types";
+import type { PatientWithPhoto } from "@/modules/patients/types";
 
 export const APPOINTMENT_STATUSES = ["booked", "completed", "cancelled"] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
@@ -8,7 +8,7 @@ export type AppointmentType = "consultation" | "follow_up";
 // One visit, as GET /appointments returns it (AppointmentRead).
 export type Appointment = {
   id: number;
-  patient: PatientSummary | null; // null: the patient's record was deleted; the visit stays
+  patient: PatientWithPhoto | null; // null: the patient's record was deleted; the visit stays
   doctor: DoctorSummary;
   followUpOfId: number | null; // the original visit
   scheduledAt: string; // timestamp
