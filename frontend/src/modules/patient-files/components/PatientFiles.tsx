@@ -2,19 +2,17 @@ import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { Icon } from "@/components/ui/Icon";
 import { formatDate, getHospitalDate } from "@/lib/dates";
 import { deletePatientFileAction } from "@/modules/patient-files/actions";
-import { getPatientFiles } from "@/modules/patient-files/api";
 import { FileUploadForm } from "@/modules/patient-files/components/FileUploadForm";
-import { FILE_KIND_LABELS } from "@/modules/patient-files/types";
+import { FILE_KIND_LABELS, type PatientFile } from "@/modules/patient-files/types";
 
 type PatientFilesProps = {
   patientId: number;
-  canEdit: boolean; // patients read their files; staff also add and delete them
+  files: PatientFile[]; // newest first
+  canEdit: boolean; // patients read their files; staff also add and delete them (mock mode only)
 };
 
-// Scans, reports and referrals, newest first. A file opens in a new tab.
-export async function PatientFiles({ patientId, canEdit }: PatientFilesProps) {
-  const files = await getPatientFiles(patientId);
-
+// Scans, reports and referrals, newest first. A file opens in a new tab, or downloads.
+export function PatientFiles({ patientId, files, canEdit }: PatientFilesProps) {
   return (
     <section id="files" aria-labelledby="files-title" className="flex scroll-mt-6 flex-col gap-4">
       <h2 id="files-title" className="font-display text-3xl font-bold">

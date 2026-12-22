@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { addMinutesToTime, formatDate, getHospitalDate, getHospitalTime, getMinutesBetween, getWeekdayName } from "@/lib/dates";
 import { cn } from "@/lib/cn";
-import { CalendarSyncTag } from "@/modules/appointments/components/CalendarSyncTag";
 import { STATUS_LABELS } from "@/modules/appointments/labels";
 import { getAppointmentUrl } from "@/modules/appointments/list-url";
 import type { Appointment } from "@/modules/appointments/types";
@@ -17,7 +16,7 @@ const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 
 // The week on wide screens: a column per day, a row per quarter of an hour, each visit as tall as
 // it is long. The hours stretch when a visit falls outside 9 to 15. Cancelled visits are not on the
-// grid, because their time is free again: the sync panel below lists them.
+// grid, because their time is free again.
 export function WeekGrid({ days, appointments, today }: WeekGridProps) {
   const visits = appointments.filter((visit) => visit.status !== "cancelled");
   const starts = visits.map((visit) => toMinutes(getHospitalTime(visit.scheduledAt)));
@@ -77,13 +76,10 @@ export function WeekGrid({ days, appointments, today }: WeekGridProps) {
             )}
           >
             <span className="truncate font-semibold">
-              {getHospitalTime(visit.scheduledAt)} {visit.patient.fullName}
+              {getHospitalTime(visit.scheduledAt)} {visit.patient?.fullName ?? "Deleted patient record"}
             </span>
             {minutes > STEP && (
-              <span className="flex items-center justify-between gap-2">
-                <span className="truncate">{visit.isOverdue ? "Needs outcome" : STATUS_LABELS[visit.status]}</span>
-                <CalendarSyncTag sync={visit.calendarSync} compact />
-              </span>
+              <span className="truncate">{visit.isOverdue ? "Needs outcome" : STATUS_LABELS[visit.status]}</span>
             )}
           </Link>
         );

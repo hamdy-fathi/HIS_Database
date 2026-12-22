@@ -7,10 +7,12 @@ import { StatusTag } from "@/components/ui/StatusTag";
 import { StatusToast } from "@/components/ui/StatusToast";
 import { formatDateTime } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
-import { getInquiryById } from "@/modules/inquiries/api";
-import { InquiryReply } from "@/modules/inquiries/components/InquiryReply";
-import { InquirySteps } from "@/modules/inquiries/components/InquirySteps";
-import { getInquiriesUrl, getInquiryUrl, getMailto, INQUIRY_STATUS_LABELS, INQUIRY_STATUS_TONES } from "@/modules/inquiries/labels";
+import { isMockMode } from "@/mocks/mode";
+import { getInquiryById } from "@/modules/contact-inquiries/api";
+import { InquiryEmailPanel } from "@/modules/contact-inquiries/components/InquiryEmailPanel";
+import { InquiryReply } from "@/modules/contact-inquiries/components/InquiryReply";
+import { InquirySteps } from "@/modules/contact-inquiries/components/InquirySteps";
+import { getInquiriesUrl, getInquiryUrl, getMailto, INQUIRY_STATUS_LABELS, INQUIRY_STATUS_TONES } from "@/modules/contact-inquiries/labels";
 
 type InquiryViewProps = {
   params: Promise<{ id: string }>;
@@ -70,7 +72,8 @@ export async function InquiryView({ params, searchParams }: InquiryViewProps) {
           />
           <InquirySteps inquiry={inquiry} />
         </Board>
-        <InquiryReply inquiry={inquiry} />
+        {/* Only the made-up data keeps replies; on the real API the answer is written in an email. */}
+        {isMockMode ? <InquiryReply inquiry={inquiry} /> : <InquiryEmailPanel inquiry={inquiry} />}
       </FormColumns>
       {message && <StatusToast dismissHref={getInquiryUrl(inquiry.id)}>{message}</StatusToast>}
     </>

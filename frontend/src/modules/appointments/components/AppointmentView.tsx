@@ -10,8 +10,6 @@ import { parseId } from "@/lib/form-data";
 import { getAppointmentById, getFollowUps } from "@/modules/appointments/api";
 import { AppointmentNextSteps } from "@/modules/appointments/components/AppointmentNextSteps";
 import { AppointmentStatusTag } from "@/modules/appointments/components/AppointmentStatusTag";
-import { CalendarSyncNote } from "@/modules/appointments/components/CalendarSyncNote";
-import { CalendarSyncTag } from "@/modules/appointments/components/CalendarSyncTag";
 import { TYPE_LABELS } from "@/modules/appointments/labels";
 import { getAppointmentUrl } from "@/modules/appointments/list-url";
 import { formatDoctorName } from "@/modules/doctors/types";
@@ -27,6 +25,7 @@ const DONE_MESSAGES: Record<string, string> = {
   moved: "Visit moved to its new time.",
   cancelled: "Visit cancelled.",
   completed: "Visit completed and added to the patient's history.",
+  decided: "Decision saved in the patient's history.",
 };
 
 // One visit: who, when and with whom across the board, what came of it, and below it what can be
@@ -52,7 +51,14 @@ export async function AppointmentView({ params, searchParams }: AppointmentViewP
         description={<AppointmentStatusTag appointment={appointment} />}
       />
       <Board className="grid animate-rise gap-x-10 gap-y-7 sm:p-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
-        <PatientIdentity patient={appointment.patient} isLinked />
+        {appointment.patient ? (
+          <PatientIdentity patient={appointment.patient} isLinked />
+        ) : (
+          <p className="font-display text-2xl leading-tight font-bold">
+            Deleted patient record
+            <span className="mt-1 block font-sans text-base font-normal text-muted">The visit stays on file without the patient.</span>
+          </p>
+        )}
         <DetailGrid
           details={[
             { label: "When", value: formatDateTime(appointment.scheduledAt) },
@@ -89,15 +95,14 @@ export async function AppointmentView({ params, searchParams }: AppointmentViewP
                   },
                 ]
               : []),
-            { label: "Booked by", value: appointment.bookedByName },
-            { label: "Calendar", value: <CalendarSyncTag sync={appointment.calendarSync} /> },
+            { label: "Booked on", value: formatDateTime(appointment.bookedAt) },
+            ...(appointment.pricePaid ? [{ label: "Paid", value: `${appointment.pricePaid} EGP` }] : []),
           ]}
         />
         {appointment.notes && <BoardSection title="Notes">{appointment.notes}</BoardSection>}
         {appointment.outcome && <BoardSection title="Outcome">{appointment.outcome}</BoardSection>}
       </Board>
       <AppointmentNextSteps appointment={appointment} />
-      <CalendarSyncNote className="mt-9" />
       {message && <StatusToast dismissHref={getAppointmentUrl(appointment.id)}>{message}</StatusToast>}
     </>
   );

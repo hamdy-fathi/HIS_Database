@@ -2,7 +2,8 @@ import { findUser, getMockDatabase, getMockFileUrl, getNextId, storeMockFile } f
 import { getCurrentUser } from "@/modules/auth/api";
 import type { FileKind, PatientFile } from "@/modules/patient-files/types";
 
-// Newest first. Phase 2: GET /patients/{id}/files.
+// Newest first. Mock mode only: the API lets staff neither list nor upload files (a patient lists
+// their own with getMyFiles in the patients module).
 export async function getPatientFiles(patientId: number): Promise<PatientFile[]> {
   return getMockDatabase()
     .patient_files.filter((row) => row.patient_id === patientId)
@@ -18,7 +19,7 @@ export async function getPatientFiles(patientId: number): Promise<PatientFile[]>
     }));
 }
 
-// Phase 2: POST /patients/{id}/files.
+// Mock mode only.
 export async function uploadPatientFile(patientId: number, file: File, kind: FileKind): Promise<void> {
   const uploader = await getCurrentUser();
   const database = getMockDatabase();
@@ -34,7 +35,7 @@ export async function uploadPatientFile(patientId: number, file: File, kind: Fil
   });
 }
 
-// A file that is already gone counts as deleted. Phase 2: DELETE /patients/{id}/files/{file_id}.
+// A file that is already gone counts as deleted. Mock mode only.
 export async function deletePatientFile(patientId: number, fileId: number): Promise<void> {
   const database = getMockDatabase();
   const file = database.patient_files.find((row) => row.id === fileId && row.patient_id === patientId);

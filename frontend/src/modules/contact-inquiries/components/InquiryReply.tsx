@@ -7,10 +7,10 @@ import { Notice } from "@/components/ui/Notice";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatDateTime } from "@/lib/dates";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
-import { saveReplyAction } from "@/modules/inquiries/actions";
-import { getReplyMailto } from "@/modules/inquiries/labels";
-import type { Inquiry } from "@/modules/inquiries/types";
-import { MAX_MESSAGE_LENGTH } from "@/modules/inquiries/validation";
+import { saveReplyAction } from "@/modules/contact-inquiries/actions";
+import { getReplyMailto } from "@/modules/contact-inquiries/labels";
+import type { Inquiry } from "@/modules/contact-inquiries/types";
+import { MESSAGE_MAX_LENGTH } from "@/modules/contact-inquiries/validation";
 
 type InquiryReplyProps = {
   inquiry: Inquiry;
@@ -72,7 +72,7 @@ export function InquiryReply({ inquiry }: InquiryReplyProps) {
         error={state.error ?? undefined}
         className="flex-1"
       >
-        <Textarea name="reply" defaultValue={state.reply} required maxLength={MAX_MESSAGE_LENGTH} rows={7} className="flex-1" />
+        <Textarea name="reply" defaultValue={state.reply} required maxLength={MESSAGE_MAX_LENGTH} rows={7} className="flex-1" />
       </FormField>
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={isPending}>

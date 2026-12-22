@@ -21,7 +21,7 @@ function toOperation(row: OperationRow): Operation {
         const user = findUser(member.doctor_id);
         const specialty = database.doctors.find((doctor) => doctor.user_id === user.id)?.specialty ?? "";
         return {
-          doctor: { id: user.id, fullName: user.full_name, sex: user.sex, specialty, photoUrl: getMockFileUrl(user.photo_key) },
+          doctor: { id: user.id, fullName: user.full_name, specialty, photoUrl: getMockFileUrl(user.photo_key) },
           role: member.team_role,
         };
       }),

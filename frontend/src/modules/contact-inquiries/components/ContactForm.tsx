@@ -1,56 +1,64 @@
-"use client"; // needs useActionState to show the problems, and the thank-you once the message is sent
+"use client"; // shows problems next to the fields, then that the message was sent
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
+import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
+import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { sendContactInquiryAction, type ContactFormState } from "@/modules/contact-inquiries/actions";
-import { EMPTY_CONTACT_INQUIRY } from "@/modules/contact-inquiries/types";
-import { MESSAGE_MAX_LENGTH, MESSAGE_MIN_LENGTH } from "@/modules/contact-inquiries/validation";
+import { MESSAGE_MAX_LENGTH } from "@/modules/contact-inquiries/validation";
 
-const initialState: ContactFormState = { values: EMPTY_CONTACT_INQUIRY, errors: {}, formError: null, sentBy: null };
+const fieldLabels = { fullName: "Your name", email: "Email", phone: "Phone", message: "Your question" };
+const initialState: ContactFormState = { errors: {}, formError: null, sentTo: null };
 
-// The public contact form on the landing page: visitors write to the front desk without signing in.
-// After an action React resets the form to its defaultValues, so they come from `state`: a problem
-// keeps what the visitor typed, and a sent message empties the form. noValidate: the server's
-// messages are shown under each field instead of the browser's bubbles.
+// The public contact form on the landing page: visitors write to reception without signing in.
+// noValidate: the server's messages show under each field instead of the browser's bubbles.
 export function ContactForm() {
-  const [state, formAction, isPending] = useActionState(sendContactInquiryAction, initialState);
+  const [{ errors, formError, sentTo }, formAction, isPending] = useActionState(sendContactInquiryAction, initialState);
+  const sentRef = useRef<HTMLDivElement>(null);
+
+  // The button that had the focus is gone, so the focus moves to what replaced the form.
+  useEffect(() => {
+    if (sentTo) sentRef.current?.focus();
+  }, [sentTo]);
+
+  if (sentTo) {
+    return (
+      <div ref={sentRef} tabIndex={-1} role="status" className="animate-rise focus:outline-none">
+        <p className="font-display text-4xl font-bold">Message sent</p>
+        <p className="mt-3 max-w-[45ch] wrap-anywhere">Reception will answer to {sentTo}. If it is urgent, please call instead.</p>
+      </div>
+    );
+  }
 
   return (
-    <form action={formAction} noValidate aria-busy={isPending} className="flex flex-col gap-6">
+    <form action={formAction} onSubmit={submitWithoutReset(formAction)} noValidate className="flex flex-col gap-5">
+      <FormErrorSummary errors={errors} labels={fieldLabels} purpose="to send your message" />
+      <FormField name="fullName" label={fieldLabels.fullName} error={errors.fullName}>
+        <Input name="fullName" required maxLength={150} autoComplete="name" />
+      </FormField>
       <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-        <FormField name="fullName" label="Your name" error={state.errors.fullName} className="sm:col-span-2">
-          <Input name="fullName" defaultValue={state.values.fullName} autoComplete="name" maxLength={150} required />
+        <FormField name="email" label={fieldLabels.email} error={errors.email}>
+          <Input name="email" type="email" required maxLength={254} autoComplete="email" />
         </FormField>
-        <FormField name="email" label="Email" hint="The desk replies here." error={state.errors.email}>
-          <Input name="email" type="email" defaultValue={state.values.email} autoComplete="email" maxLength={254} required />
-        </FormField>
-        <FormField name="phone" label="Phone" optional hint="If you'd like a call back." error={state.errors.phone}>
-          <Input name="phone" type="tel" defaultValue={state.values.phone ?? ""} autoComplete="tel" />
-        </FormField>
-        <FormField
-          name="message"
-          label="Your message"
-          hint={`At least ${MESSAGE_MIN_LENGTH} characters.`}
-          error={state.errors.message}
-          className="sm:col-span-2"
-        >
-          <Textarea name="message" rows={6} defaultValue={state.values.message} maxLength={MESSAGE_MAX_LENGTH} required />
+        <FormField name="phone" label={fieldLabels.phone} optional error={errors.phone}>
+          <Input name="phone" type="tel" autoComplete="tel" />
         </FormField>
       </div>
-
+      <FormField
+        name="message"
+        label={fieldLabels.message}
+        hint="Please leave out medical details. A doctor will ask for them at your visit."
+        error={errors.message}
+      >
+        <Textarea name="message" required maxLength={MESSAGE_MAX_LENGTH} />
+      </FormField>
       {/* Next to the button, where the visitor is looking after they click it. */}
-      {state.formError && <ErrorMessage boxed>{state.formError}</ErrorMessage>}
-      {state.sentBy && (
-        <p role="status" className="animate-rise rounded-[4px] bg-highlight px-4 py-3 font-semibold text-ink">
-          Thank you, {state.sentBy}. Your message is at the front desk.
-        </p>
-      )}
-
-      <Button type="submit" size="large" disabled={isPending} className="max-sm:w-full sm:self-start">
+      {formError && <ErrorMessage boxed>{formError}</ErrorMessage>}
+      <Button type="submit" size="large" disabled={isPending} className="self-start">
         {isPending ? "Sending…" : "Send message"}
       </Button>
     </form>

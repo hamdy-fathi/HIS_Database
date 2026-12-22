@@ -1,181 +1,210 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { forbidden, redirect } from "next/navigation";
+import { forbidden, notFound, redirect } from "next/navigation";
 import type { ConfirmState } from "@/components/ui/ConfirmButton";
-import { addMinutes, getHospitalDate, isRealIsoDate, toTimestamp } from "@/lib/dates";
-import { readText } from "@/lib/form-data";
+import { toFormFieldErrors } from "@/lib/api-client";
+import { getHospitalDate, isRealIsoDate } from "@/lib/dates";
 import {
+  addDecision,
   bookAppointment,
+  bookFollowUp,
   cancelAppointment,
   completeAppointment,
   getAppointmentById,
-  getAvailability,
-  getBusyTimes,
+  getFreeDays,
   getUpcomingVisits,
   rescheduleAppointment,
-  SLOT_MINUTES,
-  type DoubleBooking,
+  VISIT_MINUTES,
+  type VisitError,
 } from "@/modules/appointments/api";
 import { getAppointmentUrl } from "@/modules/appointments/list-url";
-import type { BusyTime } from "@/modules/appointments/types";
+import type { FreeDay } from "@/modules/appointments/types";
 import {
   readBookingForm,
-  readOwnVisitForm,
-  readVisitTime,
-  validateOutcome,
-  type BookingFieldErrors,
-  type BookingValues,
-  type OwnVisitErrors,
-  type VisitTimeValues,
+  readCompletionForm,
+  readDecisionForm,
+  readVisitTimeForm,
+  type BookingErrors,
+  type CompletionErrors,
+  type CompletionValues,
+  type DecisionErrors,
+  type DecisionValues,
+  type VisitTimeErrors,
 } from "@/modules/appointments/validation";
-import { requireAccess } from "@/modules/auth/api";
-import { getDoctorById } from "@/modules/doctors/api";
-import { getPatientById } from "@/modules/patients/api";
+import { getCurrentUser, requireAccess } from "@/modules/auth/api";
+import { can } from "@/modules/auth/permissions";
+import type { User } from "@/modules/auth/types";
 
 // Every action checks the role itself: actions can be called directly, not only from our pages.
 // A visit shows on many screens (list, calendar, profiles, dashboard), so each change refreshes them all.
 
-function describeDoubleBooking(doctorName: string, { busy }: DoubleBooking): string {
-  return `Dr. ${doctorName} already has a visit from ${busy.start} to ${busy.end}. Choose another time.`;
+// The API's field names → the forms' field names. The API only names fields its request had, and
+// each request is built from one form, so a message always lands on a field of that form.
+const FORM_FIELDS: Record<string, string> = {
+  patient_id: "patientId",
+  doctor_id: "doctorId",
+  scheduled_at: "scheduledAt",
+  notes: "notes",
+  outcome: "outcome",
+  price_paid: "pricePaid",
+  sessions_per_week: "sessionsPerWeek",
+  duration_minutes: "durationMinutes",
+  end_date: "endDate",
+  operation_name: "operationName",
+};
+
+// A refused change, shown on the form: next to the field the API named, otherwise next to `field`
+// (409: the time was taken a moment ago, the visit has started, it is no longer booked…).
+function toFormErrors<Field extends string>(error: VisitError, field: Field): Partial<Record<Field, string>> {
+  const errors = toFormFieldErrors(error.fieldErrors, FORM_FIELDS) as Partial<Record<Field, string>>;
+  if (Object.keys(errors).length > 0) return errors;
+  return { [field]: Object.values(error.fieldErrors)[0] ?? error.message } as Partial<Record<Field, string>>;
 }
 
-export type BookingState = { errors: BookingFieldErrors; values: BookingValues };
+function finish(path: string): never {
+  revalidatePath("/", "layout");
+  redirect(path);
+}
 
-// Bound to the original visit for a follow-up: bookAppointmentAction.bind(null, followUpOfId)
-export async function bookAppointmentAction(
-  followUpOfId: number | null,
-  _state: BookingState,
-  formData: FormData,
-): Promise<BookingState> {
+// The visit, if this person may see it; a doctor may only close and carry on from their own.
+async function requireOwnVisit(appointmentId: number, user: User) {
+  const appointment = await getAppointmentById(appointmentId);
+  if (!appointment) notFound();
+  if (appointment.doctor.id !== user.id) forbidden();
+  return appointment;
+}
+
+// Reception and the admin move or cancel any booked visit, a doctor and a patient their own:
+// a visit they can't see is one they can't change.
+async function requireVisitChanger(appointmentId: number): Promise<User> {
+  const signedIn = await getCurrentUser();
+  const user = signedIn && can(signedIn, "bookOwnVisit") ? signedIn : await requireAccess("changeAppointments");
+  if (!(await getAppointmentById(appointmentId))) notFound();
+  return user;
+}
+
+export type BookingState = { errors: BookingErrors };
+
+export async function bookAppointmentAction(_state: BookingState, formData: FormData): Promise<BookingState> {
   await requireAccess("bookAppointments");
 
-  const { values, errors, input } = readBookingForm(formData, followUpOfId);
-  if (Object.keys(errors).length > 0) return { errors, values };
-
-  const [patient, doctor, original] = await Promise.all([
-    getPatientById(input.patientId),
-    getDoctorById(input.doctorId),
-    followUpOfId ? getAppointmentById(followUpOfId) : null,
-  ]);
-  if (!patient) return { errors: { patientId: "This patient is no longer on file. Choose again." }, values };
-  if (!doctor) return { errors: { doctorId: "This doctor is no longer on the list. Choose again." }, values };
-  if (original && original.patient.id !== patient.id) {
-    return { errors: { patientId: `This follow-up is for ${original.patient.fullName}.` }, values };
-  }
-
-  const result = await bookAppointment(input);
-  if ("busy" in result) return { errors: { time: describeDoubleBooking(doctor.fullName, result) }, values };
-
-  revalidatePath("/", "layout");
-  redirect(`${getAppointmentUrl(result.id)}?done=booked`);
-}
-
-export type OwnVisitState = { errors: OwnVisitErrors };
-
-// A patient books a consultation for themselves. The form only names a doctor and one of their free
-// half hours; who it is for comes from the session. The page may have been open for a while, so the
-// time is looked up again here, and bookAppointment refuses it if someone else is a moment faster.
-export async function bookOwnVisitAction(_state: OwnVisitState, formData: FormData): Promise<OwnVisitState> {
-  const patient = await requireAccess("bookOwnVisit");
-
-  const { values, errors } = readOwnVisitForm(formData);
+  const { errors, input } = readBookingForm(formData, true);
   if (Object.keys(errors).length > 0) return { errors };
 
-  const doctor = await getDoctorById(Number(values.doctorId));
-  if (!doctor) return { errors: { doctorId: "This doctor is no longer on the list. Choose again." } };
-
-  const scheduledAt = toTimestamp(values.date, values.time);
-  const endsAt = addMinutes(scheduledAt, SLOT_MINUTES);
-  const ownVisits = await getUpcomingVisits(patient.id);
-  if (ownVisits.some((visit) => visit.scheduledAt < endsAt && scheduledAt < visit.endsAt)) {
-    return { errors: { time: "You already have a visit at that time. Choose another one." } };
+  const { visitId, error } = await bookAppointment(input);
+  if (error) {
+    const field = error.status === 404 ? (error.message.includes("Patient") ? "patientId" : "doctorId") : "scheduledAt";
+    return { errors: toFormErrors<keyof BookingErrors>(error, field) };
   }
-
-  const days = await getAvailability(doctor.id);
-  const isOffered = days.some((day) => day.date === values.date && day.times.includes(values.time));
-  const result = isOffered
-    ? await bookAppointment({
-        patientId: patient.id,
-        doctorId: doctor.id,
-        scheduledAt,
-        endsAt,
-        type: "consultation",
-        notes: values.notes || null,
-        followUpOfId: null,
-      })
-    : null;
-  if (!result || "busy" in result) {
-    revalidatePath("/", "layout"); // the page shows the times that are still free
-    return { errors: { time: `${values.time} is no longer free. Choose another time.` } };
-  }
-
-  revalidatePath("/", "layout");
-  redirect(`/my-record?done=booked&visit=${result.id}`);
+  finish(`${getAppointmentUrl(visitId)}?done=booked`);
 }
 
-export type RescheduleState = { errors: BookingFieldErrors; values: VisitTimeValues };
+// A patient books a consultation for themselves: who it is for comes from the session.
+export async function bookOwnVisitAction(_state: BookingState, formData: FormData): Promise<BookingState> {
+  await requireAccess("bookOwnVisit");
+
+  const { errors, input } = readBookingForm(formData, false);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  // The API checks the doctor's day, not the patient's: two visits at once would be a mistake.
+  const start = new Date(input.scheduledAt).getTime();
+  const ownVisits = await getUpcomingVisits();
+  if (ownVisits.some((visit) => Math.abs(new Date(visit.scheduledAt).getTime() - start) < VISIT_MINUTES * 60_000)) {
+    return { errors: { scheduledAt: "You already have a visit at that time. Choose another one." } };
+  }
+
+  const { visitId, error } = await bookAppointment(input);
+  if (error) {
+    revalidatePath("/", "layout"); // the free times shown may be out of date
+    return { errors: toFormErrors<keyof BookingErrors>(error, error.status === 404 ? "doctorId" : "scheduledAt") };
+  }
+  finish(`/my-record?done=booked&visit=${visitId}`);
+}
+
+export type VisitTimeState = { errors: VisitTimeErrors };
 
 export async function rescheduleAppointmentAction(
   appointmentId: number,
-  _state: RescheduleState,
+  _state: VisitTimeState,
   formData: FormData,
-): Promise<RescheduleState> {
-  await requireAccess("bookAppointments");
+): Promise<VisitTimeState> {
+  const user = await requireVisitChanger(appointmentId);
 
-  const { values, errors, scheduledAt, endsAt } = readVisitTime(formData);
-  if (Object.keys(errors).length > 0) return { errors, values };
+  const { errors, input } = readVisitTimeForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
 
-  const appointment = await getAppointmentById(appointmentId);
-  if (appointment?.status !== "booked") {
-    return { errors: { date: "This visit is no longer booked, so it can't be moved." }, values };
-  }
-
-  const clash = await rescheduleAppointment(appointmentId, { scheduledAt, endsAt });
-  if (clash) return { errors: { time: describeDoubleBooking(appointment.doctor.fullName, clash) }, values };
-
-  revalidatePath("/", "layout");
-  redirect(`${getAppointmentUrl(appointmentId)}?done=moved`);
+  const { error } = await rescheduleAppointment(appointmentId, input.scheduledAt);
+  if (error) return { errors: toFormErrors<keyof VisitTimeErrors>(error, "scheduledAt") };
+  finish(user.role === "patient" ? `/my-record?done=moved&visit=${appointmentId}` : `${getAppointmentUrl(appointmentId)}?done=moved`);
 }
 
 export async function cancelAppointmentAction(appointmentId: number): Promise<ConfirmState> {
-  await requireAccess("bookAppointments");
+  const user = await requireVisitChanger(appointmentId);
 
-  const appointment = await getAppointmentById(appointmentId);
-  if (appointment?.status !== "booked") return { error: "This visit is no longer booked, so it can't be cancelled." };
-
-  await cancelAppointment(appointmentId);
-  revalidatePath("/", "layout");
-  redirect(`${getAppointmentUrl(appointmentId)}?done=cancelled`);
+  const { error } = await cancelAppointment(appointmentId);
+  if (error) return { error: error.message };
+  finish(user.role === "patient" ? "/my-record?done=cancelled" : `${getAppointmentUrl(appointmentId)}?done=cancelled`);
 }
 
-export type CompleteState = { error: string | null; outcome: string };
+export type CompleteState = { errors: CompletionErrors; values: CompletionValues };
 
-// Only the visit's own doctor writes its outcome, on the day of the visit or after it.
+// Only the visit's own doctor writes its outcome, once the visit has started.
 export async function completeAppointmentAction(
   appointmentId: number,
   _state: CompleteState,
   formData: FormData,
 ): Promise<CompleteState> {
   const user = await requireAccess("completeAppointments");
-  const appointment = await getAppointmentById(appointmentId);
-  if (appointment?.doctor.id !== user.id) forbidden();
+  await requireOwnVisit(appointmentId, user);
 
-  const outcome = readText(formData, "outcome");
-  if (appointment.status !== "booked") return { error: "This visit is no longer booked.", outcome };
-  if (getHospitalDate(appointment.scheduledAt) > getHospitalDate(new Date())) {
-    return { error: "This visit has not happened yet. You can complete it on the day.", outcome };
-  }
-  const error = validateOutcome(outcome);
-  if (error) return { error, outcome };
+  const { values, errors, input } = readCompletionForm(formData);
+  if (Object.keys(errors).length > 0) return { errors, values };
 
-  await completeAppointment(appointmentId, outcome);
-  revalidatePath("/", "layout");
-  redirect(`${getAppointmentUrl(appointmentId)}?done=completed`);
+  const { error } = await completeAppointment(appointmentId, input);
+  if (error) return { errors: toFormErrors<keyof CompletionErrors>(error, "outcome"), values };
+  finish(`${getAppointmentUrl(appointmentId)}?done=completed`);
 }
 
-// The booking form asks when the chosen doctor is taken, before anything is sent.
-export async function getBusyTimesAction(doctorId: number, date: string, exceptId?: number): Promise<BusyTime[]> {
-  await requireAccess("bookAppointments");
-  return isRealIsoDate(date) ? getBusyTimes(doctorId, date, exceptId) : [];
+// The doctor books the next visit of one of their completed visits, with themselves.
+export async function bookFollowUpAction(
+  appointmentId: number,
+  _state: VisitTimeState,
+  formData: FormData,
+): Promise<VisitTimeState> {
+  const user = await requireAccess("completeAppointments");
+  await requireOwnVisit(appointmentId, user);
+
+  const { errors, input } = readVisitTimeForm(formData);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const { visitId, error } = await bookFollowUp(appointmentId, input);
+  if (error) return { errors: toFormErrors<keyof VisitTimeErrors>(error, "scheduledAt") };
+  finish(`${getAppointmentUrl(visitId)}?done=booked`);
+}
+
+export type DecisionState = { errors: DecisionErrors; values: DecisionValues };
+
+// At the end of a completed visit the doctor decides on dialysis or an operation.
+export async function addDecisionAction(
+  appointmentId: number,
+  _state: DecisionState,
+  formData: FormData,
+): Promise<DecisionState> {
+  const user = await requireAccess("decideTreatment");
+  await requireOwnVisit(appointmentId, user);
+
+  const { values, errors, input } = readDecisionForm(formData, getHospitalDate(new Date()));
+  if (Object.keys(errors).length > 0) return { errors, values };
+
+  const { error } = await addDecision(appointmentId, input);
+  if (error) return { errors: toFormErrors<keyof DecisionErrors>(error, "decisionType"), values };
+  finish(`${getAppointmentUrl(appointmentId)}?done=decided`);
+}
+
+// The time pickers ask for a doctor's free times a week at a time, as the person browses.
+export async function getFreeWeekAction(doctorId: number, firstDay: string): Promise<FreeDay[]> {
+  const user = await getCurrentUser();
+  if (!user || !Number.isInteger(doctorId) || !isRealIsoDate(firstDay)) return [];
+  return getFreeDays(doctorId, firstDay, 7);
 }

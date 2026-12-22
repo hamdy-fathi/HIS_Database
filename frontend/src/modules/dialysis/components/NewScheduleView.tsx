@@ -34,7 +34,7 @@ export async function NewScheduleView({ searchParams }: NewScheduleViewProps) {
       <PageHeader backLink={backLink} title="Create dialysis schedule" />
       <ScheduleForm
         doctors={doctors}
-        patient={patient && { id: patient.id, fullName: patient.fullName, sex: patient.sex, photoUrl: patient.photoUrl }}
+        patient={patient && { id: patient.id, fullName: patient.fullName }}
         doctorId={user?.role === "doctor" ? user.id : null}
         today={today}
         defaultDays={SECOND_PATTERN.includes(weekday) ? SECOND_PATTERN : FIRST_PATTERN}

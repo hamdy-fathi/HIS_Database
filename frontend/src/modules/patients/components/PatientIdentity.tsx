@@ -5,7 +5,7 @@ import { getPatientUrl } from "@/modules/patients/list-url";
 import type { PatientSummary } from "@/modules/patients/types";
 
 type PatientIdentityProps = {
-  patient: PatientSummary;
+  patient: PatientSummary & { photoUrl?: string | null }; // without a photo, the initials show
   isLinked?: boolean; // the name opens the patient's profile
   detail?: React.ReactNode; // one line under the name
 };
@@ -15,7 +15,7 @@ type PatientIdentityProps = {
 export function PatientIdentity({ patient, isLinked = false, detail }: PatientIdentityProps) {
   return (
     <div className="flex min-w-0 items-center gap-4">
-      <PersonPhoto photoUrl={patient.photoUrl} name={patient.fullName} size="medium" />
+      <PersonPhoto photoUrl={patient.photoUrl ?? null} name={patient.fullName} size="medium" />
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         {isLinked ? (
           <Link

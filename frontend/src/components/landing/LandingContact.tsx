@@ -5,7 +5,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { contactDetails } from "@/config/contact";
 
 type LandingContactProps = {
-  form?: React.ReactNode; // the contact form (inquiries module), when messages can be received
+  form?: React.ReactNode; // the contact form (contact-inquiries module), when messages can be received
 };
 
 const lines: { icon: IconName; label: string; value: string; href?: string }[] = [

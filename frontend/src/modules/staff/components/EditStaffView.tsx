@@ -16,7 +16,7 @@ export async function EditStaffView({ params }: EditStaffViewProps) {
   return (
     <>
       <PageHeader backLink={{ href: "/staff", label: "Back to staff accounts" }} title="Edit staff account" />
-      <StaffForm staffId={staffId} values={values} />
+      <StaffForm staffId={staffId} values={values} cancelHref="/staff" />
     </>
   );
 }

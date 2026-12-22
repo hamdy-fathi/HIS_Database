@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ProtectedPage } from "@/modules/auth/components/ProtectedPage";
-import { InquiriesView } from "@/modules/inquiries/components/InquiriesView";
+import { InquiriesView } from "@/modules/contact-inquiries/components/InquiriesView";
 
 export const metadata: Metadata = { title: "Inquiries" };
 

@@ -1,5 +1,5 @@
-import type { DoctorSummary } from "@/modules/doctors/types";
-import type { PatientSummary } from "@/modules/patients/types";
+import type { DoctorCard } from "@/modules/doctors/types";
+import type { PatientCard } from "@/modules/patients/types";
 
 // Saturday first, like the hospital's week.
 export const DAYS_OF_WEEK = ["saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday"] as const;
@@ -10,8 +10,8 @@ export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
 export type DialysisSchedule = {
   id: number;
-  patient: PatientSummary;
-  doctor: DoctorSummary;
+  patient: PatientCard;
+  doctor: DoctorCard;
   days: DayOfWeek[];
   startTime: string; // hospital time, "08:00"
   durationMinutes: number;
@@ -46,8 +46,8 @@ export type SessionReadings = {
 export type DialysisSession = SessionReadings & {
   id: number;
   scheduleId: number | null;
-  patient: PatientSummary;
-  doctor: DoctorSummary;
+  patient: PatientCard;
+  doctor: DoctorCard;
   machine: DialysisMachine | null;
   sessionDate: string;
   plannedTime: string; // from the schedule

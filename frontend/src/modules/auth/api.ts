@@ -8,13 +8,15 @@ import {
   readApiError,
   readAuthCookies,
   REFRESH_COOKIE,
+  toFormFieldErrors,
 } from "@/lib/api-client";
 import { getMockUser, logInMockUser, logOutMockUser } from "@/mocks/auth";
 import { getMockDatabase, getNextId } from "@/mocks/database";
 import { isMockMode } from "@/mocks/mode";
 import { isAllowed, isAvailable, type Permission } from "@/modules/auth/permissions";
 import type { User, UserRole } from "@/modules/auth/types";
-import type { LoginFieldErrors, RegistrationErrors } from "@/modules/auth/validation";
+import type { LoginFieldErrors, PhoneCodeErrors, PhoneCodeField, RegistrationErrors } from "@/modules/auth/validation";
+import { PATIENT_FORM_FIELDS, toPatientFields } from "@/modules/patients/api";
 import type { PatientInput } from "@/modules/patients/types";
 
 // The API's user object (POST /auth/login, GET /auth/me).
@@ -36,11 +38,128 @@ export async function logIn(email: string, password: string): Promise<User | nul
   if (response.status === 401 || response.status === 422) return null;
   if (!response.ok) throw new Error((await readApiError(response)).message);
 
+  await keepAuthCookies(response);
+  return toUser(await response.json());
+}
+
+// The API signed someone in (login, sign-up, claim): give the browser the same cookies.
+async function keepAuthCookies(response: Response): Promise<void> {
   const cookieStore = await cookies();
   for (const cookie of readAuthCookies(response)) {
     cookieStore.set(cookie.name, cookie.value, { ...AUTH_COOKIE_OPTIONS, maxAge: cookie.maxAge });
   }
-  return toUser(await response.json());
+}
+
+async function dropAuthCookies(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(ACCESS_COOKIE);
+  cookieStore.delete(REFRESH_COOKIE);
+}
+
+async function postJson(path: string, body: object): Promise<Response> {
+  return apiFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+// API field name → form field name, for the forms that make or change a login.
+const LOGIN_FORM_FIELDS: Record<string, PhoneCodeField> = {
+  nid: "nationalId",
+  code: "code",
+  email: "email",
+  password: "password",
+  new_password: "password",
+};
+
+// The problems the API found with a phone-code form: 422 per field, 409 a taken email,
+// 401 a wrong code (or, where the national ID is asked, a wrong ID: the API doesn't say which).
+async function readPhoneCodeErrors(response: Response, wrongCodeMessage: string): Promise<PhoneCodeErrors> {
+  const { message, fieldErrors } = await readApiError(response);
+  if (response.status === 401) return { code: wrongCodeMessage };
+  if (response.status === 409) return { email: message };
+  if (response.status === 422) return toFormFieldErrors(fieldErrors, LOGIN_FORM_FIELDS);
+  throw new Error(message);
+}
+
+const WRONG_CODE = "This code is not right. Check the text message, or send a new code.";
+const WRONG_ID_OR_CODE = "The national ID or the code is not right. Check both, or send a new code.";
+
+// Step 1 of each flow below: text a code to a phone. Returns the problem to show, or null when it was sent.
+async function requestCode(path: string, body: object): Promise<string | null> {
+  const response = await postJson(path, body);
+  if (response.ok) return null;
+  const { message, fieldErrors } = await readApiError(response);
+  if (response.status === 422) return Object.values(fieldErrors)[0] ?? message;
+  throw new Error(message);
+}
+
+// Registration, step 1: a code to the phone the new patient typed. POST /auth/register/request
+export async function requestSignUpCode(phone: string): Promise<string | null> {
+  return requestCode("/auth/register/request", { phone });
+}
+
+// Registration, step 2: the record, the login and the code, then the patient is signed in.
+// POST /auth/register/verify. A national ID already on file → isOnFile: they claim a login instead.
+export async function signUpPatient(
+  patient: PatientInput,
+  login: { email: string; password: string },
+  code: string,
+): Promise<RegistrationErrors | null> {
+  // Only the fields the API knows: it refuses any other key with a 422.
+  const response = await postJson("/auth/register/verify", {
+    ...toPatientFields(patient),
+    email: login.email,
+    password: login.password,
+    code,
+  });
+  if (response.ok) {
+    await keepAuthCookies(response);
+    return null;
+  }
+
+  const { message, fieldErrors } = await readApiError(response);
+  if (response.status === 401) return { code: WRONG_CODE };
+  if (response.status === 409) {
+    // Two unique values can be taken: the national ID (a person on file) or the email.
+    return message.includes("national ID") ? { nationalId: message, isOnFile: true } : { email: message };
+  }
+  if (response.status === 422) {
+    const errors = toFormFieldErrors(fieldErrors, { ...PATIENT_FORM_FIELDS, email: "email", password: "password", code: "code" });
+    // A problem with no field on the form must not look like nothing happened.
+    if (Object.keys(errors).length > 0) return errors;
+  }
+  throw new Error(message);
+}
+
+// A patient on file gets a login, step 1: a code to the phone the hospital has for this national ID.
+// POST /auth/claim/request. The API answers the same whether or not the ID is on file.
+export async function requestClaimCode(nationalId: string): Promise<string | null> {
+  return requestCode("/auth/claim/request", { nid: nationalId });
+}
+
+// Step 2: the code, then the new login is made and the patient is signed in. POST /auth/claim/verify
+export async function claimPatientLogin(
+  nationalId: string,
+  code: string,
+  login: { email: string; password: string },
+): Promise<PhoneCodeErrors | null> {
+  const response = await postJson("/auth/claim/verify", { nid: nationalId, code, ...login });
+  if (!response.ok) return readPhoneCodeErrors(response, WRONG_ID_OR_CODE);
+  await keepAuthCookies(response);
+  return null;
+}
+
+// A forgotten password, step 1: a code to the phone on file. Any role with a login.
+// POST /auth/password-reset/request. The API answers the same whether or not the ID has a login.
+export async function requestPasswordResetCode(nationalId: string): Promise<string | null> {
+  return requestCode("/auth/password-reset/request", { nid: nationalId });
+}
+
+// Step 2: the code and the new password. The API signs the person out everywhere, so this browser
+// drops its cookies too and they sign in again. POST /auth/password-reset/verify
+export async function resetPassword(nationalId: string, code: string, newPassword: string): Promise<PhoneCodeErrors | null> {
+  const response = await postJson("/auth/password-reset/verify", { nid: nationalId, code, new_password: newPassword });
+  if (!response.ok) return readPhoneCodeErrors(response, WRONG_ID_OR_CODE);
+  await dropAuthCookies();
+  return null;
 }
 
 // Ends the session on the API and removes the cookies from the browser.
@@ -48,9 +167,7 @@ export async function logOut(): Promise<void> {
   if (isMockMode) return logOutMockUser();
 
   await apiFetch("/auth/logout", { method: "POST" });
-  const cookieStore = await cookies();
-  cookieStore.delete(ACCESS_COOKIE);
-  cookieStore.delete(REFRESH_COOKIE);
+  await dropAuthCookies();
 }
 
 // cache(): one GET /auth/me per page render, however many components ask.
@@ -75,8 +192,9 @@ export async function requireAccess(permission: Permission): Promise<User> {
   return user;
 }
 
-// A new patient makes their own record and login, and is signed in. Phase 2: POST /auth/register.
-// A national ID already on file is refused: only reception can link a login to an existing record.
+// Mock mode only: a new patient makes their own record and login in one step, and is signed in.
+// (The API checks the phone first: requestSignUpCode, then signUpPatient.)
+// A national ID already on file is refused: in mock mode only reception can link a login to it.
 export async function registerPatientAccount(
   patient: PatientInput,
   login: { email: string; password: string },
@@ -110,12 +228,12 @@ export async function registerPatientAccount(
   return null;
 }
 
-// The email a patient signs in with, or null when they have no login. Phase 2: GET /patients/{id}/account.
+// The email a patient signs in with, or null when they have no login. Mock mode only (createPatientLogin).
 export async function getPatientLoginEmail(patientId: number): Promise<string | null> {
   return getMockDatabase().auth_accounts.find((row) => row.user_id === patientId)?.email ?? null;
 }
 
-// Reception gives a patient already on file a login. Phase 2: POST /patients/{id}/account.
+// Reception gives a patient already on file a login. Mock mode only: on the API the patient claims it.
 export async function createPatientLogin(
   patientId: number,
   login: { email: string; password: string },

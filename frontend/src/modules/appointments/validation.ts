@@ -1,105 +1,127 @@
-import { addMinutes, getHospitalDate, isRealIsoDate, isRealTime, toTimestamp } from "@/lib/dates";
+import { addDays, isRealIsoDate } from "@/lib/dates";
 import { keepErrors, parseId, readOptionalText, readText } from "@/lib/form-data";
-import type { AppointmentInput, AppointmentType } from "@/modules/appointments/types";
+import type { DecisionInput, DecisionType } from "@/modules/appointments/types";
 
-export const VISIT_LENGTHS = [15, 30, 45, 60]; // minutes
-const MAX_TEXT = 2000;
+// The same limits as the API's schemas (backend/app/schemas/appointment.py and decision.py).
+const MAX_NOTES = 2000;
+const MAX_OUTCOME = 5000;
+const MAX_PRICE = 99_999_999.99; // NUMERIC(10, 2)
+const MINUTES_PER_DAY = 24 * 60;
+const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/;
 
-// The booking form's fields as they were typed: date, time and length become two timestamps.
-export type BookingValues = {
-  patientId: string;
-  doctorId: string;
-  type: AppointmentType;
-  date: string;
-  time: string;
-  minutes: string;
-  notes: string;
-};
-export type BookingFieldErrors = Partial<Record<keyof BookingValues, string>>;
-export type VisitTimeValues = Pick<BookingValues, "date" | "time" | "minutes">;
-
-export function readVisitTime(formData: FormData): {
-  values: VisitTimeValues;
-  errors: BookingFieldErrors;
-  scheduledAt: string;
-  endsAt: string;
-} {
-  const values = { date: readText(formData, "date"), time: readText(formData, "time"), minutes: readText(formData, "minutes") };
-  const errors = keepErrors<keyof VisitTimeValues>({
-    date: !values.date
-      ? "Choose a date."
-      : !isRealIsoDate(values.date)
-        ? "Enter a real date."
-        : values.date < getHospitalDate(new Date())
-          ? "Choose today or a later date."
-          : undefined,
-    time: isRealTime(values.time) ? undefined : "Choose a time.",
-    minutes: VISIT_LENGTHS.includes(Number(values.minutes)) ? undefined : "Choose how long the visit takes.",
-  });
-  const isValid = Object.keys(errors).length === 0;
-  const scheduledAt = isValid ? toTimestamp(values.date, values.time) : "";
-  return { values, errors, scheduledAt, endsAt: isValid ? addMinutes(scheduledAt, Number(values.minutes)) : "" };
+// The time is picked from the doctor's free times, so it is never typed: it only has to be there.
+function checkScheduledAt(value: string): string | undefined {
+  return value && !Number.isNaN(Date.parse(value)) ? undefined : "Choose one of the free times.";
 }
 
-// followUpOfId comes from the page, not the form: a follow-up always belongs to its original visit.
-export function readBookingForm(
-  formData: FormData,
-  followUpOfId: number | null,
-): { values: BookingValues; errors: BookingFieldErrors; input: AppointmentInput } {
-  const time = readVisitTime(formData);
-  const type: AppointmentType = followUpOfId || formData.get("type") === "follow_up" ? "follow_up" : "consultation";
-  const values: BookingValues = {
-    ...time.values,
-    patientId: readText(formData, "patientId"),
-    doctorId: readText(formData, "doctorId"),
-    type,
+function checkNotes(value: string): string | undefined {
+  return value.length > MAX_NOTES ? `Keep the notes under ${MAX_NOTES} characters.` : undefined;
+}
+
+export type BookingField = "patientId" | "doctorId" | "scheduledAt" | "notes";
+export type BookingErrors = Partial<Record<BookingField, string>>;
+
+// Reception's booking form. A patient booking for themselves sends no patient (withPatient: false).
+export function readBookingForm(formData: FormData, withPatient: boolean) {
+  const patientId = parseId(readText(formData, "patientId"));
+  const doctorId = parseId(readText(formData, "doctorId"));
+  const scheduledAt = readText(formData, "scheduledAt");
+  const errors: BookingErrors = keepErrors<BookingField>({
+    patientId: withPatient && !patientId ? "Choose the patient." : undefined,
+    doctorId: doctorId ? undefined : "Choose the doctor.",
+    scheduledAt: checkScheduledAt(scheduledAt),
+    notes: checkNotes(readText(formData, "notes")),
+  });
+  return {
+    errors,
+    input: { patientId: withPatient ? patientId : null, doctorId: doctorId ?? 0, scheduledAt, notes: readOptionalText(formData, "notes") },
+  };
+}
+
+export type VisitTimeField = "scheduledAt" | "notes";
+export type VisitTimeErrors = Partial<Record<VisitTimeField, string>>;
+
+// A new time for a visit (reschedule), or for its follow-up with notes.
+export function readVisitTimeForm(formData: FormData) {
+  const scheduledAt = readText(formData, "scheduledAt");
+  const errors: VisitTimeErrors = keepErrors<VisitTimeField>({
+    scheduledAt: checkScheduledAt(scheduledAt),
+    notes: checkNotes(readText(formData, "notes")),
+  });
+  return { errors, input: { scheduledAt, notes: readOptionalText(formData, "notes") } };
+}
+
+export type CompletionField = "outcome" | "pricePaid" | "notes";
+export type CompletionErrors = Partial<Record<CompletionField, string>>;
+export type CompletionValues = Record<CompletionField, string>;
+
+export function readCompletionForm(formData: FormData) {
+  const values: CompletionValues = {
+    outcome: readText(formData, "outcome"),
+    pricePaid: readText(formData, "pricePaid"),
     notes: readText(formData, "notes"),
   };
-  const patientId = parseId(values.patientId);
-  const doctorId = parseId(values.doctorId);
-  const errors = keepErrors<keyof BookingValues>({
-    patientId: patientId ? undefined : "Choose the patient.",
-    doctorId: doctorId ? undefined : "Choose the doctor.",
-    ...time.errors,
-    notes: values.notes.length > MAX_TEXT ? `Keep the notes under ${MAX_TEXT} characters.` : undefined,
+  const errors: CompletionErrors = keepErrors<CompletionField>({
+    outcome: !values.outcome
+      ? "Write the outcome before completing the visit."
+      : values.outcome.length > MAX_OUTCOME
+        ? `Keep the outcome under ${MAX_OUTCOME} characters.`
+        : undefined,
+    pricePaid:
+      values.pricePaid && (!PRICE_PATTERN.test(values.pricePaid) || Number(values.pricePaid) > MAX_PRICE)
+        ? "Enter the amount in pounds, e.g. 350 or 350.50."
+        : undefined,
+    notes: checkNotes(values.notes),
   });
   return {
     values,
     errors,
-    input: {
-      patientId: patientId ?? 0,
-      doctorId: doctorId ?? 0,
-      scheduledAt: time.scheduledAt,
-      endsAt: time.endsAt,
-      type,
-      notes: readOptionalText(formData, "notes"),
-      followUpOfId,
-    },
+    input: { outcome: values.outcome, pricePaid: values.pricePaid || null, notes: values.notes || null },
   };
 }
 
-// What a patient sends when booking for themselves. There is no patient, kind or length in it: those
-// come from the session and the rules, so a changed form can't set them.
-export type OwnVisitValues = { doctorId: string; date: string; time: string; notes: string };
-export type OwnVisitErrors = Partial<Record<keyof OwnVisitValues, string>>;
+export type DecisionField = "decisionType" | "sessionsPerWeek" | "durationMinutes" | "endDate" | "operationName" | "notes";
+export type DecisionErrors = Partial<Record<DecisionField, string>>;
+export type DecisionValues = Record<DecisionField, string>;
 
-export function readOwnVisitForm(formData: FormData): { values: OwnVisitValues; errors: OwnVisitErrors } {
-  const values = {
-    doctorId: readText(formData, "doctorId"),
-    date: readText(formData, "date"),
-    time: readText(formData, "time"),
+// today: the hospital's date. The last day of dialysis must come after it.
+export function readDecisionForm(formData: FormData, today: string) {
+  const values: DecisionValues = {
+    decisionType: readText(formData, "decisionType"),
+    sessionsPerWeek: readText(formData, "sessionsPerWeek"),
+    durationMinutes: readText(formData, "durationMinutes"),
+    endDate: readText(formData, "endDate"),
+    operationName: readText(formData, "operationName"),
     notes: readText(formData, "notes"),
   };
-  const errors = keepErrors<keyof OwnVisitValues>({
-    doctorId: parseId(values.doctorId) ? undefined : "Choose a doctor.",
-    date: isRealIsoDate(values.date) ? undefined : "Choose a day.",
-    time: isRealTime(values.time) ? undefined : "Choose a time.",
-    notes: values.notes.length > MAX_TEXT ? `Keep it under ${MAX_TEXT} characters.` : undefined,
+  const type = values.decisionType as DecisionType;
+  const sessions = Number(values.sessionsPerWeek);
+  const minutes = Number(values.durationMinutes);
+  const isDialysis = type === "dialysis";
+  const isOperation = type === "operation";
+  const errors: DecisionErrors = keepErrors<DecisionField>({
+    decisionType: isDialysis || isOperation ? undefined : "Choose dialysis or an operation.",
+    sessionsPerWeek: isDialysis && !(Number.isInteger(sessions) && sessions >= 1 && sessions <= 7) ? "Choose 1 to 7 sessions a week." : undefined,
+    durationMinutes:
+      isDialysis && !(Number.isInteger(minutes) && minutes > 0 && minutes <= MINUTES_PER_DAY)
+        ? "Enter the minutes of one session, e.g. 240."
+        : undefined,
+    endDate: !isDialysis
+      ? undefined
+      : !isRealIsoDate(values.endDate)
+        ? "Choose the last day of dialysis."
+        : values.endDate < addDays(today, 1)
+          ? "Choose a day after today."
+          : undefined,
+    operationName:
+      isOperation && (values.operationName.length < 2 || values.operationName.length > 150)
+        ? "Name the operation (2 to 150 characters)."
+        : undefined,
+    notes: checkNotes(values.notes),
   });
-  return { values, errors };
-}
-
-export function validateOutcome(outcome: string): string | undefined {
-  if (!outcome) return "Write the outcome before completing the visit.";
-  if (outcome.length > MAX_TEXT) return `Keep the outcome under ${MAX_TEXT} characters.`;
+  const notes = values.notes || null;
+  const input: DecisionInput = isDialysis
+    ? { decisionType: "dialysis", sessionsPerWeek: sessions, durationMinutes: minutes, endDate: values.endDate, notes }
+    : { decisionType: "operation", operationName: values.operationName, notes };
+  return { values, errors, input };
 }

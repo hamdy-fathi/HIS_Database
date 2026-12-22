@@ -10,7 +10,7 @@ type StaffPageProps = {
 
 export default function StaffPage({ searchParams }: StaffPageProps) {
   return (
-    <ProtectedPage permission="manageAccounts">
+    <ProtectedPage permission="viewStaffList">
       <StaffListView searchParams={searchParams} />
     </ProtectedPage>
   );

@@ -37,7 +37,7 @@ export function WaitingList({ waiting, className }: WaitingListProps) {
       {items.length === 0 ? (
         <p className="grid flex-1 place-content-center justify-items-center gap-2 rounded-[4px] bg-zebra px-5 py-8 text-center">
           <Icon name="check" className="size-8" />
-          Nothing. Every past visit, session and operation is recorded.
+          Nothing. Everything past is recorded and every inquiry has an answer.
         </p>
       ) : (
         <ul className="flex flex-1 flex-col">

@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusToast } from "@/components/ui/StatusToast";
 import { getHospitalDate } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
-import { getAppointments, getAvailability } from "@/modules/appointments/api";
+import { getAppointments, getFreeDays } from "@/modules/appointments/api";
 import { AppointmentsTable } from "@/modules/appointments/components/AppointmentsTable";
 import { FreeTimesList } from "@/modules/appointments/components/FreeTimesList";
 import { getAppointmentsUrl, getBookingUrl } from "@/modules/appointments/list-url";
@@ -22,6 +22,7 @@ type DoctorProfileViewProps = {
 };
 
 const VISITS_SHOWN = 6;
+const FREE_DAYS_SHOWN = 7; // one week from today
 
 const DONE_MESSAGES: Record<string, string> = {
   added: "Doctor added. They can sign in now.",
@@ -38,8 +39,9 @@ export async function DoctorProfileView({ params, searchParams }: DoctorProfileV
 
   const user = await getCurrentUser();
   const filters: AppointmentFilters = { period: "upcoming", status: "booked", doctorId: doctor.id, query: "" };
+  const today = getHospitalDate(new Date());
   const [availability, visits] = await Promise.all([
-    getAvailability(doctor.id),
+    getFreeDays(doctor.id, today, FREE_DAYS_SHOWN),
     can(user, "viewAppointments") ? getAppointments({ ...filters, page: 1 }) : null,
   ]);
   const message = DONE_MESSAGES[String(done)];
@@ -61,6 +63,11 @@ export async function DoctorProfileView({ params, searchParams }: DoctorProfileV
                 Book visit
               </Link>
             )}
+            {can(user, "editOwnDoctorProfile") && user?.id === doctor.id && (
+              <Link href="/my-profile" className={getButtonClasses({ variant: "quiet" })}>
+                Edit my profile
+              </Link>
+            )}
             {can(user, "manageAccounts") && (
               <Link href={`/doctors/${doctor.id}/edit`} className={getButtonClasses({ variant: "quiet" })}>
                 Edit doctor
@@ -73,10 +80,7 @@ export async function DoctorProfileView({ params, searchParams }: DoctorProfileV
         <DoctorPortrait doctor={doctor} className="w-full max-w-72 max-md:max-w-52" />
         <div className="flex min-w-0 flex-col gap-10">
           <section aria-label="About">
-            <p className="font-display text-2xl font-bold">
-              {doctor.specialty}
-              {doctor.isManager && ", head of the department"}
-            </p>
+            <p className="font-display text-2xl font-bold">{doctor.specialty}</p>
             <p className="mt-2 max-w-[60ch] whitespace-pre-line">{doctor.bio ?? "No bio yet."}</p>
           </section>
           <section aria-labelledby="free-title">
@@ -106,7 +110,7 @@ export async function DoctorProfileView({ params, searchParams }: DoctorProfileV
           </div>
           <AppointmentsTable
             appointments={visits.appointments.slice(0, VISITS_SHOWN)}
-            today={getHospitalDate(new Date())}
+            today={today}
             hideDoctor
             emptyState={<p className="text-muted">No visits are booked.</p>}
           />

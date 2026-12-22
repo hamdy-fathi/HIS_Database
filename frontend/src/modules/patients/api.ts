@@ -1,10 +1,13 @@
 import { cache } from "react";
-import { getHospitalDate, toTimestamp } from "@/lib/dates";
-import { API_URL, apiFetch, readApiError } from "@/lib/api-client";
+import { formatDate, formatDuration, getHospitalDate, toTimestamp } from "@/lib/dates";
+import { API_URL, apiFetch, readApiError, toFormFieldErrors } from "@/lib/api-client";
+import { getMockUser } from "@/mocks/auth";
 import { getMockDatabase, findUser } from "@/mocks/database";
 import { isMockMode } from "@/mocks/mode";
 import { deleteMockPatient, getAllMockPatients, saveMockPatient, saveMockPhoto, toMockPatient } from "@/mocks/patients";
-import { FILE_KIND_LABELS } from "@/modules/patient-files/types";
+import { formatDoctorName } from "@/modules/doctors/types";
+import { getPatientFiles } from "@/modules/patient-files/api";
+import { FILE_KIND_LABELS, type FileKind, type PatientFile } from "@/modules/patient-files/types";
 import type { BloodType, HistoryEntry, Patient, PatientInput, PatientsPage, Sex } from "@/modules/patients/types";
 import { matchesPatientSearch } from "@/modules/patients/search";
 import type { PatientField, PatientFieldErrors } from "@/modules/patients/validation";
@@ -25,8 +28,67 @@ type PatientRead = {
   photo_url: string | null;
 };
 
+// The API's patient history rows (backend/app/schemas/patient_history.py). Times are ISO 8601.
+type AppointmentRead = {
+  id: number;
+  type: "consultation" | "follow_up";
+  status: "booked" | "completed" | "cancelled";
+  doctor_name: string;
+  scheduled_at: string;
+  outcome: string | null;
+  notes: string | null;
+  price_paid: string | null; // EGP, a decimal sent as text
+};
+
+type DoctorDecisionRead = {
+  id: number;
+  doctor_name: string;
+  decision_type: "dialysis" | "operation";
+  sessions_per_week: number | null;
+  duration_minutes: number | null;
+  end_date: string | null;
+  operation_name: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+type DialysisSessionRead = {
+  id: number;
+  session_date: string;
+  status: "scheduled" | "completed" | "missed" | "cancelled";
+  doctor_name: string;
+  started_at: string | null;
+  pre_weight_kg: string | null;
+  post_weight_kg: string | null;
+  pre_bp_systolic: number | null;
+  pre_bp_diastolic: number | null;
+  post_bp_systolic: number | null;
+  post_bp_diastolic: number | null;
+  fluid_removed_ml: number | null;
+  notes: string | null;
+};
+
+type OperationRead = {
+  id: number;
+  operation_name: string;
+  scheduled_at: string;
+  status: "scheduled" | "completed" | "cancelled";
+  outcome: string | null;
+  notes: string | null;
+  team: { doctor_id: number; doctor_name: string; team_role: string }[];
+};
+
+type PatientFileRead = {
+  id: number;
+  file_kind: FileKind;
+  original_filename: string;
+  mime_type: string;
+  uploaded_at: string;
+};
+
 // API field name → form field name, to show the API's validation messages next to the right field.
-const FORM_FIELDS: Record<string, PatientField> = {
+// Also used by the patient's own registration (auth), which sends the same fields.
+export const PATIENT_FORM_FIELDS: Record<string, PatientField> = {
   full_name: "fullName",
   nid: "nationalId",
   sex: "sex",
@@ -57,8 +119,9 @@ function toPatient(patient: PatientRead): Patient {
   };
 }
 
-function toPatientBody(input: PatientInput): string {
-  return JSON.stringify({
+// The patient's details as the API names them. Also the first part of a patient's own registration.
+export function toPatientFields(input: PatientInput) {
+  return {
     full_name: input.fullName,
     nid: input.nationalId,
     sex: input.sex,
@@ -67,7 +130,25 @@ function toPatientBody(input: PatientInput): string {
     address: input.address,
     emergency_phone: input.emergencyPhone,
     blood_type: input.bloodType,
-  });
+  };
+}
+
+function toPatientBody(input: PatientInput): string {
+  return JSON.stringify(toPatientFields(input));
+}
+
+// Reads every page of a paged list ({ items, total }), the largest page at a time.
+async function fetchEveryPage<Item>(path: string): Promise<Item[]> {
+  const pageSize = 100; // the API's largest page
+  const separator = path.includes("?") ? "&" : "?";
+  const items: Item[] = [];
+  for (let page = 1; ; page++) {
+    const response = await apiFetch(`${path}${separator}page=${page}&page_size=${pageSize}`);
+    if (!response.ok) throw new Error((await readApiError(response)).message);
+    const body: { items: Item[]; total: number } = await response.json();
+    items.push(...body.items);
+    if (body.items.length === 0 || items.length >= body.total) return items;
+  }
 }
 
 // 422 → a message per field; 409 → the national ID is taken. Anything else is unexpected.
@@ -75,7 +156,7 @@ async function readSaveErrors(response: Response): Promise<PatientFieldErrors> {
   const { message, fieldErrors } = await readApiError(response);
   if (response.status === 409) return { nationalId: message };
   if (response.status !== 422) throw new Error(message);
-  return toFormFieldErrors(fieldErrors, FORM_FIELDS);
+  return toFormFieldErrors(fieldErrors, PATIENT_FORM_FIELDS);
 }
 
 // cache(): the list and the waiting room in the header ask for the same page in one render;
@@ -89,15 +170,7 @@ const fetchPatientsPage = cache(async (page: number): Promise<{ items: PatientRe
 // The API can't search yet, so a search reads every patient once per render and filters here.
 // When GET /patients takes a search text, send it there and delete this.
 const fetchAllPatients = cache(async (): Promise<Patient[]> => {
-  const pageSize = 100; // the API's largest page
-  const patients: Patient[] = [];
-  for (let page = 1; ; page++) {
-    const response = await apiFetch(`/patients?page=${page}&page_size=${pageSize}`);
-    if (!response.ok) throw new Error((await readApiError(response)).message);
-    const { items, total }: { items: PatientRead[]; total: number } = await response.json();
-    patients.push(...items.map(toPatient));
-    if (items.length === 0 || patients.length >= total) return patients;
-  }
+  return (await fetchEveryPage<PatientRead>("/patients")).map(toPatient);
 });
 
 function toPatientsPage(patients: Patient[], page: number): PatientsPage {
@@ -194,11 +267,184 @@ export async function deletePatient(patientId: number): Promise<string | null> {
   throw new Error(message);
 }
 
-// Everything that has a date: visits, dialysis sessions, operations and files, newest first.
-// Phase 2: GET /patients/{id}/history. The whole list; the profile decides what is coming up and what is past.
-export async function getPatientHistory(patientId: number): Promise<HistoryEntry[]> {
-  const database = getMockDatabase();
+// Newest first, by the moment itself (the API's times carry different offsets, so not as text).
+function sortNewestFirst(entries: HistoryEntry[]): HistoryEntry[] {
+  return entries.sort((first, second) => Date.parse(second.timestamp) - Date.parse(first.timestamp));
+}
+
+const APPOINTMENT_STATUSES = { booked: "planned", completed: "done", cancelled: "cancelled" } as const;
+const SESSION_STATUSES = { scheduled: "planned", completed: "done", missed: "missed", cancelled: "cancelled" } as const;
+const OPERATION_STATUSES = { scheduled: "planned", completed: "done", cancelled: "cancelled" } as const;
+
+function toVisitEntry(row: AppointmentRead, today: string): HistoryEntry {
+  return {
+    id: row.id,
+    kind: "visit",
+    timestamp: new Date(row.scheduled_at).toISOString(),
+    showsTime: true,
+    title: `${row.type === "follow_up" ? "Follow-up" : "Consultation"} with ${formatDoctorName({ fullName: row.doctor_name })}`,
+    status: APPOINTMENT_STATUSES[row.status],
+    isOverdue: row.status === "booked" && getHospitalDate(row.scheduled_at) < today,
+    outcome: row.outcome,
+    facts: row.price_paid === null ? [] : [`Paid ${Number(row.price_paid).toLocaleString("en-GB")} EGP`],
+    notes: row.notes,
+  };
+}
+
+function toDecisionEntry(row: DoctorDecisionRead): HistoryEntry {
+  const isDialysis = row.decision_type === "dialysis";
+  const facts = isDialysis
+    ? [
+        row.duration_minutes !== null && `${formatDuration(row.duration_minutes)} each`,
+        row.end_date !== null && `until ${formatDate(row.end_date)}`,
+      ]
+    : [];
+  return {
+    id: row.id,
+    kind: "decision",
+    timestamp: new Date(row.created_at).toISOString(),
+    showsTime: false,
+    title: isDialysis
+      ? `Dialysis ${row.sessions_per_week} times a week, decided by ${formatDoctorName({ fullName: row.doctor_name })}`
+      : `Operation decided by ${formatDoctorName({ fullName: row.doctor_name })}: ${row.operation_name}`,
+    status: "added",
+    isOverdue: false,
+    outcome: null,
+    facts: facts.filter((fact) => typeof fact === "string"),
+    notes: row.notes,
+  };
+}
+
+function toSessionEntry(row: DialysisSessionRead, today: string): HistoryEntry {
+  const facts = [
+    row.pre_weight_kg && row.post_weight_kg && `Weight ${Number(row.pre_weight_kg)} to ${Number(row.post_weight_kg)} kg`,
+    row.pre_bp_systolic && row.post_bp_systolic &&
+      `Blood pressure ${row.pre_bp_systolic}/${row.pre_bp_diastolic} to ${row.post_bp_systolic}/${row.post_bp_diastolic}`,
+    row.fluid_removed_ml !== null && `Fluid removed ${row.fluid_removed_ml.toLocaleString("en-GB")} ml`,
+  ];
+  return {
+    id: row.id,
+    kind: "session",
+    // Midday, so a session known only by its day stays on that day in every time zone.
+    timestamp: new Date(row.started_at ?? toTimestamp(row.session_date, "12:00")).toISOString(),
+    showsTime: row.started_at !== null,
+    title: `Dialysis session with ${formatDoctorName({ fullName: row.doctor_name })}`,
+    status: SESSION_STATUSES[row.status],
+    isOverdue: row.status === "scheduled" && row.session_date < today,
+    outcome: null,
+    facts: facts.filter((fact) => typeof fact === "string"),
+    notes: row.notes,
+  };
+}
+
+function toOperationEntry(row: OperationRead, today: string): HistoryEntry {
+  return {
+    id: row.id,
+    kind: "operation",
+    timestamp: new Date(row.scheduled_at).toISOString(),
+    showsTime: true,
+    title: row.operation_name,
+    status: OPERATION_STATUSES[row.status],
+    isOverdue: row.status === "scheduled" && getHospitalDate(row.scheduled_at) < today,
+    outcome: row.outcome,
+    facts: row.team.map((member) => `${formatDoctorName({ fullName: member.doctor_name })}, ${member.team_role.toLowerCase()}`),
+    notes: row.notes,
+  };
+}
+
+function toFileEntry(file: PatientFile): HistoryEntry {
+  return {
+    id: file.id,
+    kind: "file",
+    timestamp: file.uploadedAt,
+    showsTime: false,
+    title: file.filename,
+    status: "added",
+    isOverdue: false,
+    outcome: null,
+    facts: [FILE_KIND_LABELS[file.kind]],
+    notes: null,
+  };
+}
+
+// The signed-in patient, in mock mode only (the API reads them from the session itself).
+async function getMockPatientId(): Promise<number> {
+  const user = await getMockUser();
+  if (!user) throw new Error("Nobody is signed in");
+  return user.id;
+}
+
+// The signed-in patient's own record: GET /patients/me. Their photo comes from /patients/me/photo.
+export async function getMyRecord(): Promise<Patient> {
+  if (isMockMode) {
+    const patientId = await getMockPatientId();
+    const patient = toMockPatient(patientId);
+    if (!patient) throw new Error(`User ${patientId} has the patient role but no patient record`);
+    return patient;
+  }
+
+  const response = await apiFetch("/patients/me");
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return toPatient(await response.json());
+}
+
+// The signed-in patient's own files, newest first: GET /patients/me/files. Each downloads from
+// /patients/me/files/{id}, with the login cookie. cache(): the history and the file list share it.
+export const getMyFiles = cache(async (): Promise<PatientFile[]> => {
+  if (isMockMode) return getPatientFiles(await getMockPatientId());
+
+  const files = await fetchEveryPage<PatientFileRead>("/patients/me/files");
+  return files
+    .map((file) => ({
+      id: file.id,
+      kind: file.file_kind,
+      filename: file.original_filename,
+      mimeType: file.mime_type,
+      uploadedAt: new Date(file.uploaded_at).toISOString(),
+      uploadedByName: null, // the API doesn't tell patients who uploaded a file
+      url: `${API_URL}/patients/me/files/${file.id}`,
+    }))
+    .sort((first, second) => second.uploadedAt.localeCompare(first.uploadedAt));
+});
+
+// The signed-in patient's own history, newest first: their visits, the doctors' decisions,
+// dialysis sessions, operations (with the team) and files, from GET /patients/me/... .
+export async function getMyHistory(): Promise<HistoryEntry[]> {
+  if (isMockMode) return getPatientHistory(await getMockPatientId());
+
+  const [visits, decisions, sessions, operations, files] = await Promise.all([
+    fetchEveryPage<AppointmentRead>("/patients/me/appointments"),
+    fetchEveryPage<DoctorDecisionRead>("/patients/me/decisions"),
+    fetchEveryPage<DialysisSessionRead>("/patients/me/dialysis-sessions"),
+    fetchEveryPage<OperationRead>("/patients/me/operations"),
+    getMyFiles(),
+  ]);
   const today = getHospitalDate(new Date());
+  // Sessions cancelled ahead of time (the schedule ended) never happened, so they are not history.
+  const happened = sessions.filter((row) => row.status !== "cancelled" || row.session_date <= today);
+
+  return sortNewestFirst([
+    ...visits.map((row) => toVisitEntry(row, today)),
+    ...decisions.map(toDecisionEntry),
+    ...happened.map((row) => toSessionEntry(row, today)),
+    ...operations.map((row) => toOperationEntry(row, today)),
+    ...files.map(toFileEntry),
+  ]);
+}
+
+// A patient's history for staff, newest first. The whole list; the profile decides what is coming up
+// and what is past. The API: their visits (GET /appointments?patient_id=; a doctor gets only the
+// visits with them). Mock mode also has the dialysis sessions, operations and files.
+export async function getPatientHistory(patientId: number): Promise<HistoryEntry[]> {
+  const today = getHospitalDate(new Date());
+  if (!isMockMode) {
+    const response = await apiFetch(`/appointments?patient_id=${patientId}`);
+    if (!response.ok) throw new Error((await readApiError(response)).message);
+    const visits: AppointmentRead[] = await response.json();
+    return sortNewestFirst(visits.map((row) => toVisitEntry(row, today)));
+  }
+
+  const database = getMockDatabase();
   const doctorName = (doctorId: number) => `Dr. ${findUser(doctorId).full_name}`;
   const isBeforeToday = (timestamp: string) => getHospitalDate(timestamp) < today;
   const ownRows = <Row extends { patient_id: number }>(rows: Row[]) => rows.filter((row) => row.patient_id === patientId);
@@ -207,6 +453,7 @@ export async function getPatientHistory(patientId: number): Promise<HistoryEntry
     id: row.id,
     kind: "visit",
     timestamp: row.scheduled_at,
+    showsTime: true,
     title: `${row.type === "follow_up" ? "Follow-up" : "Consultation"} with ${doctorName(row.doctor_id)}`,
     status: row.status === "booked" ? "planned" : row.status === "completed" ? "done" : "cancelled",
     isOverdue: row.status === "booked" && isBeforeToday(row.scheduled_at),
@@ -230,6 +477,7 @@ export async function getPatientHistory(patientId: number): Promise<HistoryEntry
       id: row.id,
       kind: "session",
       timestamp,
+      showsTime: true,
       title: `Dialysis session with ${doctorName(row.doctor_id)}`,
       status: row.status === "scheduled" ? "planned" : row.status === "completed" ? "done" : row.status,
       isOverdue: row.status === "scheduled" && row.session_date < today,
@@ -245,6 +493,7 @@ export async function getPatientHistory(patientId: number): Promise<HistoryEntry
       id: row.id,
       kind: "operation",
       timestamp: row.scheduled_at,
+      showsTime: true,
       title: row.operation_name,
       status: row.status === "scheduled" ? "planned" : row.status === "completed" ? "done" : "cancelled",
       isOverdue: row.status === "scheduled" && isBeforeToday(row.scheduled_at),
@@ -258,6 +507,7 @@ export async function getPatientHistory(patientId: number): Promise<HistoryEntry
     id: row.id,
     kind: "file",
     timestamp: row.uploaded_at,
+    showsTime: false,
     title: row.original_filename,
     status: "added",
     isOverdue: false,

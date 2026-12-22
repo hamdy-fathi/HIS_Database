@@ -19,14 +19,14 @@ export const PERIOD_LABELS: Record<AppointmentPeriod, string> = {
 
 type UrlParams = Record<string, string | string[] | undefined>;
 
-// `defaultDoctorId`: a doctor's list starts on their own visits; ?doctor=all shows everyone's.
-export function parseAppointmentFilters(params: UrlParams, defaultDoctorId: number | null): AppointmentFilters {
+// `ownDoctorId`: a signed-in doctor only ever gets their own visits, whatever the address says.
+export function parseAppointmentFilters(params: UrlParams, ownDoctorId: number | null): AppointmentFilters {
   const period = String(params.period ?? "") as AppointmentPeriod;
   const status = String(params.status ?? "") as AppointmentStatus;
   return {
     period: period in PERIOD_LABELS ? period : "upcoming",
     status: APPOINTMENT_STATUSES.includes(status) ? status : null,
-    doctorId: params.doctor === undefined ? defaultDoctorId : parseId(params.doctor),
+    doctorId: ownDoctorId ?? parseId(params.doctor),
     query: parseQuery(params.q),
   };
 }
@@ -46,13 +46,27 @@ export function getAppointmentUrl(appointmentId: number): string {
   return `/appointments/${appointmentId}`;
 }
 
-type BookingUrlOptions = { patientId?: number; doctorId?: number; followUpOfId?: number };
+export function getRescheduleUrl(appointmentId: number): string {
+  return `/appointments/${appointmentId}/reschedule`;
+}
 
-export function getBookingUrl({ patientId, doctorId, followUpOfId }: BookingUrlOptions = {}): string {
+// Only the visit's doctor books a follow-up, after the visit is completed.
+export function getFollowUpUrl(appointmentId: number): string {
+  return `/appointments/${appointmentId}/follow-up`;
+}
+
+type BookingUrlOptions = { patientId?: number; doctorId?: number };
+
+// Reception's booking form, filled in as far as the link knows.
+export function getBookingUrl({ patientId, doctorId }: BookingUrlOptions = {}): string {
   const params = new URLSearchParams();
   if (patientId) params.set("patient", String(patientId));
   if (doctorId) params.set("doctor", String(doctorId));
-  if (followUpOfId) params.set("followUpOf", String(followUpOfId));
   const queryString = params.toString();
   return queryString ? `/appointments/new?${queryString}` : "/appointments/new";
+}
+
+// A patient moves one of their own visits on the booking screen.
+export function getOwnVisitMoveUrl(appointmentId: number): string {
+  return `/book-visit?move=${appointmentId}`;
 }

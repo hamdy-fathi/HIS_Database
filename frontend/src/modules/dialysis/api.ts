@@ -12,22 +12,22 @@ import {
   type SessionPeriod,
   type SessionsPage,
 } from "@/modules/dialysis/types";
-import type { DoctorSummary } from "@/modules/doctors/types";
+import type { DoctorCard } from "@/modules/doctors/types";
 import { matchesPatientSearch } from "@/modules/patients/search";
-import type { PatientSummary } from "@/modules/patients/types";
+import type { PatientCard } from "@/modules/patients/types";
 
 const SESSIONS_PER_PAGE = 12;
 export const PLANNED_DAYS = 28; // a new schedule's sessions are made four weeks ahead
 
-function getPatient(patientId: number): PatientSummary {
+function getPatient(patientId: number): PatientCard {
   const user = findUser(patientId);
   return { id: user.id, fullName: user.full_name, sex: user.sex, photoUrl: getMockFileUrl(user.photo_key) };
 }
 
-function getDoctor(doctorId: number): DoctorSummary {
+function getDoctor(doctorId: number): DoctorCard {
   const user = findUser(doctorId);
   const specialty = getMockDatabase().doctors.find((row) => row.user_id === doctorId)?.specialty ?? "";
-  return { id: user.id, fullName: user.full_name, sex: user.sex, specialty, photoUrl: getMockFileUrl(user.photo_key) };
+  return { id: user.id, fullName: user.full_name, specialty, photoUrl: getMockFileUrl(user.photo_key) };
 }
 
 function toSchedule(row: DialysisScheduleRow): DialysisSchedule {

@@ -7,6 +7,7 @@ import type { HistoryEntry, HistoryKind } from "@/modules/patients/types";
 
 export const HISTORY_KINDS: Record<HistoryKind, { label: string; icon: IconName }> = {
   visit: { label: "Visits", icon: "calendar" },
+  decision: { label: "Decisions", icon: "pencil" },
   session: { label: "Dialysis", icon: "drop" },
   operation: { label: "Operations", icon: "scalpel" },
   file: { label: "Files", icon: "file" },
@@ -18,15 +19,17 @@ export function getHistoryStatus(entry: HistoryEntry): { label: string; tone: St
   if (entry.status === "done") return { label: "Completed", tone: "done" };
   if (entry.status === "missed") return { label: "Missed", tone: "problem" };
   if (entry.status === "cancelled") return { label: "Cancelled", tone: "stopped" };
-  return null; // a file has no status
+  return null; // a file or a decision has no status
 }
 
-// Where staff open an entry. A file is in the list further down the same page.
-export function getHistoryUrl({ kind, id }: HistoryEntry): string {
+// Where staff open an entry. A file is in the list further down the same page. A decision has no
+// page of its own (only patients see decisions in their history).
+export function getHistoryUrl({ kind, id }: HistoryEntry): string | null {
   if (kind === "visit") return `/appointments/${id}`;
   if (kind === "session") return `/dialysis/sessions/${id}`;
   if (kind === "operation") return `/operations/${id}`;
-  return "#files";
+  if (kind === "file") return "#files";
+  return null;
 }
 
 // Planned entries soonest first, then everything that already has a result, newest first.

@@ -11,7 +11,7 @@ import {
   parsePage,
   parsePatientId,
 } from "@/modules/patients/list-url";
-import type { PatientInput, PatientSummary } from "@/modules/patients/types";
+import type { PatientInput, PatientSearchResult } from "@/modules/patients/types";
 import { readPatientForm, type PatientFieldErrors } from "@/modules/patients/validation";
 
 export type PatientFormState = {
@@ -100,11 +100,11 @@ export async function deletePatientAction(_state: DeletePatientState, formData: 
 }
 
 // The patient picker's search, by name or ID. Returns only what the picker shows.
-export async function searchPatientsAction(query: string): Promise<{ patients: PatientSummary[]; total: number }> {
+export async function searchPatientsAction(query: string): Promise<{ patients: PatientSearchResult[]; total: number }> {
   await requireAccess("viewPatients");
   const { patients, totalPatients } = await getPatients({ page: 1, query: query.trim() });
   return {
-    patients: patients.slice(0, 6).map(({ id, fullName, sex, photoUrl }) => ({ id, fullName, sex, photoUrl })),
+    patients: patients.slice(0, 6).map(({ id, fullName, photoUrl }) => ({ id, fullName, photoUrl })),
     total: totalPatients,
   };
 }

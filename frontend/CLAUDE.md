@@ -15,7 +15,8 @@ src/
 │   ├── page.tsx          "/" → the public home page (tour, services, doctors, record, team, contact last)
 │   ├── not-found.tsx     An address that matches no page
 │   ├── icon.svg          The favicon: the kidney mark on brick
-│   ├── login/, register/ Pages WITHOUT the app header go directly in app/
+│   ├── login/, register/, claim-login/, forgot-password/
+│   │                     Pages WITHOUT the app header go directly in app/
 │   ├── mock-files/       Serves uploaded files in mock mode only (404 on the real API)
 │   └── (main)/           Pages WITH the app header ("(main)" is not part of the URL)
 │       ├── layout.tsx    App shell: the header of hanging signs + content area
@@ -26,7 +27,7 @@ src/
 │       │                 components/layout/HeaderScene.tsx decides on which pages it shows.
 │       └── patients/     one folder per screen → /patients, /patients/new, /patients/[id], …/edit, …/account
 │                         (also appointments, calendar, dialysis, operations, doctors, staff, inquiries,
-│                         dashboard, and the patient's own area: my-record, book-visit)
+│                         dashboard, the doctor's own my-profile, and the patient's own area: my-record, book-visit)
 │
 ├── components/           SHARED UI — knows nothing about hospital data
 │   ├── ui/               Building blocks. Forms: Button, Input, Select, Textarea, FormField, ChoiceGroup,
@@ -46,9 +47,10 @@ src/
 │                         LandingTeam, LandingNight, LandingFooter
 │
 ├── modules/              ONE FOLDER PER HIS MODULE: auth, patients, patient-files, appointments (with the
-│   │                     calendar), dialysis, operations, doctors, staff, inquiries, dashboard
+│   │                     calendar), dialysis, operations, doctors, staff, contact-inquiries, dashboard
 │   ├── auth/             Sign-in, registration, sessions
-│   │   ├── permissions.ts  WHO MAY DO WHAT, in one table: requireAccess(), can(), isAvailable() all read it
+│   │   ├── permissions.ts  WHO MAY DO WHAT, and on which server (api / mock): requireAccess(), can(),
+│   │   │                     isAvailable() all read it
 │   │   └── components/ProtectedPage.tsx  The lock around every page in (main)
 │   └── patients/         Every module has the same files; it has only the ones it needs:
 │       ├── types.ts      Data shapes (Patient, PatientInput)
@@ -130,12 +132,17 @@ only when a second module needs it — and then delete the old copy.
 `npm run mock` runs the whole app on made-up data, without the backend or a database. `npm run dev`
 always uses the real API: mock accounts do not exist there and the mock database refuses to open.
 
-- `api.ts` is the only place that touches the made-up data (other files may read `isMockMode`). Modules with a backend (auth, patients) start each
-  function with `if (isMockMode) return …` and keep the real call below it. The Phase 2 modules read the
-  mock tables directly, because they have no endpoints yet.
-- To connect a module: replace the bodies in its `api.ts` with `apiFetch` calls (the function names and
-  types stay, so no component changes), then set `hasApi: true` for it in `auth/permissions.ts`.
-  Until then its signs are hidden and its pages are "not found" on the real API.
+- `api.ts` is the only place that touches the made-up data (other files may read `isMockMode`). Each
+  function starts with `if (isMockMode) { … }` and keeps the real `apiFetch` call below it.
+- Every permission in `auth/permissions.ts` says where it works: `api` (the real backend) and `mock`
+  (the made-up data). `isAvailable()` picks the one for this server, and `can()` / `requireAccess()`
+  check it, so a screen whose data the server doesn't have has no sign and its page is "not found".
+  - On the real API nothing runs on made-up data. Dialysis, operations, staff file uploads, the staff
+    list / edit and reception-made patient logins have no endpoints yet: they are `api: false`, mock only.
+  - Screens only the API has (doctor decisions, weekly hours, calendar link, `my-profile`, claim a
+    login, forgot password) are `mock: false`, or check `isMockMode` for small things.
+- To connect a mock-only screen: write the real call below the mock branch in its `api.ts`, then set
+  `api: true` for its permission.
 - After a change, actions call `revalidatePath("/", "layout")` and redirect with `?done=…`, which
   `StatusToast` turns into the message.
 - Forms use `onSubmit={submitWithoutReset(formAction)}`, so a failed save keeps every field.

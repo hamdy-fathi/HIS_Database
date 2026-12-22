@@ -61,7 +61,8 @@ export async function readApiError(response: Response): Promise<ApiError> {
 
   if (Array.isArray(body?.detail)) {
     const fieldErrors: Record<string, string> = {};
-    for (const item of body.detail) fieldErrors[String(item.loc?.[1])] = item.msg;
+    // Pydantic starts the messages of custom rules with "Value error, ": people don't need it.
+    for (const item of body.detail) fieldErrors[String(item.loc?.[1])] = String(item.msg).replace(/^Value error, /, "");
     return { message: "Some fields are not valid.", fieldErrors };
   }
 

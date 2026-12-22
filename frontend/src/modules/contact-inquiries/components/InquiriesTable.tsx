@@ -2,8 +2,8 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { RowLink } from "@/components/ui/RowLink";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
-import { getInquiryUrl, INQUIRY_STATUS_LABELS, INQUIRY_STATUS_TONES } from "@/modules/inquiries/labels";
-import type { Inquiry } from "@/modules/inquiries/types";
+import { getInquiryUrl, INQUIRY_STATUS_LABELS, INQUIRY_STATUS_TONES } from "@/modules/contact-inquiries/labels";
+import type { Inquiry } from "@/modules/contact-inquiries/types";
 
 type InquiriesTableProps = {
   inquiries: Inquiry[];
@@ -28,9 +28,9 @@ const columns: Column<Inquiry>[] = [
     cell: (inquiry) => <p className="line-clamp-2 wrap-anywhere">{inquiry.message}</p>,
   },
   {
-    header: "Answer",
+    header: "Handled by",
     className: "hidden w-px whitespace-nowrap lg:table-cell",
-    cell: (inquiry) => (inquiry.reply ? `By ${inquiry.reply.byName}` : <span className="text-muted">Not answered</span>),
+    cell: (inquiry) => inquiry.handledByName ?? <span className="text-muted">Nobody yet</span>,
   },
   {
     header: "Status",
@@ -39,7 +39,7 @@ const columns: Column<Inquiry>[] = [
   },
 ];
 
-// One row per question; a click opens it to read and answer.
+// One row per question; a click opens it to read and move along.
 export function InquiriesTable({ inquiries, emptyState }: InquiriesTableProps) {
   return <DataTable columns={columns} rows={inquiries} getRowKey={(inquiry) => String(inquiry.id)} emptyState={emptyState} />;
 }

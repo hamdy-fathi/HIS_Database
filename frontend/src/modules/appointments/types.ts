@@ -5,17 +5,10 @@ export const APPOINTMENT_STATUSES = ["booked", "completed", "cancelled"] as cons
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 export type AppointmentType = "consultation" | "follow_up";
 
-// Where a visit stands in the doctor's Google calendar. Worked out from doctors.google_calendar_id
-// and appointments.google_event_id; booking never waits for it.
-export type CalendarSync =
-  | "created" // the event exists
-  | "waiting" // the visit is saved, the event is not there yet
-  | "removed" // the visit was cancelled, so its event is gone
-  | "not_linked"; // the doctor has no calendar ID
-
+// One visit, as GET /appointments returns it (AppointmentRead).
 export type Appointment = {
   id: number;
-  patient: PatientSummary;
+  patient: PatientSummary | null; // null: the patient's record was deleted; the visit stays
   doctor: DoctorSummary;
   followUpOfId: number | null; // the original visit
   scheduledAt: string; // timestamp
@@ -25,19 +18,8 @@ export type Appointment = {
   isOverdue: boolean; // booked for an earlier day, but nobody wrote the outcome or cancelled it
   notes: string | null;
   outcome: string | null; // set exactly when status is "completed"
-  calendarSync: CalendarSync;
-  bookedByName: string | null;
+  pricePaid: string | null; // EGP, e.g. "350.00"; empty until paid
   bookedAt: string;
-};
-
-export type AppointmentInput = {
-  patientId: number;
-  doctorId: number;
-  scheduledAt: string;
-  endsAt: string;
-  type: AppointmentType;
-  notes: string | null;
-  followUpOfId: number | null;
 };
 
 export type AppointmentPeriod = "today" | "upcoming" | "past" | "all";
@@ -57,9 +39,13 @@ export type AppointmentsPage = {
   firstIndex: number;
 };
 
-// The half hours a doctor is still free on one day.
-export type FreeDay = { date: string; times: string[] };
-export type DoctorFreeTimes = { doctor: DoctorSummary; days: FreeDay[] };
+// One time a doctor is still free (GET /doctors/{id}/free-times). startsAt is sent back as is to book it.
+export type FreeSlot = { startsAt: string; endsAt: string };
+export type FreeDay = { date: string; slots: FreeSlot[] };
 
-// A time a doctor is taken. No patient in it, so it may be shown to anyone.
-export type BusyTime = { start: string; end: string }; // hospital times, "10:00"
+export type DecisionType = "dialysis" | "operation";
+
+// What the doctor decides at the end of a completed visit (POST /appointments/{id}/decisions).
+export type DecisionInput =
+  | { decisionType: "dialysis"; sessionsPerWeek: number; durationMinutes: number; endDate: string; notes: string | null }
+  | { decisionType: "operation"; operationName: string; notes: string | null };

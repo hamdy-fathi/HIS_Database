@@ -12,6 +12,7 @@ import { DOCTOR_AGE } from "@/lib/person-validation";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { saveDoctorAction } from "@/modules/doctors/actions";
 import type { DoctorInput } from "@/modules/doctors/types";
+import { BIO_MAX_LENGTH } from "@/modules/doctors/validation";
 import { EMPLOYEE_FIELD_LABELS, EmployeeFields } from "@/modules/staff/components/EmployeeFields";
 
 type DoctorFormProps = {
@@ -26,7 +27,6 @@ const fieldLabels = {
   photo: "Photo",
   specialty: "Specialty",
   bio: "Bio",
-  googleCalendarId: "Google calendar ID",
 };
 
 // What only admins see of a doctor, then what everyone sees on their profile.
@@ -56,16 +56,7 @@ export function DoctorForm({ doctorId, values, photoUrl, cancelHref }: DoctorFor
             error={errors.bio}
             className="flex-1"
           >
-            <Textarea name="bio" defaultValue={values?.bio ?? ""} maxLength={1000} className="flex-1" />
-          </FormField>
-          <FormField
-            name="googleCalendarId"
-            label={fieldLabels.googleCalendarId}
-            optional
-            hint="In Google Calendar: Settings, then Integrate calendar. Their visits go to this calendar once the sync is live."
-            error={errors.googleCalendarId}
-          >
-            <Input name="googleCalendarId" defaultValue={values?.googleCalendarId ?? ""} maxLength={255} autoComplete="off" spellCheck={false} />
+            <Textarea name="bio" defaultValue={values?.bio ?? ""} maxLength={BIO_MAX_LENGTH} className="flex-1" />
           </FormField>
           <FormActions submitLabel={submitLabel} pendingLabel="Saving…" isPending={isPending} cancelHref={cancelHref} className="pt-2" />
         </fieldset>

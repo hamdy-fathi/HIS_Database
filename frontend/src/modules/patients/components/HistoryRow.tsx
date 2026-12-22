@@ -15,6 +15,7 @@ type HistoryRowProps = {
 export function HistoryRow({ entry, isLinked, showMonth = false }: HistoryRowProps) {
   const date = getHospitalDate(entry.timestamp);
   const status = getHistoryStatus(entry);
+  const url = isLinked || entry.kind === "file" ? getHistoryUrl(entry) : null;
   const month = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
 
   return (
@@ -27,9 +28,9 @@ export function HistoryRow({ entry, isLinked, showMonth = false }: HistoryRowPro
         <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-1">
           <p className="flex min-w-0 items-start gap-2 font-semibold">
             <Icon name={HISTORY_KINDS[entry.kind].icon} className="mt-1 size-5" />
-            {isLinked || entry.kind === "file" ? (
+            {url ? (
               <Link
-                href={getHistoryUrl(entry)}
+                href={url}
                 className="min-w-0 wrap-anywhere text-ink underline decoration-field-line hover:decoration-ink"
               >
                 {entry.title}
@@ -40,11 +41,13 @@ export function HistoryRow({ entry, isLinked, showMonth = false }: HistoryRowPro
           </p>
           {status && <StatusTag tone={status.tone}>{status.label}</StatusTag>}
         </div>
-        {entry.kind !== "file" && (
+        {entry.showsTime ? (
           <p className="text-base text-muted">
             {showMonth && `${getWeekdayName(date)}, `}
             {getHospitalTime(entry.timestamp)}
           </p>
+        ) : (
+          showMonth && <p className="text-base text-muted">{getWeekdayName(date)}</p>
         )}
         {entry.outcome && <p className="max-w-[65ch] whitespace-pre-line">{entry.outcome}</p>}
         {entry.facts.length > 0 && <p className="text-base">{entry.facts.join("; ")}</p>}

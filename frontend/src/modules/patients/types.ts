@@ -23,17 +23,25 @@ export type Patient = {
 export type PatientInput = Omit<Patient, "id" | "photoUrl" | "sex"> & { sex: Sex | "" };
 
 // A patient as other modules show them: who they are, without their details.
-export type PatientSummary = Pick<Patient, "id" | "fullName" | "sex" | "photoUrl">;
+// (A visit from the API carries only the patient's ID and name.)
+export type PatientSummary = Pick<Patient, "id" | "fullName">;
 
-export type HistoryKind = "visit" | "session" | "operation" | "file";
+// A patient found by the picker's search, which has their photo too.
+// A patient as a drawn or pictured row: the treatment room picks the figure by sex.
+export type PatientCard = Pick<Patient, "id" | "fullName" | "sex" | "photoUrl">;
 
-// One line of a patient's dated history: a visit, dialysis session, operation or file.
+export type PatientSearchResult = Pick<Patient, "id" | "fullName" | "photoUrl">;
+
+export type HistoryKind = "visit" | "decision" | "session" | "operation" | "file";
+
+// One line of a patient's dated history: a visit, a doctor's decision, a dialysis session, an operation or a file.
 export type HistoryEntry = {
   id: number;
   kind: HistoryKind;
   timestamp: string; // when it happened, or will happen
+  showsTime: boolean; // false when only the day is known (a session not started yet) or the time means nothing (a file)
   title: string; // e.g. "Follow-up visit with Dr. Hala Nassar"
-  status: "planned" | "done" | "missed" | "cancelled" | "added"; // "added" is for files
+  status: "planned" | "done" | "missed" | "cancelled" | "added"; // "added": a file or a decision, which have no status
   isOverdue: boolean; // planned for an earlier day, but nothing recorded yet
   outcome: string | null; // what came of it
   facts: string[]; // short measured details, e.g. "Fluid removed 2,400 ml"

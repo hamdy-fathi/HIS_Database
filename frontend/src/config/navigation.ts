@@ -19,6 +19,7 @@ export const mainNavigation: NavigationItem[] = [
   { label: "Operations", href: "/operations", permission: "viewOperations" },
   { label: "Doctors", href: "/doctors", permission: "viewDoctors", alsoMarks: "/staff" },
   { label: "Inquiries", href: "/inquiries", permission: "handleInquiries" },
+  { label: "My profile", href: "/my-profile", permission: "editOwnDoctorProfile" },
 ];
 
 export function isCurrentSection(item: Pick<NavigationItem, "href" | "alsoMarks">, path: string): boolean {

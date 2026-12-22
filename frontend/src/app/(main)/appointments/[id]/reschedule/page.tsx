@@ -10,7 +10,7 @@ type RescheduleAppointmentPageProps = {
 
 export default function RescheduleAppointmentPage({ params }: RescheduleAppointmentPageProps) {
   return (
-    <ProtectedPage permission="bookAppointments">
+    <ProtectedPage permission="changeAppointments">
       <RescheduleView params={params} />
     </ProtectedPage>
   );

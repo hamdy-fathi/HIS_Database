@@ -21,7 +21,7 @@ export async function NewOperationView({ searchParams }: NewOperationViewProps) 
       <PageHeader backLink={backLink} title="Add operation" />
       <OperationForm
         operation={null}
-        patient={patient && { id: patient.id, fullName: patient.fullName, sex: patient.sex, photoUrl: patient.photoUrl }}
+        patient={patient && { id: patient.id, fullName: patient.fullName }}
         doctors={doctors}
         cancelHref={backLink.href}
       />

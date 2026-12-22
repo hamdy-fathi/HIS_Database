@@ -1,14 +1,14 @@
 import { Doors } from "@/components/illustrations/Doors";
 import { Person } from "@/components/illustrations/Person";
-import { getPersonFigure } from "@/lib/person-figure";
-import { formatDoctorName, type DoctorSummary } from "@/modules/doctors/types";
+import { formatDoctorName, type Doctor } from "@/modules/doctors/types";
 
 type DoctorPortraitProps = {
-  doctor: DoctorSummary;
+  doctor: Pick<Doctor, "fullName" | "photoUrl">;
   className?: string; // the size, e.g. "w-full max-w-64"
 };
 
-// A doctor in their own doorway: their photo, or a drawn figure in a white coat until there is one.
+// A doctor in their own doorway: their photo, or until there is one the drawing kit's dashed outline
+// of someone not described yet. The API's public profile says nothing about how a doctor looks.
 export function DoctorPortrait({ doctor, className }: DoctorPortraitProps) {
   const name = formatDoctorName(doctor);
   return (
@@ -24,7 +24,7 @@ export function DoctorPortrait({ doctor, className }: DoctorPortraitProps) {
           <image href={doctor.photoUrl} x={-95} y={-300} width={190} height={300} preserveAspectRatio="xMidYMid slice" />
         ) : (
           <g transform="translate(0 -6) scale(1.45)">
-            <Person figure={getPersonFigure(doctor)} pose="stand" coat />
+            <Person figure={null} pose="stand" />
           </g>
         )}
       </Doors>

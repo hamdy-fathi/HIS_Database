@@ -13,12 +13,12 @@ import { createScheduleAction } from "@/modules/dialysis/actions";
 import { DayPicker } from "@/modules/dialysis/components/DayPicker";
 import type { DayOfWeek } from "@/modules/dialysis/types";
 import { SESSION_LENGTHS } from "@/modules/dialysis/validation";
-import { formatDoctorName, type DoctorSummary } from "@/modules/doctors/types";
+import { formatDoctorName, type DoctorCard } from "@/modules/doctors/types";
 import { PatientPicker } from "@/modules/patients/components/PatientPicker";
 import type { PatientSummary } from "@/modules/patients/types";
 
 type ScheduleFormProps = {
-  doctors: DoctorSummary[];
+  doctors: DoctorCard[];
   patient: PatientSummary | null;
   doctorId: number | null;
   today: string;

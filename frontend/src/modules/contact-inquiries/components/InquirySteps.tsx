@@ -1,6 +1,6 @@
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { setInquiryStatusAction } from "@/modules/inquiries/actions";
-import type { Inquiry, InquiryStatus } from "@/modules/inquiries/types";
+import { setInquiryStatusAction } from "@/modules/contact-inquiries/actions";
+import type { Inquiry, InquiryStatus } from "@/modules/contact-inquiries/types";
 
 type InquiryStepsProps = {
   inquiry: Inquiry;

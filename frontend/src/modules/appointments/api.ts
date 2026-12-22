@@ -1,219 +1,396 @@
-import { addDays, addMinutes, getHospitalDate, getHospitalTime, toTimestamp } from "@/lib/dates";
-import { findUser, getMockDatabase, getMockFileUrl, getNextId } from "@/mocks/database";
+import { cache } from "react";
+import { addDays, addMinutes, getHospitalDate, toTimestamp } from "@/lib/dates";
+import { apiFetch, readApiError } from "@/lib/api-client";
+import { getMockDatabase, getNextId } from "@/mocks/database";
+import { isMockMode } from "@/mocks/mode";
 import type { AppointmentRow } from "@/mocks/tables";
 import type {
   Appointment,
   AppointmentFilters,
-  AppointmentInput,
   AppointmentsPage,
-  BusyTime,
-  CalendarSync,
-  DoctorFreeTimes,
+  AppointmentStatus,
+  AppointmentType,
+  DecisionInput,
   FreeDay,
+  FreeSlot,
 } from "@/modules/appointments/types";
 import { getCurrentUser } from "@/modules/auth/api";
-import type { DoctorSummary } from "@/modules/doctors/types";
 import { matchesPatientSearch } from "@/modules/patients/search";
 
 export const APPOINTMENTS_PER_PAGE = 12;
+export const VISIT_MINUTES = 30; // the API fixes every visit's length (VISIT_LENGTH_MINUTES)
+export const MAX_BOOKING_DAYS_AHEAD = 365; // the API refuses a later day (MAX_BOOKING_DAYS_AHEAD)
 
-// The doctor already has a visit at that time. The form shows it next to the time field.
-export type DoubleBooking = { busy: BusyTime };
+// The API's visit (AppointmentRead in backend/app/schemas/patient_history.py).
+type AppointmentRead = {
+  id: number;
+  type: AppointmentType;
+  status: AppointmentStatus;
+  doctor_id: number;
+  doctor_name: string;
+  patient_id: number | null;
+  patient_name: string | null;
+  scheduled_at: string;
+  ends_at: string;
+  follow_up_of_id: number | null;
+  outcome: string | null;
+  notes: string | null;
+  price_paid: string | null;
+  booked_at: string;
+};
 
-function getCalendarSync(row: AppointmentRow): CalendarSync {
-  const doctor = getMockDatabase().doctors.find((candidate) => candidate.user_id === row.doctor_id);
-  if (!doctor?.google_calendar_id) return "not_linked";
-  if (row.status === "cancelled") return "removed";
-  return row.google_event_id ? "created" : "waiting";
+// The filters every visit list of the API takes. Dates are hospital dates, both days included.
+type VisitQuery = {
+  from?: string;
+  to?: string;
+  doctorId?: number;
+  patientId?: number;
+  statuses?: AppointmentStatus[];
+};
+
+// What a refused change says: the HTTP status, one sentence, and the API's field messages (422).
+export type VisitError = { status: number; message: string; fieldErrors: Record<string, string> };
+export type VisitResult = { visitId: number; error: null } | { visitId: null; error: VisitError };
+
+// The API answers in hospital time ("…T09:00:00+02:00"); the app compares timestamps as text, so
+// every one is turned into UTC ("…T07:00:00.000Z") here, the same form the mock data and the clock use.
+function toUtc(timestamp: string): string {
+  return new Date(timestamp).toISOString();
 }
 
-function toAppointment(row: AppointmentRow): Appointment {
-  const patient = findUser(row.patient_id);
-  const doctor = findUser(row.doctor_id);
-  const specialty = getMockDatabase().doctors.find((candidate) => candidate.user_id === doctor.id)?.specialty ?? "";
-  return {
-    id: row.id,
-    patient: { id: patient.id, fullName: patient.full_name, sex: patient.sex, photoUrl: getMockFileUrl(patient.photo_key) },
-    doctor: { id: doctor.id, fullName: doctor.full_name, sex: doctor.sex, specialty, photoUrl: getMockFileUrl(doctor.photo_key) },
-    followUpOfId: row.follow_up_of_id,
-    scheduledAt: row.scheduled_at,
-    endsAt: row.ends_at,
-    type: row.type,
-    status: row.status,
-    isOverdue: row.status === "booked" && getHospitalDate(row.scheduled_at) < getHospitalDate(new Date()),
-    notes: row.notes,
-    outcome: row.outcome,
-    calendarSync: getCalendarSync(row),
-    bookedByName: row.booked_by_id ? findUser(row.booked_by_id).full_name : null,
-    bookedAt: row.booked_at,
-  };
+function toAppointments(visits: AppointmentRead[]): Appointment[] {
+  const today = getHospitalDate(new Date());
+  return visits.map((visit) => ({
+    id: visit.id,
+    patient: visit.patient_id === null ? null : { id: visit.patient_id, fullName: visit.patient_name ?? "" },
+    doctor: { id: visit.doctor_id, fullName: visit.doctor_name },
+    followUpOfId: visit.follow_up_of_id,
+    scheduledAt: toUtc(visit.scheduled_at),
+    endsAt: toUtc(visit.ends_at),
+    type: visit.type,
+    status: visit.status,
+    isOverdue: visit.status === "booked" && getHospitalDate(visit.scheduled_at) < today,
+    notes: visit.notes,
+    outcome: visit.outcome,
+    pricePaid: visit.price_paid,
+    bookedAt: toUtc(visit.booked_at),
+  }));
 }
 
-function findRow(appointmentId: number): AppointmentRow {
-  const row = getMockDatabase().appointments.find((candidate) => candidate.id === appointmentId);
-  if (!row) throw new Error(`No appointment ${appointmentId}`);
-  return row;
+function toQueryString({ from, to, doctorId, patientId, statuses = [] }: VisitQuery): string {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  if (doctorId) params.set("doctor_id", String(doctorId));
+  if (patientId) params.set("patient_id", String(patientId));
+  for (const status of statuses) params.append("status", status);
+  const queryString = params.toString();
+  return queryString ? `?${queryString}` : "";
 }
 
-// Two visits of one doctor overlap when each starts before the other ends. Cancelled visits free their time.
-function findDoubleBooking(doctorId: number, start: string, end: string, exceptId?: number): DoubleBooking | null {
-  const clash = getMockDatabase().appointments.find(
-    (row) =>
-      row.doctor_id === doctorId &&
-      row.status !== "cancelled" &&
-      row.id !== exceptId &&
-      row.scheduled_at < end &&
-      start < row.ends_at,
-  );
-  return clash ? { busy: { start: getHospitalTime(clash.scheduled_at), end: getHospitalTime(clash.ends_at) } } : null;
+async function readVisitList(path: string): Promise<AppointmentRead[]> {
+  const response = await apiFetch(path);
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  return response.json();
 }
 
-// Upcoming visits soonest first, past ones latest first.
-// Phase 2: GET /appointments?period=&status=&doctor_id=&q=&page=.
+// cache(): the visit page asks for the whole list for the visit, its original visit and its follow-ups.
+const fetchVisits = cache((queryString: string) => readVisitList(`/appointments${queryString}`));
+
+// Soonest first. The API gives a patient only their own visits and a doctor only theirs.
+async function listVisits(query: VisitQuery): Promise<Appointment[]> {
+  if (isMockMode) return toAppointments(await listMockVisits(query));
+  return toAppointments(await fetchVisits(toQueryString(query)));
+}
+
+// Upcoming visits soonest first, past ones latest first. The API has no paging or name search,
+// so both happen here over the list it returns.
 export async function getAppointments(filters: AppointmentFilters & { page: number }): Promise<AppointmentsPage> {
   const today = getHospitalDate(new Date());
-  const rows = getMockDatabase()
-    .appointments.filter((row) => {
-      const date = getHospitalDate(row.scheduled_at);
-      if (filters.period === "today" && date !== today) return false;
-      if (filters.period === "upcoming" && date < today) return false;
-      if (filters.period === "past" && date >= today) return false;
-      if (filters.status && row.status !== filters.status) return false;
-      if (filters.doctorId && row.doctor_id !== filters.doctorId) return false;
-      const patient = findUser(row.patient_id);
-      return !filters.query || matchesPatientSearch({ id: patient.id, fullName: patient.full_name }, filters.query);
+  const range: Record<AppointmentFilters["period"], VisitQuery> = {
+    today: { from: today, to: today },
+    upcoming: { from: today },
+    past: { to: addDays(today, -1) },
+    all: {},
+  };
+  const visits = (
+    await listVisits({
+      ...range[filters.period],
+      doctorId: filters.doctorId ?? undefined,
+      statuses: filters.status ? [filters.status] : [],
     })
-    .sort((first, second) => first.scheduled_at.localeCompare(second.scheduled_at));
-  if (filters.period === "past" || filters.period === "all") rows.reverse();
+  ).filter((visit) => !filters.query || (visit.patient !== null && matchesPatientSearch(visit.patient, filters.query)));
+  if (filters.period === "past" || filters.period === "all") visits.reverse();
 
-  const totalPages = Math.max(1, Math.ceil(rows.length / APPOINTMENTS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(visits.length / APPOINTMENTS_PER_PAGE));
   const page = Math.min(filters.page, totalPages);
   const start = (page - 1) * APPOINTMENTS_PER_PAGE;
   return {
-    appointments: rows.slice(start, start + APPOINTMENTS_PER_PAGE).map(toAppointment),
+    appointments: visits.slice(start, start + APPOINTMENTS_PER_PAGE),
     page,
     totalPages,
-    total: rows.length,
+    total: visits.length,
     firstIndex: start + 1,
   };
 }
 
-// Phase 2: GET /appointments/{id}.
+// Every visit this person may see, soonest first: the dashboard counts them.
+export async function getAllAppointments(): Promise<Appointment[]> {
+  return listVisits({});
+}
+
+// The API has no GET /appointments/{id}: the visit is found in the list this person may see.
 export async function getAppointmentById(appointmentId: number): Promise<Appointment | null> {
-  const row = getMockDatabase().appointments.find((candidate) => candidate.id === appointmentId);
-  return row ? toAppointment(row) : null;
+  return (await listVisits({})).find((visit) => visit.id === appointmentId) ?? null;
 }
 
-// The follow-ups booked from a visit, soonest first. Phase 2: GET /appointments?follow_up_of_id=.
+// The follow-ups booked from a visit, soonest first.
 export async function getFollowUps(appointmentId: number): Promise<Appointment[]> {
-  return getMockDatabase()
-    .appointments.filter((row) => row.follow_up_of_id === appointmentId)
-    .sort((first, second) => first.scheduled_at.localeCompare(second.scheduled_at))
-    .map(toAppointment);
+  return (await listVisits({})).filter((visit) => visit.followUpOfId === appointmentId);
 }
 
-// One doctor's visits between two dates, both included, soonest first.
-// Phase 2: GET /doctors/{id}/appointments?from=&to=.
+// One doctor's visits between two dates, both included, soonest first. A doctor reads their own
+// (GET /doctors/me/appointments), reception and the admin anyone's (GET /doctors/{id}/appointments).
 export async function getDoctorAppointments(doctorId: number, from: string, to: string): Promise<Appointment[]> {
+  if (isMockMode) return listVisits({ doctorId, from, to });
+
+  const user = await getCurrentUser();
+  const owner = user?.role === "doctor" ? "me" : doctorId;
+  return toAppointments(await readVisitList(`/doctors/${owner}/appointments${toQueryString({ from, to })}`));
+}
+
+// The signed-in patient's booked visits from now on, soonest first.
+export async function getUpcomingVisits(): Promise<Appointment[]> {
+  const now = new Date().toISOString();
+  const visits = await listVisits({ from: getHospitalDate(now), statuses: ["booked"] });
+  return visits.filter((visit) => visit.endsAt > now);
+}
+
+// The times a doctor is free on one day; the past ones are already left out.
+async function getFreeSlots(doctorId: number, date: string): Promise<FreeSlot[]> {
+  if (isMockMode) return getMockFreeSlots(doctorId, date);
+
+  const response = await apiFetch(`/doctors/${doctorId}/free-times?date=${date}`);
+  if (response.status === 404 || response.status === 422) return []; // no such doctor, or too far ahead
+  if (!response.ok) throw new Error((await readApiError(response)).message);
+  const slots: { starts_at: string; ends_at: string }[] = await response.json();
+  return slots.map((slot) => ({ startsAt: toUtc(slot.starts_at), endsAt: toUtc(slot.ends_at) }));
+}
+
+// A doctor's free times on `count` days from `firstDay`, without the days too far ahead to book.
+export async function getFreeDays(doctorId: number, firstDay: string, count: number): Promise<FreeDay[]> {
+  const lastDay = addDays(getHospitalDate(new Date()), MAX_BOOKING_DAYS_AHEAD);
+  const dates = Array.from({ length: count }, (_, index) => addDays(firstDay, index)).filter((date) => date <= lastDay);
+  return Promise.all(dates.map(async (date) => ({ date, slots: await getFreeSlots(doctorId, date) })));
+}
+
+// ---------- changes ----------
+
+// Every change answers with the visit (or, for a decision, with appointment_id): its ID is where to go next.
+async function sendVisitRequest(path: string, method: "POST" | "PATCH", body?: object): Promise<VisitResult> {
+  const response = await apiFetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) return { visitId: null, error: { status: response.status, ...(await readApiError(response)) } };
+  const saved: { id: number; appointment_id?: number } = await response.json();
+  return { visitId: saved.appointment_id ?? saved.id, error: null };
+}
+
+// A consultation in one of the doctor's free times. patientId: reception names the patient;
+// null when a patient books for themselves (the API takes them from the session).
+export async function bookAppointment(input: {
+  doctorId: number;
+  scheduledAt: string;
+  patientId: number | null;
+  notes: string | null;
+}): Promise<VisitResult> {
+  if (isMockMode) return bookMockVisit(input);
+  return sendVisitRequest("/appointments", "POST", {
+    doctor_id: input.doctorId,
+    scheduled_at: input.scheduledAt,
+    ...(input.patientId ? { patient_id: input.patientId } : {}),
+    notes: input.notes,
+  });
+}
+
+export async function rescheduleAppointment(appointmentId: number, scheduledAt: string): Promise<VisitResult> {
+  if (isMockMode) return changeMockVisit(appointmentId, scheduledAt);
+  return sendVisitRequest(`/appointments/${appointmentId}/reschedule`, "PATCH", { scheduled_at: scheduledAt });
+}
+
+export async function cancelAppointment(appointmentId: number): Promise<VisitResult> {
+  if (isMockMode) return changeMockVisit(appointmentId, null);
+  return sendVisitRequest(`/appointments/${appointmentId}/cancel`, "POST");
+}
+
+export async function completeAppointment(
+  appointmentId: number,
+  input: { outcome: string; pricePaid: string | null; notes: string | null },
+): Promise<VisitResult> {
+  if (isMockMode) return completeMockVisit(appointmentId, input);
+  return sendVisitRequest(`/appointments/${appointmentId}/complete`, "POST", {
+    outcome: input.outcome,
+    price_paid: input.pricePaid,
+    notes: input.notes,
+  });
+}
+
+// The doctor books the next visit of a completed one, with themselves.
+export async function bookFollowUp(
+  appointmentId: number,
+  input: { scheduledAt: string; notes: string | null },
+): Promise<VisitResult> {
+  if (isMockMode) return bookMockFollowUp(appointmentId, input);
+  return sendVisitRequest(`/appointments/${appointmentId}/follow-ups`, "POST", {
+    scheduled_at: input.scheduledAt,
+    notes: input.notes,
+  });
+}
+
+// Only the real API keeps decisions; the screen is hidden in mock mode (decideTreatment).
+export async function addDecision(appointmentId: number, input: DecisionInput): Promise<VisitResult> {
+  if (isMockMode) throw new Error("Decisions need the real API.");
+  const body =
+    input.decisionType === "dialysis"
+      ? {
+          decision_type: "dialysis",
+          sessions_per_week: input.sessionsPerWeek,
+          duration_minutes: input.durationMinutes,
+          end_date: input.endDate,
+          notes: input.notes,
+        }
+      : { decision_type: "operation", operation_name: input.operationName, notes: input.notes };
+  return sendVisitRequest(`/appointments/${appointmentId}/decisions`, "POST", body);
+}
+
+// ---------- mock mode: the same rules on the made-up rows ----------
+
+function toMockRead(row: AppointmentRow): AppointmentRead {
+  const users = getMockDatabase().users;
+  return {
+    ...row,
+    doctor_name: users.find((user) => user.id === row.doctor_id)?.full_name ?? "",
+    patient_id: users.some((user) => user.id === row.patient_id) ? row.patient_id : null,
+    patient_name: users.find((user) => user.id === row.patient_id)?.full_name ?? null,
+  };
+}
+
+async function listMockVisits(query: VisitQuery): Promise<AppointmentRead[]> {
+  const user = await getCurrentUser();
+  const patientId = user?.role === "patient" ? user.id : query.patientId;
+  const doctorId = user?.role === "doctor" ? user.id : query.doctorId;
   return getMockDatabase()
     .appointments.filter((row) => {
       const date = getHospitalDate(row.scheduled_at);
-      return row.doctor_id === doctorId && date >= from && date <= to;
+      return (
+        (!query.from || date >= query.from) &&
+        (!query.to || date <= query.to) &&
+        (!doctorId || row.doctor_id === doctorId) &&
+        (!patientId || row.patient_id === patientId) &&
+        (!query.statuses?.length || query.statuses.includes(row.status))
+      );
     })
     .sort((first, second) => first.scheduled_at.localeCompare(second.scheduled_at))
-    .map(toAppointment);
+    .map(toMockRead);
 }
 
-// When a doctor is taken on one day, without saying by whom. exceptId: the visit being moved.
-// Phase 2: GET /doctors/{id}/busy-times?date=.
-export async function getBusyTimes(doctorId: number, date: string, exceptId?: number): Promise<BusyTime[]> {
-  const visits = await getDoctorAppointments(doctorId, date, date);
-  return visits
-    .filter((visit) => visit.status !== "cancelled" && visit.id !== exceptId)
-    .map((visit) => ({ start: getHospitalTime(visit.scheduledAt), end: getHospitalTime(visit.endsAt) }));
-}
-
-// A patient's booked visits from now on, soonest first. For the patient's own screens: the ID comes
-// from the session. Phase 2: GET /me/appointments?period=upcoming.
-export async function getUpcomingVisits(patientId: number): Promise<Appointment[]> {
+// Clinic hours 09:00 to 15:00, closed on Fridays. exceptId: the visit being moved.
+function getMockFreeSlots(doctorId: number, date: string, exceptId?: number): FreeSlot[] {
+  if (new Date(`${date}T00:00:00Z`).getUTCDay() === 5) return [];
   const now = new Date().toISOString();
-  return getMockDatabase()
-    .appointments.filter((row) => row.patient_id === patientId && row.status === "booked" && row.ends_at > now)
-    .sort((first, second) => first.scheduled_at.localeCompare(second.scheduled_at))
-    .map(toAppointment);
+  const busy = getMockDatabase().appointments.filter(
+    (row) => row.doctor_id === doctorId && row.status !== "cancelled" && row.id !== exceptId,
+  );
+  const slots: FreeSlot[] = [];
+  for (let start = toTimestamp(date, "09:00"); start < toTimestamp(date, "15:00"); start = addMinutes(start, VISIT_MINUTES)) {
+    const end = addMinutes(start, VISIT_MINUTES);
+    if (start > now && !busy.some((row) => row.scheduled_at < end && start < row.ends_at)) slots.push({ startsAt: start, endsAt: end });
+  }
+  return slots;
 }
 
-// Phase 2: POST /appointments; 409 when the doctor is already booked then.
-export async function bookAppointment(input: AppointmentInput): Promise<{ id: number } | DoubleBooking> {
-  const clash = findDoubleBooking(input.doctorId, input.scheduledAt, input.endsAt);
-  if (clash) return clash;
+function refuse(status: number, message: string): VisitResult {
+  return { visitId: null, error: { status, message, fieldErrors: {} } };
+}
 
+function isMockSlotFree(doctorId: number, scheduledAt: string, exceptId?: number): boolean {
+  const moment = new Date(scheduledAt).getTime();
+  return getMockFreeSlots(doctorId, getHospitalDate(scheduledAt), exceptId).some(
+    (slot) => new Date(slot.startsAt).getTime() === moment,
+  );
+}
+
+const SLOT_NOT_FREE = "This time is not free. Choose one of the doctor's free times.";
+
+async function addMockVisit(row: Omit<AppointmentRow, "id" | "ends_at" | "status" | "booked_at" | "booked_by_id" | "price_paid" | "outcome" | "google_event_id">): Promise<VisitResult> {
+  if (!isMockSlotFree(row.doctor_id, row.scheduled_at)) return refuse(409, SLOT_NOT_FREE);
   const database = getMockDatabase();
   const id = getNextId(database.appointments);
-  const hasCalendar = database.doctors.some((row) => row.user_id === input.doctorId && row.google_calendar_id);
   database.appointments.push({
+    ...row,
     id,
-    patient_id: input.patientId,
-    doctor_id: input.doctorId,
-    booked_by_id: (await getCurrentUser())?.id ?? null,
-    follow_up_of_id: input.followUpOfId,
-    scheduled_at: input.scheduledAt,
-    ends_at: input.endsAt,
-    type: input.type,
+    scheduled_at: new Date(row.scheduled_at).toISOString(),
+    ends_at: addMinutes(row.scheduled_at, VISIT_MINUTES),
     status: "booked",
+    booked_by_id: (await getCurrentUser())?.id ?? null,
     price_paid: null,
-    notes: input.notes,
     outcome: null,
-    google_event_id: hasCalendar ? `mock-event-${id}` : null, // simulated: nothing is sent to Google
+    google_event_id: null,
     booked_at: new Date().toISOString(),
   });
-  return { id };
+  return { visitId: id, error: null };
 }
 
-// Phase 2: PUT /appointments/{id}/schedule; 409 when the doctor is already booked then.
-export async function rescheduleAppointment(
-  appointmentId: number,
-  time: { scheduledAt: string; endsAt: string },
-): Promise<DoubleBooking | null> {
-  const row = findRow(appointmentId);
-  const clash = findDoubleBooking(row.doctor_id, time.scheduledAt, time.endsAt, appointmentId);
-  if (clash) return clash;
-  row.scheduled_at = time.scheduledAt;
-  row.ends_at = time.endsAt;
-  return null;
+async function bookMockVisit(input: Parameters<typeof bookAppointment>[0]): Promise<VisitResult> {
+  const patientId = input.patientId ?? (await getCurrentUser())?.id;
+  if (!patientId) return refuse(404, "Patient not found");
+  return addMockVisit({
+    patient_id: patientId,
+    doctor_id: input.doctorId,
+    follow_up_of_id: null,
+    scheduled_at: input.scheduledAt,
+    type: "consultation",
+    notes: input.notes,
+  });
 }
 
-// Phase 2: POST /appointments/{id}/complete.
-export async function completeAppointment(appointmentId: number, outcome: string): Promise<void> {
-  Object.assign(findRow(appointmentId), { status: "completed", outcome });
-}
-
-// Phase 2: POST /appointments/{id}/cancel.
-export async function cancelAppointment(appointmentId: number): Promise<void> {
-  Object.assign(findRow(appointmentId), { status: "cancelled", google_event_id: null });
-}
-
-const FREE_DAYS_SHOWN = 5; // a working week, without the Friday
-export const SLOT_MINUTES = 30;
-
-// A doctor's free half hours in clinic hours over the next working days.
-// Phase 2: GET /doctors/{id}/availability.
-export async function getAvailability(doctorId: number): Promise<FreeDay[]> {
-  const now = new Date();
-  const days: FreeDay[] = [];
-  for (let date = getHospitalDate(now); days.length < FREE_DAYS_SHOWN; date = addDays(date, 1)) {
-    if (new Date(`${date}T00:00:00Z`).getUTCDay() === 5) continue; // Friday: the clinic is closed
-    const times: string[] = [];
-    for (let start = toTimestamp(date, "09:00"); start < toTimestamp(date, "15:00"); start = addMinutes(start, SLOT_MINUTES)) {
-      const isFree = !findDoubleBooking(doctorId, start, addMinutes(start, SLOT_MINUTES));
-      if (isFree && start > now.toISOString()) times.push(getHospitalTime(start));
-    }
-    days.push({ date, times });
+// Moves the visit to `scheduledAt`, or cancels it when that is null.
+function changeMockVisit(appointmentId: number, scheduledAt: string | null): VisitResult {
+  const row = getMockDatabase().appointments.find((candidate) => candidate.id === appointmentId);
+  if (!row) return refuse(404, "Appointment not found");
+  if (row.status !== "booked") return refuse(409, "Only a booked visit can be changed");
+  if (row.scheduled_at <= new Date().toISOString()) return refuse(409, "This visit has already started");
+  if (scheduledAt === null) {
+    row.status = "cancelled";
+  } else {
+    if (!isMockSlotFree(row.doctor_id, scheduledAt, row.id)) return refuse(409, SLOT_NOT_FREE);
+    row.scheduled_at = new Date(scheduledAt).toISOString();
+    row.ends_at = addMinutes(scheduledAt, VISIT_MINUTES);
   }
-  return days;
+  return { visitId: row.id, error: null };
 }
 
-// The same for several doctors, for the booking form. Phase 2: GET /doctors/availability.
-export async function getFreeTimes(doctors: DoctorSummary[]): Promise<DoctorFreeTimes[]> {
-  return Promise.all(doctors.map(async (doctor) => ({ doctor, days: await getAvailability(doctor.id) })));
+function completeMockVisit(appointmentId: number, input: Parameters<typeof completeAppointment>[1]): VisitResult {
+  const row = getMockDatabase().appointments.find((candidate) => candidate.id === appointmentId);
+  if (!row) return refuse(404, "Appointment not found");
+  if (row.status !== "booked") return refuse(409, "Only a booked visit can be completed");
+  if (row.scheduled_at > new Date().toISOString()) return refuse(409, "This visit has not started yet");
+  Object.assign(row, { status: "completed", outcome: input.outcome, price_paid: input.pricePaid, notes: input.notes ?? row.notes });
+  return { visitId: row.id, error: null };
+}
+
+async function bookMockFollowUp(appointmentId: number, input: Parameters<typeof bookFollowUp>[1]): Promise<VisitResult> {
+  const original = getMockDatabase().appointments.find((candidate) => candidate.id === appointmentId);
+  if (!original) return refuse(404, "Appointment not found");
+  if (original.status !== "completed") return refuse(409, "A follow-up needs a completed visit");
+  return addMockVisit({
+    patient_id: original.patient_id,
+    doctor_id: original.doctor_id,
+    follow_up_of_id: original.id,
+    scheduled_at: input.scheduledAt,
+    type: "follow_up",
+    notes: input.notes,
+  });
 }

@@ -1,46 +1,39 @@
 import { notFound } from "next/navigation";
 import { PageColumns } from "@/components/ui/PageColumns";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { formatDateTime, getHospitalDate, getHospitalTime, getMinutesBetween } from "@/lib/dates";
+import { addDays, getHospitalDate } from "@/lib/dates";
 import { parseId } from "@/lib/form-data";
-import { getAppointmentById, getFreeTimes } from "@/modules/appointments/api";
-import { BookingFreeTimes } from "@/modules/appointments/components/BookingFreeTimes";
-import { RescheduleForm } from "@/modules/appointments/components/RescheduleForm";
+import { rescheduleAppointmentAction } from "@/modules/appointments/actions";
+import { getAppointmentById, MAX_BOOKING_DAYS_AHEAD } from "@/modules/appointments/api";
+import { VisitSummary } from "@/modules/appointments/components/VisitSummary";
+import { VisitTimeForm } from "@/modules/appointments/components/VisitTimeForm";
 import { getAppointmentUrl } from "@/modules/appointments/list-url";
-import { formatDoctorName } from "@/modules/doctors/types";
-import { PatientIdentity } from "@/modules/patients/components/PatientIdentity";
 
 type RescheduleViewProps = {
   params: Promise<{ id: string }>;
 };
 
-// Moves a booked visit to another time, with the same patient and doctor.
+// Moves a booked visit to another free time of the same doctor, before it starts.
 export async function RescheduleView({ params }: RescheduleViewProps) {
   const appointmentId = parseId((await params).id);
   const appointment = appointmentId ? await getAppointmentById(appointmentId) : null;
-  if (!appointment || appointment.status !== "booked") notFound();
+  if (!appointment || appointment.status !== "booked" || appointment.scheduledAt <= new Date().toISOString()) notFound();
+  const today = getHospitalDate(new Date());
 
   return (
     <>
       <PageHeader backLink={{ href: getAppointmentUrl(appointment.id), label: "Back to the visit" }} title="Reschedule visit" />
-      <PageColumns
-        aside={<BookingFreeTimes freeTimes={await getFreeTimes([appointment.doctor])} doctorId={appointment.doctor.id} />}
-      >
-        <div className="mb-7 flex flex-col gap-4">
-          <PatientIdentity patient={appointment.patient} detail={formatDoctorName(appointment.doctor)} />
-          <p>
-            Now booked for <span className="font-semibold">{formatDateTime(appointment.scheduledAt)}</span>.
-          </p>
-        </div>
-        <RescheduleForm
-          appointmentId={appointment.id}
+      <PageColumns aside={<VisitSummary appointment={appointment} title="Now booked for" />}>
+        <VisitTimeForm
+          action={rescheduleAppointmentAction.bind(null, appointment.id)}
           doctorId={appointment.doctor.id}
-          currentTime={{
-            date: getHospitalDate(appointment.scheduledAt),
-            time: getHospitalTime(appointment.scheduledAt),
-            minutes: String(getMinutesBetween(appointment.scheduledAt, appointment.endsAt)),
-          }}
-          today={getHospitalDate(new Date())}
+          today={today}
+          lastDay={addDays(today, MAX_BOOKING_DAYS_AHEAD)}
+          submitLabel="Move visit"
+          pendingLabel="Moving…"
+          purpose="to move this visit"
+          cancelHref={getAppointmentUrl(appointment.id)}
+          cancelLabel="Keep the old time"
         />
       </PageColumns>
     </>

@@ -9,7 +9,7 @@ import { getCalendarUrl } from "@/modules/appointments/calendar-url";
 import { formatDoctorName, type DoctorSummary } from "@/modules/doctors/types";
 
 type CalendarControlsProps = {
-  doctors: DoctorSummary[];
+  doctors: DoctorSummary[] | null; // null: a doctor's own calendar, which has no doctor choice
   doctorId: number;
   weekStart: string;
   today: string;
@@ -28,7 +28,8 @@ export function CalendarControls({ doctors, doctorId, weekStart, today }: Calend
           <Icon name="chevronRight" />
         </Link>
         <h2 className="font-display text-2xl leading-tight font-bold">
-          {formatWeekdayDate(weekStart)} to {formatWeekdayDate(addDays(weekStart, 6))} {formatDate(addDays(weekStart, 6)).slice(-4)}
+          {formatWeekdayDate(weekStart)} to {formatWeekdayDate(addDays(weekStart, 6))}{" "}
+          {formatDate(addDays(weekStart, 6)).slice(-4)}
         </h2>
         {weekStart !== getWeekStart(today) && (
           <Link href={getCalendarUrl(doctorId)} className={getButtonClasses({ variant: "quiet", size: "small" })}>
@@ -36,21 +37,23 @@ export function CalendarControls({ doctors, doctorId, weekStart, today }: Calend
           </Link>
         )}
       </div>
-      <Form key={doctorId} action="/calendar" className="flex flex-[0_1_28rem] items-end gap-3 max-sm:flex-1">
-        <input type="hidden" name="week" value={weekStart} />
-        <FormField name="doctor" label="Doctor" className="min-w-0 flex-1">
-          <Select name="doctor" defaultValue={doctorId}>
-            {doctors.map((doctor) => (
-              <option key={doctor.id} value={doctor.id}>
-                {formatDoctorName(doctor)}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        <Button type="submit" variant="quiet" className="h-13">
-          Show
-        </Button>
-      </Form>
+      {doctors && (
+        <Form key={doctorId} action="/calendar" className="flex flex-[0_1_28rem] items-end gap-3 max-sm:flex-1">
+          <input type="hidden" name="week" value={weekStart} />
+          <FormField name="doctor" label="Doctor" className="min-w-0 flex-1">
+            <Select name="doctor" defaultValue={doctorId}>
+              {doctors.map((doctor) => (
+                <option key={doctor.id} value={doctor.id}>
+                  {formatDoctorName(doctor)}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <Button type="submit" variant="quiet" className="h-13">
+            Show
+          </Button>
+        </Form>
+      )}
     </div>
   );
 }

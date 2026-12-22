@@ -10,6 +10,7 @@ import type { Dashboard } from "@/modules/dashboard/types";
 
 type WeekAheadChartProps = {
   days: Dashboard["weekAhead"];
+  withTreatment: boolean; // sessions and operations too (mock mode only)
 };
 
 const SERIES = [
@@ -19,7 +20,8 @@ const SERIES = [
 ] as const;
 
 // How full each of the next seven days is, and with what: one stacked bar a day.
-export function WeekAheadChart({ days }: WeekAheadChartProps) {
+export function WeekAheadChart({ days, withTreatment }: WeekAheadChartProps) {
+  const series = withTreatment ? SERIES : SERIES.filter((entry) => entry.key === "visits");
   const data = days.map((day, index) => ({ ...day, label: index === 0 ? "Today" : formatWeekdayDate(day.date) }));
 
   return (
@@ -36,21 +38,23 @@ export function WeekAheadChart({ days }: WeekAheadChartProps) {
           <XAxis dataKey="label" {...axisProps} interval="preserveStart" />
           <YAxis allowDecimals={false} {...axisProps} axisLine={false} />
           <Tooltip content={<ChartTooltip />} cursor={tooltipCursor} />
-          <Legend
-            verticalAlign="top"
-            align="left"
-            iconType="square"
-            itemSorter={null} // in the order of the bars, from the bottom up
-            wrapperStyle={{ paddingLeft: 24, paddingBottom: 14 }}
-            formatter={(name) => <span className="mr-2 text-base text-ink">{name}</span>}
-          />
-          {SERIES.map((series) => (
+          {withTreatment && (
+            <Legend
+              verticalAlign="top"
+              align="left"
+              iconType="square"
+              itemSorter={null} // in the order of the bars, from the bottom up
+              wrapperStyle={{ paddingLeft: 24, paddingBottom: 14 }}
+              formatter={(name) => <span className="mr-2 text-base text-ink">{name}</span>}
+            />
+          )}
+          {series.map((entry) => (
             <Bar
-              key={series.key}
-              dataKey={series.key}
-              name={series.name}
+              key={entry.key}
+              dataKey={entry.key}
+              name={entry.name}
               stackId="day"
-              fill={series.color}
+              fill={entry.color}
               stroke="var(--color-page)" // a thin gap between the parts of a bar
               strokeWidth={2}
               maxBarSize={44}
@@ -61,8 +65,8 @@ export function WeekAheadChart({ days }: WeekAheadChartProps) {
       </ChartArea>
       <ChartTable
         caption="Bookings on each of the next seven days"
-        columns={["Day", ...SERIES.map((series) => series.name)]}
-        rows={data.map((day) => [day.label, ...SERIES.map((series) => day[series.key])])}
+        columns={["Day", ...series.map((entry) => entry.name)]}
+        rows={data.map((day) => [day.label, ...series.map((entry) => day[entry.key])])}
       />
     </>
   );

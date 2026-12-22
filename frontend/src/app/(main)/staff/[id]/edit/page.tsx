@@ -10,7 +10,7 @@ type EditStaffPageProps = {
 
 export default function EditStaffPage({ params }: EditStaffPageProps) {
   return (
-    <ProtectedPage permission="manageAccounts">
+    <ProtectedPage permission="viewStaffList">
       <EditStaffView params={params} />
     </ProtectedPage>
   );

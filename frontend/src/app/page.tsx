@@ -21,7 +21,7 @@ import { cn } from "@/lib/cn";
 import { SignInLink } from "@/modules/auth/components/SignInLink";
 import { isAvailable } from "@/modules/auth/permissions";
 import { DoctorDoorways } from "@/modules/doctors/components/DoctorDoorways";
-import { ContactForm } from "@/modules/inquiries/components/ContactForm";
+import { ContactForm } from "@/modules/contact-inquiries/components/ContactForm";
 import { RecordChart } from "@/modules/patients/components/RecordChart";
 import { SAMPLE_RECORDS, SAMPLE_SEATS } from "@/modules/patients/sample-patient";
 
@@ -33,10 +33,12 @@ const signInLink = (
 
 // The public front page: a walk through the department, what it does and who works there; then how
 // HIS keeps records, how it is built and who built it; and last, how to reach the department.
-// Doctors, registration and messages need the Phase 2 endpoints, so without them those parts are left out.
+// Registration, doctors and the contact form each show only where this server has their data.
+// Visitors see all of it without signing in.
 export default function HomePage() {
   const canRegister = isAvailable("viewOwnRecord");
   const hasDoctors = isAvailable("viewDoctors");
+  const canWrite = isAvailable("handleInquiries");
 
   const sections = [
     { label: "Services", href: "#services" },
@@ -100,7 +102,7 @@ export default function HomePage() {
         <LandingRecord chart={<RecordChart patients={SAMPLE_RECORDS} />} />
         <LandingBuilding />
         <LandingTeam />
-        <LandingContact form={<ContactForm />} />
+        <LandingContact form={canWrite && <ContactForm />} />
         <LandingNight
           signIn={
             // Until the session is checked, show the sign-in link; people already signed in then get a way back in.
@@ -109,7 +111,6 @@ export default function HomePage() {
             </Suspense>
           }
         />
-        <LandingContact form={isAvailable("handleInquiries") && <ContactForm />} />
       </main>
       <LandingFooter />
     </div>
