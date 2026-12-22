@@ -1,12 +1,14 @@
-"""Create employee accounts: doctors and staff.
+"""Create employee accounts (doctors and staff), and list doctors.
 
-The route already checked that the caller is an admin. Knows nothing about HTTP.
+The route already checked the caller's role. Knows nothing about HTTP.
 Each employee is saved in ONE transaction: users + auth_accounts + doctors/staff, all or none.
 """
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, contains_eager
 
 from app.core.security import hash_password
+from app.database.pagination import paginate
 from app.database.session import commit_or_raise_conflict
 from app.models.auth import AuthAccount
 from app.models.doctor import Doctor
@@ -25,6 +27,17 @@ def create_staff(db: Session, data: StaffCreate) -> User:
     user = _new_employee(data, UserRole.STAFF)
     user.staff = Staff(salary=data.salary)
     return _save(db, user)
+
+
+def list_doctors(db: Session, page: int, page_size: int) -> tuple[list[User], int]:
+    """One page of doctors, by name. Any signed-in user may see it (to choose a doctor)."""
+    statement = (
+        select(User)
+        .join(User.doctor)
+        .options(contains_eager(User.doctor))  # fill user.doctor from the JOIN above
+        .order_by(User.full_name, User.id)
+    )
+    return paginate(db, statement, page, page_size)
 
 
 def _new_employee(data: EmployeeCreate, role: UserRole) -> User:

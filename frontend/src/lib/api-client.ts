@@ -67,3 +67,17 @@ export async function readApiError(response: Response): Promise<ApiError> {
 
   return { message: body?.error?.message ?? "Something went wrong, try again.", fieldErrors: {} };
 }
+
+// Puts the API's validation messages under the form's own field names, e.g. full_name → fullName.
+// Fields the form doesn't have are left out.
+export function toFormFieldErrors<Field extends string>(
+  fieldErrors: Record<string, string>,
+  formFields: Record<string, Field>,
+): Partial<Record<Field, string>> {
+  const errors: Partial<Record<Field, string>> = {};
+  for (const [apiField, message] of Object.entries(fieldErrors)) {
+    const formField = formFields[apiField];
+    if (formField) errors[formField] = message;
+  }
+  return errors;
+}

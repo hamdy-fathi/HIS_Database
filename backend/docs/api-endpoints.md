@@ -68,6 +68,12 @@ Sending the contact form needs no sign-in.
 | `GET` | `/auth/me` | signed in | 200 |
 | `POST` | `/auth/refresh` | anyone with a refresh cookie | 204 + new cookies |
 | `POST` | `/auth/logout` | anyone | 204, cookies cleared |
+| `POST` | `/auth/register/request` | anyone | 204 (sends the phone code — **mock**) |
+| `POST` | `/auth/register/verify` | anyone | 201 + cookies (new patient, signed in) |
+| `POST` | `/auth/claim/request` | anyone | **always** 204 |
+| `POST` | `/auth/claim/verify` | anyone | 201 + cookies (patient on file gets a login) |
+| `POST` | `/auth/password-reset/request` | anyone | **always** 204 |
+| `POST` | `/auth/password-reset/verify` | anyone | 204, signed out everywhere |
 | `POST` | `/patients` | admin, doctor, staff | 201 |
 | `GET` | `/patients?page=1&page_size=10` | admin, doctor, staff | 200 |
 | `GET` | `/patients/{id}` | admin, doctor, staff | 200 |
@@ -75,6 +81,14 @@ Sending the contact form needs no sign-in.
 | `DELETE` | `/patients/{id}` | admin, doctor, staff | 204 |
 | `PUT` | `/patients/{id}/photo` | admin, doctor, staff | 200 |
 | `GET` | `/patients/{id}/photo` | admin, doctor, staff | 200 (image) |
+| `GET` | `/patients/me` | patient | 200 (own profile) |
+| `GET` | `/patients/me/photo` | patient | 200 (image) |
+| `GET` | `/patients/me/appointments?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/decisions?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/dialysis-sessions?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/operations?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/files?page=1&page_size=10` | patient | 200 |
+| `GET` | `/patients/me/files/{file_id}` | patient | 200 (download) |
 | `POST` | `/doctors` | admin | 201 |
 | `POST` | `/staff` | admin | 201 |
 | `POST` | `/contact-inquiries` | anyone (no sign-in) | 201 |
@@ -732,3 +746,70 @@ Checks the API and the database are running. No sign-in needed.
 ```
 
 **500** (database down) — `{"error": {"code": "internal_error", "message": "An unexpected error occurred."}}`
+
+---
+
+## 11. Patient accounts (sign-up, claim) and the patient's own area
+
+Full details and diagrams: `docs/patient-accounts-implementation.md` (project docs folder).
+
+**Phone code (MOCK):** no SMS is sent. The code is `000000` (from the backend `.env`). Always exactly 6 digits.
+
+### `POST /auth/register/request` then `POST /auth/register/verify` — a new patient signs up
+
+Step 1 body: `{ "phone": "010 9876-5432" }` → **204**.
+Step 2 body: the same fields as `POST /patients` **plus** `email`, `password` (8–128 chars), `code`:
+
+```json
+{
+  "full_name": "New Patient", "nid": "29001011234567", "sex": "male",
+  "birth_date": "1985-03-10", "phone": "01098765432",
+  "email": "me@example.com", "password": "a-long-password", "code": "000000"
+}
+```
+
+**201** — signed in (cookies set), same body as `/auth/login` with `"role": "patient"`.
+
+| Fail | `message` |
+| --- | --- |
+| **401** | `Invalid verification code` |
+| **409** national ID on file | `This national ID is already registered at the hospital. If you are a patient, claim your login with your national ID; else ask the reception desk.` → show the claim page |
+| **409** email used | `This email is already used by another account` |
+| **422** | bad field (e.g. code not 6 digits) |
+
+### `POST /auth/claim/request` then `POST /auth/claim/verify` — a patient already on file gets a login
+
+Step 1 body: `{ "nid": "29001011234567" }` → **always 204**, also for an unknown ID (on purpose). Show: "If this ID is on file, a code was sent to its phone."
+Step 2 body: `{ "nid": "...", "code": "000000", "email": "...", "password": "..." }` → **201** signed in.
+
+| Fail | `message` |
+| --- | --- |
+| **401** unknown ID, already has a login, or wrong code (one message on purpose) | `Invalid national ID or code` |
+| **409** email used | `This email is already used by another account` |
+
+### The patient's own area (role `patient` only)
+
+Admin, doctor and staff get **403** here; a patient gets **403** on the employees' `/patients/{id}` URLs.
+Every list: `?page=1&page_size=10` (`page` 1–1,000,000, `page_size` 1–100), newest first, body `{ "items": [...], "total": 3, "page": 1, "page_size": 10 }`.
+
+| URL | One item |
+| --- | --- |
+| `/patients/me` | the patient object (section 6); `photo_url` is `/patients/me/photo?v=…` |
+| `/patients/me/appointments` | `id, type, status, doctor_id, doctor_name, scheduled_at, ends_at, follow_up_of_id, outcome, notes, price_paid (EGP), booked_at` |
+| `/patients/me/decisions` | `id, appointment_id, doctor_id, doctor_name, decision_type, sessions_per_week, duration_minutes, end_date, operation_name, notes, created_at` |
+| `/patients/me/dialysis-sessions` | `id, schedule_id, session_date, status, doctor_id, doctor_name, machine_id, started_at, ended_at, pre_weight_kg, post_weight_kg (kg), pre_bp_systolic, pre_bp_diastolic, post_bp_systolic, post_bp_diastolic (mmHg), fluid_removed_ml (mL), notes` |
+| `/patients/me/operations` | `id, decision_id, operation_name, scheduled_at, status, outcome, notes, team: [{doctor_id, doctor_name, team_role}]` |
+| `/patients/me/files` | `id, file_kind, original_filename, mime_type, uploaded_at` — download with `/patients/me/files/{id}` |
+
+`/patients/me/files/{id}` → **404** `File not found` if the file doesn't exist **or** belongs to someone else.
+
+### `POST /auth/password-reset/request` then `POST /auth/password-reset/verify` — forgot the password (any role)
+
+Step 1 body: `{ "nid": "29001011234567" }` → **always 204**, also for an unknown ID (on purpose). Show: "If this ID has an account, a code was sent to its phone."
+Step 2 body: `{ "nid": "...", "code": "000000", "new_password": "my-new-password" }` (8–128 chars) → **204**: the password is changed, **every device is signed out** and the cookies are cleared. Then send the user to the login page.
+
+| Fail | `message` |
+| --- | --- |
+| **401** unknown ID, no login, deactivated, or wrong code (one message on purpose) | `Invalid national ID or code` |
+| **422** | bad field (e.g. password shorter than 8) |
+

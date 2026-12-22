@@ -1,6 +1,7 @@
 """Patient records: register, list, view, edit, delete, and the patient's photo.
 
-The route already checked that the caller is a signed-in employee. Knows nothing about HTTP.
+The route already checked who the caller is (an employee, or the patient for their own record).
+Knows nothing about HTTP.
 A patient is a `users` row (role = patient) + its `patients` row, always saved together.
 """
 
@@ -22,11 +23,20 @@ NO_PHOTO = "This patient has no photo"
 
 
 def create_patient(db: Session, data: PatientCreate, registered_by_id: int) -> User:
+    user = build_patient(data, registered_by_id)
+    db.add(user)  # cascade also adds the patients row
+    commit_or_raise_conflict(db)  # duplicate national ID -> 409
+    return user
+
+
+def build_patient(data: PatientCreate, registered_by_id: int | None) -> User:
+    """Build (not save) the users row + its patients row.
+
+    registered_by_id is None when the patient signed up alone (no employee registered them).
+    """
     user = User(role=UserRole.PATIENT)
     user.patient = Patient(registered_by_id=registered_by_id)
     _copy_form_fields(user, data)
-    db.add(user)  # cascade also adds the patients row
-    commit_or_raise_conflict(db)  # duplicate national ID -> 409
     return user
 
 

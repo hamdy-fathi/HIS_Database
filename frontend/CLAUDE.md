@@ -25,7 +25,7 @@ src/
 │       └── patients/     one folder per screen → /patients, /patients/new, /patients/[id]/edit
 │
 ├── components/           SHARED UI — knows nothing about hospital data
-│   ├── ui/               Building blocks: Button, Input, Select, FormField, ChoiceGroup, ErrorMessage, DataTable,
+│   ├── ui/               Building blocks: Button, Input, Textarea, Select, FormField, ChoiceGroup, ErrorMessage, DataTable,
 │   │                     PageHeader, Icon, SubmitButton, PageSkeleton, StatePanel, ThemeSwitch, Toast, HangingSign,
 │   │                     NumberPlate, KidneyMark (the logo mark), Logo (mark + wordmark)
 │   ├── illustrations/    The drawing kit, SVG parts drawn inside an <svg>: Person, Chair, Doors, Plant,
@@ -33,10 +33,12 @@ src/
 │   ├── layout/           App shell parts: AppHeader, AppNavigation, NavigationSigns
 │   └── landing/          The landing page at "/": LandingHeader, LandingTour + TourRoom and its four scenes
 │                         (EntranceScene, ReceptionScene, WaitingRoomScene, TreatmentScene), LandingRecord,
-│                         LandingBuilding, LandingTeam, LandingNight, LandingFooter
+│                         LandingBuilding, LandingTeam, LandingContact, LandingNight, LandingFooter
 │
 ├── modules/              ONE FOLDER PER HIS MODULE (auth, patients, appointments, …)
 │   ├── auth/             Staff login, sessions, requireStaff()
+│   ├── contact-inquiries/  The public contact form on the landing page (no sign-in): types, validation, api,
+│   │                     actions, components/ContactForm
 │   └── patients/
 │       ├── types.ts      Data shapes (Patient, PatientStatus)
 │       ├── api.ts        All data access for this module: calls the backend's /patients endpoints
@@ -51,7 +53,8 @@ src/
 │       └── components/   UI that knows about patients (PatientsTable, RecordKidney, WaitingRoomStrip, …)
 │
 ├── config/               App-wide settings (app name, navigation signs, theme storage key, team)
-├── lib/                  Small shared helpers used by 2+ modules (cn, initials, api-client: apiFetch + login cookies)
+├── lib/                  Small shared helpers used by 2+ modules (cn, initials, api-client: apiFetch + login cookies,
+│                         form-data: reading a form + collecting its errors, phone: the phone rule)
 └── proxy.ts              Runs before every request: swaps an expired access token for a new one
 ```
 

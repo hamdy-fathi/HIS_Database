@@ -1,3 +1,5 @@
+import { collectFieldErrors, readText } from "@/lib/form-data";
+import { validatePhone } from "@/lib/phone";
 import { BLOOD_TYPES, type BloodType, type PatientInput, type Sex } from "@/modules/patients/types";
 
 export type PatientField =
@@ -24,7 +26,6 @@ export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 const OLDEST_BIRTH_DATE = "1900-01-01";
 const NATIONAL_ID_PATTERN = /^\d{14}$/;
-const PHONE_PATTERN = /^\+?[\d\s()-]+$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function getTodayIsoDate(): string {
@@ -56,15 +57,6 @@ function validateDateOfBirth(dateOfBirth: string): string | undefined {
   if (!isRealIsoDate(dateOfBirth)) return "Enter a real date.";
   if (dateOfBirth > getTodayIsoDate()) return "The date of birth can't be in the future.";
   if (dateOfBirth < OLDEST_BIRTH_DATE) return "The date of birth must be on or after 1 Jan 1900.";
-}
-
-// Required phone, or the optional emergency phone when it is filled in.
-function validatePhone(phone: string | null, isRequired: boolean): string | undefined {
-  if (!phone) return isRequired ? "Enter a phone number." : undefined;
-  const digitCount = phone.replace(/\D/g, "").length;
-  if (!PHONE_PATTERN.test(phone) || digitCount < 7 || digitCount > 15) {
-    return "Enter a phone number with 7 to 15 digits (+, spaces and dashes are allowed).";
-  }
 }
 
 function validateAddress(address: string | null): string | undefined {
@@ -116,12 +108,8 @@ export function checkPatientField(field: PatientDetailField, values: PatientInpu
   }
 }
 
-// Reads a text field; an empty optional field becomes null, as the API expects.
-function readText(formData: FormData, name: string): string {
-  return String(formData.get(name) ?? "").trim();
-}
-
-// Reads the register / edit form and checks every field.
+// Reads the register / edit form and checks every field. An empty optional field becomes null,
+// as the API expects.
 export function readPatientForm(formData: FormData): PatientFormResult {
   const values: PatientInput = {
     fullName: readText(formData, "fullName"),
@@ -138,12 +126,8 @@ export function readPatientForm(formData: FormData): PatientFormResult {
   const photoEntry = formData.get("photo");
   const photo = photoEntry instanceof File && photoEntry.size > 0 ? photoEntry : null;
 
-  const errors: PatientFieldErrors = { photo: validatePhoto(photo) };
-  for (const field of DETAIL_FIELDS) errors[field] = checkPatientField(field, values);
-  // Drop the fields that passed, so an empty object means "no errors".
-  for (const field of Object.keys(errors) as PatientField[]) {
-    if (!errors[field]) delete errors[field];
-  }
+  const checks: Partial<Record<PatientField, string | undefined>> = { photo: validatePhoto(photo) };
+  for (const field of DETAIL_FIELDS) checks[field] = checkPatientField(field, values);
 
-  return { values, photo, errors };
+  return { values, photo, errors: collectFieldErrors(checks) };
 }

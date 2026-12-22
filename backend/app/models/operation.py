@@ -12,6 +12,7 @@ from app.models.enum_column import text_enum
 
 if TYPE_CHECKING:
     from app.models.doctor import Doctor
+    from app.models.doctor_decision import DoctorDecision
     from app.models.patient import Patient
 
 
@@ -31,8 +32,13 @@ class Operation(Base):
     __tablename__ = "operations"
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
-    patient_id: Mapped[int] = mapped_column(
-        ForeignKey("patients.user_id", ondelete="RESTRICT"), index=True
+    # Empty after the patient is deleted: the operation stays as history (SET NULL).
+    patient_id: Mapped[int | None] = mapped_column(
+        ForeignKey("patients.user_id", ondelete="SET NULL"), index=True
+    )
+    # The doctor's approval. UNIQUE: one decision gives one operation only.
+    decision_id: Mapped[int] = mapped_column(
+        ForeignKey("doctor_decisions.id", ondelete="RESTRICT"), unique=True
     )
     operation_name: Mapped[str] = mapped_column(String(150))
     scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -42,7 +48,8 @@ class Operation(Base):
     outcome: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
 
-    patient: Mapped[Patient] = relationship()
+    patient: Mapped[Patient | None] = relationship()
+    decision: Mapped[DoctorDecision] = relationship()
     team: Mapped[list[OperationDoctor]] = relationship(
         back_populates="operation", cascade="all, delete-orphan", passive_deletes=True
     )
