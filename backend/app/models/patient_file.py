@@ -28,8 +28,9 @@ class PatientFile(Base):
     __tablename__ = "patient_files"
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
-    patient_id: Mapped[int] = mapped_column(
-        ForeignKey("patients.user_id", ondelete="RESTRICT"), index=True
+    # Empty after the patient is deleted: the row and the file on disk stay (SET NULL, D16).
+    patient_id: Mapped[int | None] = mapped_column(
+        ForeignKey("patients.user_id", ondelete="SET NULL"), index=True
     )
     uploaded_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
@@ -42,5 +43,5 @@ class PatientFile(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    patient: Mapped[Patient] = relationship()
+    patient: Mapped[Patient | None] = relationship()
     uploaded_by: Mapped[User | None] = relationship()

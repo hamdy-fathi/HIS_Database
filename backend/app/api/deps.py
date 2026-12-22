@@ -45,6 +45,9 @@ EmployeeUser = Annotated[
     Depends(require_roles(UserRole.ADMIN, UserRole.DOCTOR, UserRole.STAFF)),
 ]
 
+# A signed-in patient. Their own records only: the id comes from the token, never the URL.
+PatientUser = Annotated[AccessTokenPayload, Depends(require_roles(UserRole.PATIENT))]
+
 # Front-desk work, such as answering contact form messages. Doctors don't do it.
 FrontDeskUser = Annotated[
     AccessTokenPayload, Depends(require_roles(UserRole.ADMIN, UserRole.STAFF))

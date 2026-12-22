@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     admin_password: SecretStr | None = Field(
         default=None, min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH
     )
+    # MOCK phone verification: no SMS is sent, and this 6-digit code is always accepted
+    # (app/core/phone_verification.py). Anyone who knows it can pass the phone check: demo only.
+    phone_verification_mock_code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 

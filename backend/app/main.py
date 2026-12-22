@@ -9,7 +9,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, contact_inquiries, doctors, health, patients, staff
+from app.api.routes import (
+    auth,
+    contact_inquiries,
+    doctors,
+    health,
+    patients,
+    patients_me,
+    staff,
+)
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.database.session import SessionLocal
@@ -44,5 +52,6 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(doctors.router)
 app.include_router(staff.router)
+app.include_router(patients_me.router)  # before patients: "/patients/me" is not "/{patient_id}"
 app.include_router(patients.router)
 app.include_router(contact_inquiries.router)

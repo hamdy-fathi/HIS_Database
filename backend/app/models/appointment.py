@@ -42,8 +42,9 @@ class Appointment(Base):
     )
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
-    patient_id: Mapped[int] = mapped_column(
-        ForeignKey("patients.user_id", ondelete="RESTRICT"), index=True
+    # Empty after the patient is deleted: the visit stays as history (SET NULL).
+    patient_id: Mapped[int | None] = mapped_column(
+        ForeignKey("patients.user_id", ondelete="SET NULL"), index=True
     )
     doctor_id: Mapped[int] = mapped_column(
         ForeignKey("doctors.user_id", ondelete="RESTRICT"), index=True
@@ -67,7 +68,7 @@ class Appointment(Base):
     google_event_id: Mapped[str | None] = mapped_column(String(255))
     booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    patient: Mapped[Patient] = relationship()
+    patient: Mapped[Patient | None] = relationship()
     doctor: Mapped[Doctor] = relationship()
     booked_by: Mapped[User | None] = relationship()
     follow_up_of: Mapped[Appointment | None] = relationship(remote_side=[id])

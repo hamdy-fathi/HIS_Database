@@ -3,12 +3,20 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Cookie, Response, status
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
 from app.core.errors import UnauthorizedError
+from app.models.auth import AuthAccount
 from app.schemas.auth import LoginRequest, UserRead
-from app.services import auth_service
+from app.schemas.patient_account import (
+    ClaimCodeRequest,
+    ClaimLogin,
+    PatientSignUp,
+    SignUpCodeRequest,
+)
+from app.services import auth_service, patient_account_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -48,12 +56,48 @@ def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH, **_cookie_flags())
 
 
-@router.post("/login")
-def login(body: LoginRequest, response: Response, db: DbSession) -> UserRead:
-    account = auth_service.authenticate(db, body.email, body.password)
+def _sign_in(db: Session, response: Response, account: AuthAccount) -> UserRead:
+    """Issue the tokens, put them in the cookies, return the signed-in user."""
     access_token, refresh_token = auth_service.issue_tokens(db, account)
     _set_auth_cookies(response, access_token, refresh_token)
     return UserRead.from_account(account)
+
+
+@router.post("/login")
+def login(body: LoginRequest, response: Response, db: DbSession) -> UserRead:
+    account = auth_service.authenticate(db, body.email, body.password)
+    return _sign_in(db, response, account)
+
+
+# ---------- patient sign-up: a new patient (public, 2 steps with a phone code) ----------
+
+
+@router.post("/register/request", status_code=status.HTTP_204_NO_CONTENT)
+def request_sign_up_code(body: SignUpCodeRequest) -> None:
+    patient_account_service.request_sign_up_code(body.phone)
+
+
+@router.post("/register/verify", status_code=status.HTTP_201_CREATED)
+def sign_up(body: PatientSignUp, response: Response, db: DbSession) -> UserRead:
+    """Creates the patient + their login, then signs them in (same cookies as /login)."""
+    account = patient_account_service.sign_up(db, body)
+    return _sign_in(db, response, account)
+
+
+# ---------- patient claim: a patient already on file gets a login (public, 2 steps) ----------
+
+
+@router.post("/claim/request", status_code=status.HTTP_204_NO_CONTENT)
+def request_claim_code(body: ClaimCodeRequest, db: DbSession) -> None:
+    """Always 204, whether or not the national ID is on file (hides who is a patient)."""
+    patient_account_service.request_claim_code(db, body.nid)
+
+
+@router.post("/claim/verify", status_code=status.HTTP_201_CREATED)
+def claim_login(body: ClaimLogin, response: Response, db: DbSession) -> UserRead:
+    """Adds a login to the patient on file, then signs them in (same cookies as /login)."""
+    account = patient_account_service.claim_login(db, body)
+    return _sign_in(db, response, account)
 
 
 @router.post("/refresh", status_code=status.HTTP_204_NO_CONTENT)
