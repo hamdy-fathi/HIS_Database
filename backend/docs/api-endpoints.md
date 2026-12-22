@@ -118,6 +118,7 @@ The admin may also call every endpoint above that names another role.
 
 | Method | URL | Who | Success |
 | --- | --- | --- | --- |
+| `GET` | `/dashboard` | admin | 200 (every dashboard figure, counted by the DB) |
 | `POST` | `/doctors` | admin | 201 |
 | `GET` | `/doctors/{doctor_id}/record` | admin | 200 (full record) |
 | `PUT` | `/doctors/{doctor_id}` | admin | 200 |

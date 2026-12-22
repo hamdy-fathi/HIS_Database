@@ -14,10 +14,25 @@ from fastapi import APIRouter, UploadFile, status
 from app.api.deps import AdminUser, DbSession
 from app.schemas.availability import AvailabilityRead, AvailabilityWrite
 from app.schemas.calendar import CalendarRead, CalendarWrite
+from app.schemas.dashboard import DashboardRead
 from app.schemas.employee import DoctorCreate, DoctorRead, DoctorUpdate, StaffCreate, StaffRead
-from app.services import availability_service, calendar_service, employee_service
+from app.services import (
+    availability_service,
+    calendar_service,
+    dashboard_service,
+    employee_service,
+)
 
 router = APIRouter(tags=["admin"])
+
+
+# ---------- the dashboard ----------
+
+
+@router.get("/dashboard")
+def get_dashboard(db: DbSession, _admin: AdminUser) -> DashboardRead:
+    """Every figure of the admin's dashboard, counted by the database in one request."""
+    return dashboard_service.get_dashboard(db)
 
 
 # ---------- employee accounts ----------
