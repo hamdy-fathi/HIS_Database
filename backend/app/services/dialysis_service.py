@@ -20,7 +20,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import Select, exists, select, text, update
+from sqlalchemy import ColumnElement, Select, exists, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -198,17 +198,40 @@ def end_schedule(db: Session, schedule_id: int, caller: AccessTokenPayload) -> D
     if not schedule.is_active:
         raise ConflictError(SCHEDULE_ALREADY_ENDED)
     schedule.is_active = False
+    _cancel_sessions_not_started(db, DialysisSession.schedule_id == schedule.id)
+    db.commit()
+    return schedule
+
+
+def cancel_patients_future_sessions(db: Session, patient_id: int) -> None:
+    """T7, deleting a patient: their active schedules end (is_active = false) and every session
+    of theirs that hasn't started -> cancelled (emergency sessions too: no schedule needed).
+
+    NOT committed here: patient_service.delete_patient commits it together with the delete.
+    """
+    db.execute(
+        update(DialysisSchedule)
+        .where(DialysisSchedule.patient_id == patient_id, DialysisSchedule.is_active)
+        .values(is_active=False)
+    )
+    _cancel_sessions_not_started(db, DialysisSession.patient_id == patient_id)
+
+
+def _cancel_sessions_not_started(db: Session, which_sessions: ColumnElement[bool]) -> None:
+    """Scheduled sessions (of one schedule, or one patient) that haven't started -> cancelled.
+
+    One UPDATE: PostgreSQL locks each row it changes, so recording one of them at the same
+    moment waits in line. Sessions already started stay 'scheduled', to be recorded or missed.
+    """
     db.execute(
         update(DialysisSession)
         .where(
-            DialysisSession.schedule_id == schedule.id,
+            which_sessions,
             DialysisSession.status == SessionStatus.SCHEDULED,
             DialysisSession.started_at > datetime.now(HOSPITAL_TIMEZONE),
         )
         .values(status=SessionStatus.CANCELLED)
     )
-    db.commit()
-    return schedule
 
 
 # ---------- an emergency session ----------

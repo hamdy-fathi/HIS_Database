@@ -184,6 +184,28 @@ def cancel(db: Session, appointment_id: int, caller: AccessTokenPayload) -> Appo
     return appointment
 
 
+def cancel_patients_future_visits(db: Session, patient_id: int) -> Sequence[Appointment]:
+    """T7, deleting a patient: every booked visit of theirs that hasn't started -> cancelled,
+    so the doctors' times are free again. A visit already started stays as it is.
+
+    NOT committed here: patient_service.delete_patient commits it together with the delete.
+    Returns the visits, so the caller removes them from Google Calendar AFTER the commit.
+    The rows are locked (FOR UPDATE): a reschedule of one of them at the same moment waits.
+    """
+    visits = db.scalars(
+        select(Appointment)
+        .where(
+            Appointment.patient_id == patient_id,
+            Appointment.status == AppointmentStatus.BOOKED,
+            Appointment.scheduled_at > datetime.now(HOSPITAL_TIMEZONE),
+        )
+        .with_for_update()
+    ).all()
+    for visit in visits:
+        visit.status = AppointmentStatus.CANCELLED
+    return visits
+
+
 def complete(
     db: Session, appointment_id: int, data: AppointmentComplete, doctor_id: int
 ) -> Appointment:

@@ -9,7 +9,8 @@ Rules (plan 4.4 + your T5 answers):
 - an operation only needs a time: no doctor-hours check, it doesn't block his time (D12);
 - only a doctor of the team adds doctors, marks it done or not done; only while scheduled;
 - done needs its time to have come; not done is allowed any time;
-- the patient / staff / admin can reschedule it before its time, but never cancel it.
+- the patient / staff / admin can reschedule it before its time, but never cancel it
+  (T7: deleting the patient cancels their operations whose time hasn't come).
 
 Locks (each path locks ONE row, so two requests never wait for each other in a circle):
 - scheduling locks the decision row (same as dialysis): the second request for one decision
@@ -20,7 +21,7 @@ Locks (each path locks ONE row, so two requests never wait for each other in a c
 
 from datetime import datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import HOSPITAL_TIMEZONE
@@ -143,6 +144,27 @@ def _close(operation: Operation, new_status: OperationStatus, data: OperationClo
     operation.status = new_status
     operation.outcome = data.outcome
     operation.notes = data.notes
+
+
+# ---------- deleting the patient (T7) ----------
+
+
+def cancel_patients_future_operations(db: Session, patient_id: int) -> None:
+    """Every scheduled operation of this patient whose time hasn't come -> cancelled (not done).
+
+    NOT committed here: patient_service.delete_patient commits it together with the delete.
+    One UPDATE: PostgreSQL locks each row it changes, so a change of one of them at the same
+    moment waits in line, like with the operation row lock.
+    """
+    db.execute(
+        update(Operation)
+        .where(
+            Operation.patient_id == patient_id,
+            Operation.status == OperationStatus.SCHEDULED,
+            Operation.scheduled_at > datetime.now(HOSPITAL_TIMEZONE),
+        )
+        .values(status=OperationStatus.CANCELLED)
+    )
 
 
 # ---------- shared checks ----------

@@ -1,5 +1,6 @@
 """Query parameters and response shape for any paginated list (patients, contact inquiries, ...)."""
 
+from collections.abc import Callable, Sequence
 from typing import Annotated
 
 from fastapi import Query
@@ -22,3 +23,17 @@ class Page[ItemT](BaseModel):
     total: int
     page: int
     page_size: int
+
+
+def make_page[RowT, ItemT](
+    rows: Sequence[RowT],
+    total: int,
+    page: int,
+    page_size: int,
+    to_item: Callable[[RowT], ItemT],
+) -> Page[ItemT]:
+    """Turn the DB rows of one page into a Page: to_item converts each row to its response shape
+    (e.g. AppointmentRead.from_appointment)."""
+    return Page[ItemT](
+        items=[to_item(row) for row in rows], total=total, page=page, page_size=page_size
+    )

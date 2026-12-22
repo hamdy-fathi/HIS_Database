@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
 from app.api.deps import DbSession, PatientUser
-from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize
+from app.schemas.page import DEFAULT_PAGE_SIZE, Page, PageNumber, PageSize, make_page
 from app.schemas.patient import PatientRead
 from app.schemas.patient_history import (
     AppointmentRead,
@@ -48,12 +48,7 @@ def list_my_appointments(
     appointments, total = patient_history_service.list_appointments(
         db, patient.user_id, page, page_size
     )
-    return Page[AppointmentRead](
-        items=[AppointmentRead.from_appointment(appointment) for appointment in appointments],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return make_page(appointments, total, page, page_size, AppointmentRead.from_appointment)
 
 
 @router.get("/decisions")
@@ -64,12 +59,7 @@ def list_my_decisions(
     page_size: PageSize = DEFAULT_PAGE_SIZE,
 ) -> Page[DoctorDecisionRead]:
     decisions, total = patient_history_service.list_decisions(db, patient.user_id, page, page_size)
-    return Page[DoctorDecisionRead](
-        items=[DoctorDecisionRead.from_decision(decision) for decision in decisions],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return make_page(decisions, total, page, page_size, DoctorDecisionRead.from_decision)
 
 
 @router.get("/dialysis-sessions")
@@ -82,12 +72,7 @@ def list_my_dialysis_sessions(
     sessions, total = patient_history_service.list_dialysis_sessions(
         db, patient.user_id, page, page_size
     )
-    return Page[DialysisSessionRead](
-        items=[DialysisSessionRead.from_session(session) for session in sessions],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return make_page(sessions, total, page, page_size, DialysisSessionRead.from_session)
 
 
 @router.get("/operations")
@@ -100,12 +85,7 @@ def list_my_operations(
     operations, total = patient_history_service.list_operations(
         db, patient.user_id, page, page_size
     )
-    return Page[OperationRead](
-        items=[OperationRead.from_operation(operation) for operation in operations],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return make_page(operations, total, page, page_size, OperationRead.from_operation)
 
 
 @router.get("/files")
@@ -116,12 +96,7 @@ def list_my_files(
     page_size: PageSize = DEFAULT_PAGE_SIZE,
 ) -> Page[PatientFileRead]:
     files, total = patient_history_service.list_files(db, patient.user_id, page, page_size)
-    return Page[PatientFileRead](
-        items=[PatientFileRead.from_file(patient_file) for patient_file in files],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return make_page(files, total, page, page_size, PatientFileRead.from_file)
 
 
 @router.get("/files/{file_id}")

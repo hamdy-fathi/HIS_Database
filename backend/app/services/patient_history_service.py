@@ -1,7 +1,7 @@
 """A patient's history, one paginated list per table, newest first. Read-only.
 
 Every function takes the patient's id; the route decides whose id it is
-(T2: the signed-in patient, from the token. T6 later: an employee, from the URL).
+(T2: the signed-in patient, from the token. T6: an employee, from the URL).
 Knows nothing about HTTP.
 """
 

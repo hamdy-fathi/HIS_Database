@@ -19,6 +19,7 @@ from app.api.routes import (
     health,
     operations,
     patients,
+    patients_history,
     patients_me,
 )
 from app.core import google_calendar
@@ -61,6 +62,7 @@ app.include_router(doctors.router)
 app.include_router(admin.router)  # after doctors: "/doctors/me/..." is not "/{doctor_id}/..."
 app.include_router(patients_me.router)  # before patients: "/patients/me" is not "/{patient_id}"
 app.include_router(patients.router)
+app.include_router(patients_history.router)  # after patients_me: "/patients/me/..." first
 app.include_router(appointments.router)
 app.include_router(dialysis.schedules_router)
 app.include_router(dialysis.sessions_router)
